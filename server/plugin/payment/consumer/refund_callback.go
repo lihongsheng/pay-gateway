@@ -24,18 +24,15 @@ func (p *refundCallback) GroupName() string {
 
 func (r *refundCallback) Message(ctx context.Context, msg string) error {
 	ctx, l := log.NewCtx(ctx)
-	defer func() {
-		if err := recover(); err != nil {
-			l.Error("refundCallback", zap.Any("panic message", err))
-		}
-	}()
-	l.Info("refundCallback", zap.String("msg", msg))
 	var eventDetail event2.RefundCallbackEvent
 	err := json.Unmarshal([]byte(msg), &eventDetail)
 	if err != nil {
-		l.Error("refundCallback", zap.Error(err))
+		return err
 	}
-	u, _ := url.Parse(eventDetail.Url)
+	u, err := url.Parse(eventDetail.Url)
+	if err != nil {
+		return err
+	}
 	var req = &http.Request{
 		Header: eventDetail.Header,
 		Body:   ioutil.NopCloser(bytes.NewBuffer(eventDetail.Body)),
@@ -46,7 +43,7 @@ func (r *refundCallback) Message(ctx context.Context, msg string) error {
 	if err != nil {
 		l.Error("paymentCallbackErr", zap.Error(err))
 	}
-	return nil
+	return err
 }
 
 func (d *refundCallback) NotifyClose() {

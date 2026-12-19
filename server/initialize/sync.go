@@ -13,26 +13,28 @@ import (
 //   - 若插件目标表为空，调用 SeedTable 写入初始数据
 //
 // 系统未安装时不做事；安装流程结束后由 /install/init 自行完成。
-func SyncOnBoot() {
+func SyncOnBoot() error {
 	if !global.Installed.Load() || global.DB == nil {
-		return
+		return nil
 	}
 	if err := plugin.SyncOnBoot(global.DB); err != nil {
 		log.Error("plugin SyncOnBoot: " + err.Error())
-		return
+		return nil
 	}
 	log.Info("plugin sync on boot completed")
 
 	// 初始化所有插件的服务层
 	if err := plugin.InitPlugins(plugin.InitContext{
-		DB:            global.DB,
-		Redis:         global.Redis,
-		Config:        *global.Cfg,
-		Logger:        log.Global(),
-		KafkaProducer: global.KafkaProduct,
+		DB:        global.DB,
+		Redis:     global.Redis,
+		Config:    *global.Cfg,
+		Logger:    log.Global(),
+		Publisher: global.Broker,
 	}); err != nil {
 		log.Error("plugin InitServices: " + err.Error())
-		return
+		return nil
 	}
+	if global.Broker!=nil{if err:=global.Broker.Start();err!=nil{return err}}
 	log.Info("plugin services initialized")
+ return nil
 }

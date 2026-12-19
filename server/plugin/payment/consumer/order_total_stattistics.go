@@ -18,23 +18,16 @@ func (p *orderTotalStatistics) GroupName() string {
 }
 func (p *orderTotalStatistics) Message(ctx context.Context, msg string) error {
 	ctx, l := log.NewCtx(ctx)
-	defer func() {
-		if err := recover(); err != nil {
-			l.Error("orderTotalStatistics", zap.Any("panic message", err))
-		}
-	}()
-	l.Info("orderTotalStatistics", zap.String("msg", msg))
 	var eventDetail event2.PaymentOrderStatusEvent
 	err := json.Unmarshal([]byte(msg), &eventDetail)
 	if err != nil {
-		l.Error("orderTotalStatistics", zap.Error(err))
-		return nil
+		return err
 	}
 	err = enter.ServiceApiApp.TradeStatisticsService.AllOrderStatistics(ctx, &eventDetail, p.GroupName())
 	if err != nil {
 		l.Error("orderTotalStatistics", zap.Error(err))
 	}
-	return nil
+	return err
 }
 
 func (p *orderTotalStatistics) NotifyClose() {

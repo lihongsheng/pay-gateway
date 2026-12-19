@@ -3,44 +3,31 @@ package infrastructure
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"time"
 
-	"github.com/IBM/sarama"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/domain/event"
+	"github.com/lihongsheng/pay-gateway/queue"
 )
 
 type Event interface {
-	Publish(ctx context.Context, event event.Event, topic string) error
+	Publish(context.Context, event.Event, string) error
+	PublishAfter(context.Context, event.Event, string, time.Duration) error
 }
 
-type eventImpl struct {
-	producer sarama.SyncProducer
-}
+type eventImpl struct{ producer queue.Publisher }
 
-func NewEvent(producer sarama.SyncProducer) Event {
-	return &eventImpl{producer: producer}
+func NewEvent(producer queue.Publisher) Event { return &eventImpl{producer: producer} }
+func (e *eventImpl) Publish(ctx context.Context, evt event.Event, topic string) error {
+	return e.PublishAfter(ctx, evt, topic, 0)
 }
-
-func NewNoopEvent() Event {
-	return &noopEvent{}
-}
-
-func (e *eventImpl) Publish(ctx context.Context, event event.Event, topic string) error {
-	data, err := json.Marshal(event)
+func (e *eventImpl) PublishAfter(ctx context.Context, evt event.Event, topic string, delay time.Duration) error {
+	if e.producer == nil {
+		return errors.New("queue publisher unavailable")
+	}
+	data, err := json.Marshal(evt)
 	if err != nil {
 		return err
 	}
-	msg := &sarama.ProducerMessage{
-		Topic: topic,
-		Value: sarama.StringEncoder(data),
-		Key:   sarama.StringEncoder(event.GetEventKey()),
-	}
-	_, _, err = e.producer.SendMessage(msg)
-	return err
-}
-
-// noopEvent is a no-op implementation when Kafka is not configured
-type noopEvent struct{}
-
-func (n *noopEvent) Publish(_ context.Context, _ event.Event, _ string) error {
-	return nil
+	return e.producer.Publish(ctx, topic, evt.GetEventKey(), data, delay)
 }

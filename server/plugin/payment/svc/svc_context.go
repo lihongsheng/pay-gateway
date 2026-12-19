@@ -1,11 +1,11 @@
 package svc
 
 import (
-	"github.com/IBM/sarama"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/config"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/infrastructure"
 	adapter2 "github.com/lihongsheng/pay-gateway/plugin/payment/infrastructure/adapter"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/repo"
+	"github.com/lihongsheng/pay-gateway/queue"
 	"github.com/lihongsheng/pay-gateway/repo/system"
 	"github.com/lihongsheng/payment-sdk/enum/channel"
 	"github.com/redis/go-redis/v9"
@@ -31,7 +31,7 @@ type ServiceContext struct {
 
 var ServiceContextApp *ServiceContext
 
-func NewServiceContext(db *gorm.DB, redis *redis.Client, producer sarama.SyncProducer, config config.Config) *ServiceContext {
+func NewServiceContext(db *gorm.DB, redis *redis.Client, producer queue.Publisher, config config.Config) *ServiceContext {
 	ServiceContextApp = &ServiceContext{
 		Config:              config,
 		MchRepo:             system.NewMchRepo(db),

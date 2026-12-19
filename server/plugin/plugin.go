@@ -19,9 +19,9 @@ package plugin
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/IBM/sarama"
 	"github.com/lihongsheng/pay-gateway/config"
 	"github.com/lihongsheng/pay-gateway/log"
+	"github.com/lihongsheng/pay-gateway/queue"
 	"github.com/redis/go-redis/v9"
 	"sync"
 
@@ -36,11 +36,11 @@ import (
 
 // InitContext 插件初始化上下文，包含插件可能需要的所有依赖
 type InitContext struct {
-	DB            *gorm.DB      // 数据库连接
-	Redis         *redis.Client // Redis 客户端
-	Config        config.Config // 全局配置
-	Logger        log.Logger
-	KafkaProducer sarama.SyncProducer
+	DB        *gorm.DB      // 数据库连接
+	Redis     *redis.Client // Redis 客户端
+	Config    config.Config // 全局配置
+	Logger    log.Logger
+	Publisher queue.Publisher
 }
 
 // Plugin 插件契约

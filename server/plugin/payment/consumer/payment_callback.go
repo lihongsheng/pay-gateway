@@ -23,18 +23,15 @@ func (p *paymentCallback) GroupName() string {
 }
 func (p *paymentCallback) Message(ctx context.Context, msg string) error {
 	ctx, l := log.NewCtx(ctx)
-	defer func() {
-		if err := recover(); err != nil {
-			l.Error("paymentCallback", zap.Any("panic message", err))
-		}
-	}()
-	l.Info("paymentCallback", zap.String("msg", msg))
 	var eventDetail event2.PaymentCallbackEvent
 	err := json.Unmarshal([]byte(msg), &eventDetail)
 	if err != nil {
-		l.Error("paymentCallbackErr", zap.Error(err))
+		return err
 	}
-	u, _ := url.Parse(eventDetail.Url)
+	u, err := url.Parse(eventDetail.Url)
+	if err != nil {
+		return err
+	}
 	var req = &http.Request{
 		Header: eventDetail.Header,
 		Body:   ioutil.NopCloser(bytes.NewBuffer(eventDetail.Body)),
@@ -45,7 +42,7 @@ func (p *paymentCallback) Message(ctx context.Context, msg string) error {
 	if err != nil {
 		l.Error("paymentCallbackErr", zap.Error(err))
 	}
-	return nil
+	return err
 }
 
 func (p *paymentCallback) NotifyClose() {

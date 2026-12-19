@@ -6,13 +6,19 @@ function New-GatewaySecret {
     [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
     return [BitConverter]::ToString($bytes).Replace('-', '')
 }
-if (!(Test-Path .deploy-local/mysql.env)) {
-    @(
-        "MYSQL_ROOT_PASSWORD=$(New-GatewaySecret)"
-        "MYSQL_DATABASE=go_payment_admin"
-        "MYSQL_USER=gateway"
-        "MYSQL_PASSWORD=$(New-GatewaySecret)"
-    ) | Set-Content -Encoding Ascii .deploy-local/mysql.env
+if (!(Test-Path docker-compose.yml)) {
+    $template = Get-Content -Raw -Encoding UTF8 docker-compose.example.yml
+    if (Test-Path .deploy-local/mysql.env) {
+        $legacy = Get-Content -Raw .deploy-local/mysql.env | ConvertFrom-StringData
+        $password = $legacy.MYSQL_PASSWORD
+        $rootPassword = $legacy.MYSQL_ROOT_PASSWORD
+        if (!$password -or !$rootPassword) { throw 'Missing legacy MySQL credentials' }
+    } else {
+        $password = New-GatewaySecret
+        $rootPassword = New-GatewaySecret
+    }
+    $yaml = $template.Replace('__GATEWAY_PASSWORD__', $password).Replace('__ROOT_PASSWORD__', $rootPassword).Replace('__RABBITMQ_PASSWORD__', (New-GatewaySecret))
+    [IO.File]::WriteAllText("$PSScriptRoot/docker-compose.yml", $yaml, [Text.UTF8Encoding]::new($false))
 }
 if (!(Test-Path .deploy-local/config/config.yaml)) {
     @"
@@ -24,28 +30,5 @@ redis: {enable: true, addr: "redis:6379"}
 upload: {drive: local, local: {path: ./uploads}}
 "@ | Set-Content -Encoding Ascii .deploy-local/config/config.yaml
 }
-Push-Location server
-try {
-    $oldOS, $oldArch, $oldCGO = $env:GOOS, $env:GOARCH, $env:CGO_ENABLED
-    $env:GOOS = 'linux'
-    $env:GOARCH = 'amd64'
-    $env:CGO_ENABLED = '0'
-    go build -trimpath -ldflags '-s -w' -o ../.deploy-local/gateway ./cmd/server
-    if ($LASTEXITCODE) { throw 'Go build failed' }
-} finally {
-    $env:GOOS, $env:GOARCH, $env:CGO_ENABLED = $oldOS, $oldArch, $oldCGO
-    Pop-Location
-}
-Push-Location web
-try {
-    npm.cmd ci --prefer-offline --no-audit --no-fund
-    if ($LASTEXITCODE) { throw 'npm ci failed' }
-    npm.cmd run build
-    if ($LASTEXITCODE) { throw 'Web build failed' }
-} finally {
-    Pop-Location
-}
-docker compose -f compose.local.yaml up -d --wait mysql redis
-if ($LASTEXITCODE) { throw 'Dependencies unavailable' }
-docker compose -f compose.local.yaml up -d --wait --force-recreate --no-deps server web
+docker compose up -d --build --wait
 if ($LASTEXITCODE) { throw 'Deployment failed' }

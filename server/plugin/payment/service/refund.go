@@ -71,6 +71,10 @@ func NewRefundService(
 
 func (s *refundService) NotifyHandler(ctx context.Context, req event.RefundNotifyRetryEvent) error {
 	l := log.WithCtx(ctx)
+	claimed, err := s.notifyRepo.Claim(ctx, req.NotifyID, enum2.NotifyType_Refund, req.NotifyCount, req.MchNo, req.AppNo, req.RefundNo)
+	if err != nil || !claimed {
+		return err
+	}
 	refund, err := s.refundRepo.GetFromCache(ctx, public.RefundQueryRequest{
 		RefundNo: req.RefundNo,
 		AppNo:    req.AppNo,
@@ -87,14 +91,15 @@ func (s *refundService) GenNotifyHandler(ctx context.Context, req event.RefundOr
 	if !(req.NewStatus == refund2.Status_Success) {
 		return nil
 	}
-	key := "RefundNotify:" + req.EventId
-	lock, err := s.redis.SetNX(ctx, key, time.Now().Unix(), enum2.PaymentLockExpire).Result()
-	defer func() {
-		s.redis.Del(ctx, key)
-	}()
-	if !lock && err == nil {
-		return errors.NewError(errors.ErrPayPending, "已在处理，请稍后再试")
+	key := fmt.Sprintf("notify:Refund:%s:%s:%s", req.MchNo, req.AppNo, req.RefundNo)
+	lock, err := s.redis.SetNX(ctx, key, 1, time.Minute).Result()
+	if err != nil {
+		return err
 	}
+	if !lock {
+		return errors.NewError(errors.ErrPayPending, "通知处理中")
+	}
+	defer s.redis.Del(ctx, key)
 	l := log.WithCtx(ctx)
 	refund, err := s.refundRepo.GetFromCache(ctx, public.RefundQueryRequest{
 		RefundNo: req.RefundNo,
@@ -108,16 +113,17 @@ func (s *refundService) GenNotifyHandler(ctx context.Context, req event.RefundOr
 		l.Warn("回调地址不存在", zap.Any("req", req))
 		return nil
 	}
-	notify, err := s.notifyRepo.Get(ctx, req.MchNo, req.AppNo, enum2.NotifyType_Payment, req.RefundNo)
+	notify, err := s.notifyRepo.Get(ctx, req.MchNo, req.AppNo, enum2.NotifyType_Refund, req.RefundNo)
 	if err != nil && !errors2.Is(err, gorm.ErrRecordNotFound) {
 		return err
 	}
-	if notify == nil {
-		notify = s.buildNotifyRecord(req, refund)
-		err := s.notifyRepo.Save(ctx, notify)
-		if err != nil {
-			return err
-		}
+	if notify != nil {
+		return nil
+	}
+	notify = s.buildNotifyRecord(req, refund)
+	err = s.notifyRepo.Save(ctx, notify)
+	if err != nil {
+		return err
 	}
 
 	return s.notify(ctx, l, refund, 1, notify.ID)
@@ -125,15 +131,25 @@ func (s *refundService) GenNotifyHandler(ctx context.Context, req event.RefundOr
 
 func (s *refundService) notify(ctx context.Context, l *zap.Logger, refund *model.RefundOrder, notifyCount int, notifyId int64) error {
 	resp, err := utils.HttpJsonPost(ctx, refund.NotifyURL, s.buildSuccessNotifyRequest(refund), 30*time.Second)
+	if resp != nil {
+		defer resp.Body.Close()
+	}
 	if err != nil {
 		l.Error("退款回调处理失败", zap.Error(err), zap.String("refundTradeNo", refund.RefundTradeNo), zap.String("app_no", refund.AppNo), zap.String("mch_no", refund.MchNo))
 	}
 	if err != nil || (resp != nil && resp.StatusCode != http.StatusOK) {
 		if notifyCount < enum2.NotifyRetryMax {
-			_ = s.notifyRepo.Retry(ctx, notifyId, time.Now().Add(time.Duration(notifyCount+1)*enum2.NotifyRetryStep))
-			return err
+			next := notifyCount + 1
+			delay := time.Duration(next) * enum2.NotifyRetryStep
+			if err := s.notifyRepo.Retry(ctx, notifyId, time.Now().Add(delay).Truncate(time.Second)); err != nil {
+				return err
+			}
+			return s.event.PublishAfter(ctx, &event.RefundNotifyRetryEvent{
+				Base:     event.Base{EventId: fmt.Sprintf("notify:%d:%d", notifyId, next)},
+				NotifyID: notifyId, NotifyCount: next, MchNo: refund.MchNo, AppNo: refund.AppNo, RefundNo: refund.RefundNo, RefundTradeNo: refund.RefundTradeNo,
+			}, s.config.Topic.RefundNotifyRetry, delay)
 		} else {
-			_ = s.notifyRepo.UpdateStatus(ctx, notifyId, enum2.NotifyStatus_Fail, "已达最大重试次数")
+			err = s.notifyRepo.UpdateStatus(ctx, notifyId, enum2.NotifyStatus_Fail, "已达最大重试次数")
 			_ = s.refundRepo.ConfirmNotifyStatus(ctx, refund.ID, enum2.NotifyStatus_Fail)
 		}
 	}
@@ -169,7 +185,7 @@ func (s *refundService) buildNotifyRecord(req event.RefundOrderStatusEvent, refu
 		ResResult:      "",
 		NotifyCount:    1,
 		NotifyStatus:   int64(enum2.NotifyStatus_Init),
-		LastNotifyTime: t,
+		LastNotifyTime: t.Add(time.Minute),
 		CreatedAt:      t,
 		UpdatedAt:      t,
 	}

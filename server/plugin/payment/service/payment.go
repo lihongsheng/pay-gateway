@@ -115,12 +115,9 @@ func (s *paymentService) GenPaymentExpireRecord(ctx context.Context, req event.P
 
 func (s *paymentService) NotifyHandler(ctx context.Context, req event.PaymentNotifyRetryEvent) error {
 	l := log.WithCtx(ctx)
-	notify, err := s.notifyRepo.GetById(ctx, req.NotifyID)
-	if err != nil {
+	claimed, err := s.notifyRepo.Claim(ctx, req.NotifyID, enum2.NotifyType_Payment, req.NotifyCount, req.MchNo, req.AppNo, req.OrderNo)
+	if err != nil || !claimed {
 		return err
-	}
-	if notify.NotifyStatus == int64(enum2.NotifyStatus_Success) || notify.NotifyStatus == int64(enum2.NotifyStatus_Fail) {
-		return nil
 	}
 	payOrder, err := s.paymentOrderRepo.GetOrderWithCache(ctx, public.QueryPaymentRequest{
 		OrderNo: req.OrderNo,
@@ -140,14 +137,15 @@ func (s *paymentService) GenNotifyHandler(ctx context.Context, req event.Payment
 	if !(req.NewStatus == payment.Status_Success) {
 		return nil
 	}
-	key := "Notify:" + req.EventId
-	lock, err := global.Redis.SetNX(ctx, key, time.Now().Unix(), enum2.PaymentLockExpire).Result()
-	defer func() {
-		global.Redis.Del(ctx, key)
-	}()
-	if !lock && err == nil {
-		return errors.NewError(errors.ErrPayPending, "已在处理，请稍后再试")
+	key := fmt.Sprintf("notify:Payment:%s:%s:%s", req.MchNo, req.AppNo, req.OrderNo)
+	lock, err := global.Redis.SetNX(ctx, key, 1, time.Minute).Result()
+	if err != nil {
+		return err
 	}
+	if !lock {
+		return errors.NewError(errors.ErrPayPending, "通知处理中")
+	}
+	defer global.Redis.Del(ctx, key)
 	l := log.WithCtx(ctx)
 	payOrder, err := s.paymentOrderRepo.GetOrderWithCache(ctx, public.QueryPaymentRequest{
 		OrderNo: req.OrderNo,
@@ -166,12 +164,13 @@ func (s *paymentService) GenNotifyHandler(ctx context.Context, req event.Payment
 	if err != nil && !errors2.Is(err, gorm.ErrRecordNotFound) {
 		return err
 	}
-	if notify == nil {
-		notify = s.buildNotifyRecord(req, payOrder)
-		err := s.notifyRepo.Save(ctx, notify)
-		if err != nil {
-			return err
-		}
+	if notify != nil {
+		return nil
+	}
+	notify = s.buildNotifyRecord(req, payOrder)
+	err = s.notifyRepo.Save(ctx, notify)
+	if err != nil {
+		return err
 	}
 
 	return s.notify(ctx, l, payOrder, 1, notify.ID)
@@ -179,16 +178,26 @@ func (s *paymentService) GenNotifyHandler(ctx context.Context, req event.Payment
 
 func (s *paymentService) notify(ctx context.Context, l *zap.Logger, payOrder *entity.PaymentOrder, notifyCount int, notifyId int64) error {
 	resp, err := utils.HttpJsonPost(ctx, payOrder.NotifyURL, s.buildSuccessNotifyRequest(payOrder), 30*time.Second)
+	if resp != nil {
+		defer resp.Body.Close()
+	}
 	if err != nil {
 		l.Error("支付回调处理失败", zap.Error(err), zap.String("OrderNo", payOrder.OrderNo), zap.String("app_no", payOrder.AppNo), zap.String("mch_no", payOrder.MchNo))
 	}
 
 	if err != nil || (resp != nil && resp.StatusCode != http.StatusOK) {
 		if notifyCount < enum2.NotifyRetryMax {
-			_ = s.notifyRepo.Retry(ctx, notifyId, time.Now().Add(time.Duration(notifyCount+1)*enum2.NotifyRetryStep))
-			return err
+			next := notifyCount + 1
+			delay := time.Duration(next) * enum2.NotifyRetryStep
+			if err := s.notifyRepo.Retry(ctx, notifyId, time.Now().Add(delay).Truncate(time.Second)); err != nil {
+				return err
+			}
+			return s.event.PublishAfter(ctx, &event.PaymentNotifyRetryEvent{
+				Base:     event.Base{EventId: fmt.Sprintf("notify:%d:%d", notifyId, next)},
+				NotifyID: notifyId, NotifyCount: next, MchNo: payOrder.MchNo, AppNo: payOrder.AppNo, OrderNo: payOrder.OrderNo, TradeNo: payOrder.TradeNo,
+			}, s.config.Topic.PaymentNotifyRetry, delay)
 		} else {
-			_ = s.notifyRepo.UpdateStatus(ctx, notifyId, enum2.NotifyStatus_Fail, "已达最大重试次数")
+			err = s.notifyRepo.UpdateStatus(ctx, notifyId, enum2.NotifyStatus_Fail, "已达最大重试次数")
 			_ = s.paymentOrderRepo.ConfirmNotifyStatus(ctx, payOrder.ID, enum2.NotifyStatus_Fail)
 		}
 	}
@@ -223,7 +232,7 @@ func (s *paymentService) buildNotifyRecord(req event.PaymentOrderStatusEvent, pa
 		ResResult:      "",
 		NotifyCount:    1,
 		NotifyStatus:   int64(enum2.NotifyStatus_Init),
-		LastNotifyTime: t,
+		LastNotifyTime: t.Add(time.Minute),
 		CreatedAt:      t,
 		UpdatedAt:      t,
 	}

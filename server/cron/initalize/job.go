@@ -39,16 +39,16 @@ func GetCronJobs() []cron.Job {
 			Job:         paymentJob((*job1.Handler).DeleteNotifyRecord),
 			MaxExecTime: 2 * time.Minute,
 		},
-		// 每五秒执行一次
+		// 仅补发逾期通知，常规重试由 消息队列延迟投递
 		{
-			Spec:        "@every 5s",
+			Spec:        "@every 2m",
 			JobName:     "通知三方支付订单",
 			Job:         paymentJob((*job1.Handler).CronPaymentPushNotifyHandler),
 			MaxExecTime: time.Hour,
 		},
-		// 每五秒执行一次
+		// 仅补发逾期通知，常规重试由 消息队列延迟投递
 		{
-			Spec:        "@every 5s",
+			Spec:        "@every 2m",
 			JobName:     "通知三方退款订单",
 			Job:         paymentJob((*job1.Handler).CronRefundPushNotifyHandler),
 			MaxExecTime: time.Hour,

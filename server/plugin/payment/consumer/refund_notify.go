@@ -19,23 +19,16 @@ func (p *refundNotify) GroupName() string {
 }
 func (p *refundNotify) Message(ctx context.Context, msg string) error {
 	ctx, l := log.NewCtx(ctx)
-	defer func() {
-		if err := recover(); err != nil {
-			l.Error("refundNotify", zap.Any("panic message", err))
-		}
-	}()
-	l.Info("refundNotify", zap.String("msg", msg))
 	var eventDetail event2.RefundNotifyRetryEvent
 	err := json.Unmarshal([]byte(msg), &eventDetail)
 	if err != nil {
-		l.Error("refundNotify", zap.Error(err))
-		return nil
+		return err
 	}
 	err = enter.ServiceApiApp.RefundService.NotifyHandler(ctx, eventDetail)
 	if err != nil {
 		l.Error("refundNotify", zap.Error(err))
 	}
-	return nil
+	return err
 }
 
 func (p *refundNotify) NotifyClose() {

@@ -124,7 +124,7 @@ func (s *service) Install(ctx context.Context, req dtoInstall.InitReq, progress 
 	} else if err := installer.Install(subCtx, db, req.Admin, progress); err != nil {
 		return createdDB, err
 	}
-	if err := plugin.InitPlugins(plugin.InitContext{DB: db, Redis: global.Redis, Config: cfg, Logger: log.Global(), KafkaProducer: global.KafkaProduct}); err != nil {
+	if err := plugin.InitPlugins(plugin.InitContext{DB: db, Redis: global.Redis, Config: cfg, Logger: log.Global(), Publisher: global.Broker}); err != nil {
 		return createdDB, err
 	}
 	if err := config.Save(&cfg); err != nil {
@@ -138,6 +138,7 @@ func (s *service) Install(ctx context.Context, req dtoInstall.InitReq, progress 
 		fn()
 	}
 	global.Installed.Store(true)
+	if global.Broker!=nil{if err:=global.Broker.Start();err!=nil{log.Error("start queue consumers: "+err.Error());return createdDB,fmt.Errorf("系统已安装，消息消费启动失败，请检查队列配置后重启服务")}}
 	log.Info("install completed")
 	return createdDB, nil
 }

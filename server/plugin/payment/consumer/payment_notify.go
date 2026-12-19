@@ -20,23 +20,16 @@ func (p *paymentNotify) GroupName() string {
 }
 func (p *paymentNotify) Message(ctx context.Context, msg string) error {
 	ctx, l := log.NewCtx(ctx)
-	defer func() {
-		if err := recover(); err != nil {
-			l.Error("paymentNotify", zap.Any("panic message", err))
-		}
-	}()
-	l.Info("paymentNotify", zap.String("msg", msg))
 	var eventDetail event2.PaymentNotifyRetryEvent
 	err := json.Unmarshal([]byte(msg), &eventDetail)
 	if err != nil {
-		l.Error("paymentNotify", zap.Error(err))
-		return nil
+		return err
 	}
 	err = enter.ServiceApiApp.PaymentService.NotifyHandler(ctx, eventDetail)
 	if err != nil {
 		l.Error("paymentNotify", zap.Error(err))
 	}
-	return nil
+	return err
 }
 
 func (p *paymentNotify) NotifyClose() {

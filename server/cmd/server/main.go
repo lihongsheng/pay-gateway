@@ -82,8 +82,10 @@ func main() {
 	}()
 	// 初始化 Redis（如启用）
 	initialize.InitRedis()
-	// 初始化 kafka product
-	initialize.NewKafkaProduct(*cfg)
+	if err := initialize.InitQueue(); err != nil {
+		stdlog.Fatal("queue initialization failed; check queue driver, broker and credentials")
+	}
+	defer global.Close()
 	// install service 早于 DB 装配——安装向导本身无需 DB 就绪
 	initialize.InitInstallService()
 	// 尝试连接 DB；连不上不致命，进入安装向导模式
@@ -103,7 +105,7 @@ func main() {
 	// 加载插件（注册 Model 到 installer 注册中心 / 注册路由）
 	initialize.LoadPlugins()
 	// 已安装且 DB 就绪：启动期增量同步（新插件 Model/菜单/API 自动迁入）
-	initialize.SyncOnBoot()
+	if err:=initialize.SyncOnBoot();err!=nil{stdlog.Fatalf("start consumers: %v",err)}
 	// 装配依赖 global.DB 的 service 单例（DB 未就绪时这步空跑，等安装回调）
 	initialize.InitDBServices()
 	// 启动服务器（支持优雅关闭）
@@ -120,7 +122,6 @@ func main() {
 	// 启动服务
 	httpSrv := server.NewHttpServer(addr, r)
 	cronSrv := cron.NewCronServer(initalize.GetCronJobs()...)
-	//consumerSvr := kafka.NewConsumer(initalize2.GetKafkaConsumer())
 	app := server.NewApp(30*time.Second, httpSrv, cronSrv)
 	if err := app.Run(); err != nil {
 		logger.Error("server run failed: " + err.Error())

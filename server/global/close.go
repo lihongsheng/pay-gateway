@@ -1,11 +1,9 @@
 package global
 
 func Close() {
-  if Redis != nil {
-    Redis.Close()
-  }
-  if KafkaProduct != nil {
-    KafkaProduct.Close()
-  }
+	if Broker!=nil{Broker.Close()}
+	if Redis != nil {
+		Redis.Close()
+	}
 
 }

@@ -1,10 +1,18 @@
 ### 本机 Docker 部署
 
-Windows x64 上准备 Docker Desktop（Linux 容器）、Go 1.25.11 和 Node.js 20 以上版本，在项目根目录运行 `./deploy-local.ps1`。前端入口为 [本机支付后台](http://127.0.0.1:8081/install)，[Swagger](http://127.0.0.1:8081/swagger/index.html) 提供后台接口文档。
+Windows x64 上准备 Docker Desktop（Linux 容器），在项目根目录运行 `./deploy-local.ps1`。前端入口为 [本机支付后台](http://127.0.0.1:8081/install)，[Swagger](http://127.0.0.1:8081/swagger/index.html) 提供后台接口文档。
 
-首次安装选择 MySQL，主机填写 `mysql`，端口 `3306`，数据库 `go_payment_admin`，用户名 `gateway`。密码读取本机 `.deploy-local/mysql.env` 中的 `MYSQL_PASSWORD`。测试连接成功后手动创建管理员。仅 Web 映射到本机回环端口。此配置用于本机调试，未配置实际支付渠道和 Kafka。
+首次安装选择 MySQL，主机填写 `mysql`，端口 `3306`，数据库 `go_payment_admin`，用户名 `gateway`。密码读取本机 `docker-compose.yml` 中的 `MYSQL_PASSWORD`。测试连接成功后手动创建管理员。仅 Web 映射到本机回环端口。此配置用于本机调试，未配置实际支付渠道。
 
-再次运行脚本会更新前后端。请保留 `.deploy-local/` 下的数据库凭据与安装配置。MySQL 和上传文件存放在独立的 Docker 卷中。可使用 `docker compose -f compose.local.yaml stop` 停止服务。
+再次运行脚本会更新前后端。首次运行从 `docker-compose.example.yml` 生成本机 `docker-compose.yml`，优先迁移旧版 MySQL 凭据。请保留该文件与 `.deploy-local/config/`，不要提交真实密码。已有数据卷的密码不会随 YAML 修改而自动更新。MySQL 和上传文件存放在独立的 Docker 卷中。可使用 `docker compose stop` 停止服务。
+
+### RabbitMQ 消息与延迟通知
+
+Compose 内的后端通过 `rabbitmq:5672` 连接消息服务。用户名和密码由 YAML 中的 `RABBITMQ_DEFAULT_USER`、`RABBITMQ_DEFAULT_PASS` 定义，通过别名传给后端。消息持久化到 `rabbitmq_data`，无需向宿主机暴露端口。非 Compose 部署在服务端配置 `rabbitmq.url`，例如 `amqp://user:password@host:5672/`。未配置时不启动消费者，发布操作返回错误。
+
+支付与退款通知首次立即发送。失败后分别延迟 10、15、20、25 秒，含首次共最多 5 次。每种间隔使用独立的 TTL 队列，过期后由死信交换机路由到重试队列，无需安装插件。每 2 分钟扫描一次最近 24 小时内逾期超过 2 分钟的待通知记录，用于补偿投递中断。消费前按通知记录、类型和尝试次数领取任务。商户端仍需按业务单号幂等处理重复通知。
+
+使用 `docker compose exec rabbitmq rabbitmqctl list_queues name consumers messages` 查看队列。消费处理报错会重新投递一次，仍失败的消息进入对应的 `.failed` 队列，需排查后再处理。`.failed` 和延迟队列没有常驻消费者。
 
 升级旧版时先备份数据库，再同时更新前后端。启动时会迁移菜单规则和 Casbin 接口路径。后台鉴权接口统一使用 `/private/v1/`，对外支付接口保留 `/public/v1/`。详见 [开发规范](AGENTS.md) 和 [界面规范](docs/UI.md)。
 

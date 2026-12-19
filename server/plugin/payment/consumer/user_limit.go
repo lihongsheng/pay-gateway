@@ -18,23 +18,16 @@ func (p *userLimitConsumer) GroupName() string {
 }
 func (p *userLimitConsumer) Message(ctx context.Context, msg string) error {
 	ctx, l := log.NewCtx(ctx)
-	defer func() {
-		if err := recover(); err != nil {
-			l.Error("userLimitConsumer", zap.Any("panic message", err))
-		}
-	}()
-	l.Info("userLimitConsumer", zap.String("msg", msg))
 	var eventDetail event2.UserLoginLimitEvent
 	err := json.Unmarshal([]byte(msg), &eventDetail)
 	if err != nil {
-		l.Error("userLimitConsumer", zap.Error(err))
-		return nil
+		return err
 	}
 	err = enter.ServiceApiApp.RouterStatisticsService.HandleUserLimitEvent(ctx, &eventDetail)
 	if err != nil {
 		l.Error("userLimitConsumer", zap.Error(err))
 	}
-	return nil
+	return err
 }
 
 func (p *userLimitConsumer) NotifyClose() {

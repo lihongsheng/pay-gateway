@@ -20,23 +20,16 @@ func (p *routerStatisticsConsumer) GroupName() string {
 }
 func (p *routerStatisticsConsumer) Message(ctx context.Context, msg string) error {
 	ctx, l := log.NewCtx(ctx)
-	defer func() {
-		if err := recover(); err != nil {
-			l.Error("routerStatisticsConsumer", zap.Any("panic message", err))
-		}
-	}()
-	l.Info("routerStatisticsConsumer", zap.String("msg", msg))
 	var eventDetail event2.PaymentOrderStatusEvent
 	err := json.Unmarshal([]byte(msg), &eventDetail)
 	if err != nil {
-		l.Error("routerStatisticsConsumer", zap.Error(err))
-		return nil
+		return err
 	}
 	err = enter.ServiceApiApp.RouterStatisticsService.HandlePaymentEvent(ctx, &eventDetail)
 	if err != nil {
 		l.Error("routerStatisticsConsumer", zap.Error(err))
 	}
-	return nil
+	return err
 }
 
 func (p *routerStatisticsConsumer) NotifyClose() {

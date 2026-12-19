@@ -60,3 +60,4 @@ go.work
 go.work.sum
 test.md
 /.deploy-local/
+/docker-compose.yml

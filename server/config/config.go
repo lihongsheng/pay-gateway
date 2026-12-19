@@ -21,17 +21,18 @@ type Config struct {
 	Observability Observability   `mapstructure:"observability" json:"observability" yaml:"observability"`
 	Plugin        Plugin          `mapstructure:"plugin"       json:"plugin"       yaml:"plugin"`
 	Env           Env             `mapstructure:"env" json:"env" yaml:"env"`
-	Kafka         Kafka           `mapstructure:"kafka" json:"kafka" yaml:"kafka"`
+	Queue Queue `mapstructure:"queue" json:"queue" yaml:"queue"`
+ RocketMQ RocketMQ `mapstructure:"rocketmq" json:"-" yaml:"rocketmq"`
+ RabbitMQ      RabbitMQ        `mapstructure:"rabbitmq" json:"rabbitmq" yaml:"rabbitmq"`
 }
-
-type Kafka struct {
-	Enable   bool              `mapstructure:"enable" json:"enable" yaml:"enable"`
-	Brokers  []string          `mapstructure:"brokers" json:"brokers" yaml:"brokers"`
-	Username string            `mapstructure:"username" json:"username" yaml:"username"`
-	Password string            `mapstructure:"password" json:"password" yaml:"password"`
-	ClientID string            `mapstructure:"client_id" json:"client_id" yaml:"client_id"`
-	NeedAuth bool              `mapstructure:"need_auth" json:"need_auth" yaml:"need_auth"`
-	Topic    map[string]string `mapstructure:"topic" json:"topic" yaml:"topic"`
+type Queue struct {Driver string `mapstructure:"driver" json:"driver" yaml:"driver"`}
+type RocketMQ struct {
+ NameServers []string `mapstructure:"nameservers" yaml:"nameservers"`
+ AccessKey string `mapstructure:"access_key" yaml:"access_key"`
+ SecretKey string `mapstructure:"secret_key" yaml:"secret_key"`
+}
+type RabbitMQ struct {
+	URL string `mapstructure:"url" json:"-" yaml:"url"`
 }
 
 type Upload struct {
@@ -190,6 +191,28 @@ func Load(path string) (*Config, *viper.Viper, error) {
 	c := &Config{}
 	if err := V.Unmarshal(c); err != nil {
 		return nil, nil, fmt.Errorf("unmarshal config: %w", err)
+	}
+	t := &c.Plugin.PaymentConfig.Topic
+	if t.PaymentCallback == "" {
+		t.PaymentCallback = "payment.callback"
+	}
+	if t.RefundCallback == "" {
+		t.RefundCallback = "refund.callback"
+	}
+	if t.PaymentStatus == "" {
+		t.PaymentStatus = "payment.status"
+	}
+	if t.RefundStatus == "" {
+		t.RefundStatus = "refund.status"
+	}
+	if t.UserLimit == "" {
+		t.UserLimit = "user.limit"
+	}
+	if t.PaymentNotifyRetry == "" {
+		t.PaymentNotifyRetry = "payment.notify.retry"
+	}
+	if t.RefundNotifyRetry == "" {
+		t.RefundNotifyRetry = "refund.notify.retry"
 	}
 	return c, V, nil
 }

@@ -1,59 +1,8 @@
 <!-- views/dashboard/system/index.vue -->
 <template>
   <div class="page-wrap system-dashboard">
-    <!-- 全局时间选择器 - 放在最上方 -->
-    <el-card shadow="never" class="date-range-card">
-      <div class="global-date-range">
-        <span class="date-label">统计时间：</span>
-        <el-date-picker
-          v-model="globalDateRange"
-          type="daterange"
-          range-separator="至"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
-          size="default"
-          :shortcuts="shortcuts"
-          @change="handleGlobalDateChange"
-          class="date-picker"
-        />
-        <el-button type="primary" @click="refreshAllData" :loading="refreshing">
-          <el-icon><Refresh /></el-icon>刷新数据
-        </el-button>
-      </div>
-    </el-card>
-
-    <!-- 头部统计卡片 -->
-    <DashboardStats :items="statistics" />
-
-    <!-- 图表区域 - 第一行 -->
-    <el-row :gutter="20" class="chart-row">
-      <el-col :xs="24" :lg="12">
-        <el-card shadow="never" class="chart-card">
-          <template #header>
-            <div class="card-header">
-              <span class="title">近7日成功支付金额趋势</span>
-              <span class="date-display">{{ formatDateRange }}</span>
-            </div>
-          </template>
-          <div class="chart-container">
-            <v-chart class="chart" :theme="isDark ? 'dark' : undefined" :option="amountChartOption" autoresize />
-          </div>
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :lg="12">
-        <el-card shadow="never" class="chart-card">
-          <template #header>
-            <div class="card-header">
-              <span class="title">近7日成功支付笔数趋势</span>
-              <span class="date-display">{{ formatDateRange }}</span>
-            </div>
-          </template>
-          <div class="chart-container">
-            <v-chart class="chart" :theme="isDark ? 'dark' : undefined" :option="countChartOption" autoresize />
-          </div>
-        </el-card>
-      </el-col>
-    </el-row>
+    <DashboardStats v-model="globalDateRange" :rows="rawData" :requests="totalRequests"
+                    :shortcuts="shortcuts" :loading="refreshing" @refresh="refreshAllData" />
 
     <!-- 图表区域 - 第二行 (商户应用对比) -->
     <el-row :gutter="20" class="chart-row">
@@ -73,7 +22,7 @@
                   :loading="merchantSearchLoading"
                   clearable
                   size="small"
-                  style="width: 200px; margin-right: 10px"
+                  style="width: 200px"
                 >
                   <el-option
                     v-for="item in merchantOptions"
@@ -89,12 +38,12 @@
                   start-placeholder="开始日期"
                   end-placeholder="结束日期"
                   size="small"
-                  style="width: 240px; margin-right: 10px"
+                  style="width: 264px" :clearable="false"
                 />
                 <el-button type="primary" size="small" @click="searchMerchantData" :loading="merchantLoading">
                   <el-icon><Search /></el-icon>查询
                 </el-button>
-                <el-radio-group v-model="merchantChartType" size="small" style="margin-left: 10px">
+                <el-radio-group v-model="merchantChartType" size="small">
                   <el-radio-button value="amount">支付金额</el-radio-button>
                   <el-radio-button value="count">支付笔数</el-radio-button>
                 </el-radio-group>
@@ -102,7 +51,8 @@
             </div>
           </template>
           <div class="chart-container">
-            <v-chart class="chart" :theme="isDark ? 'dark' : undefined" :option="merchantChartOption" autoresize />
+            <div v-if="!merchantRawData.length" class="chart-empty">{{ merchantLoading ? '加载中…' : '所选时段暂无交易数据' }}</div>
+            <v-chart v-else class="chart" :theme="isDark ? 'dark' : undefined" :option="merchantChartOption" autoresize />
           </div>
         </el-card>
       </el-col>
@@ -267,7 +217,7 @@ import SearchCard from '@/components/SearchCard.vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import DashboardStats from '../../components/dashboard-stats.vue'
-import { Refresh, Search } from '@element-plus/icons-vue'
+import { Search } from '@element-plus/icons-vue'
 import VChart from 'vue-echarts'
 import { useDarkMode } from '@/composables/useDarkMode'
 import { use } from 'echarts/core'
@@ -299,32 +249,7 @@ const refreshing = ref(false)
 const rawData = ref([])
 
 // 统计数据
-const statistics = ref([
-  {
-    label: '总请求单数',
-    value: '0',
-    icon: 'Document',
-    trend: null
-  },
-  {
-    label: '渠道支付笔数',
-    value: '0',
-    icon: 'CreditCard',
-    trend: null
-  },
-  {
-    label: '支付成功金额',
-    value: '¥ 0',
-    icon: 'SuccessFilled',
-    trend: null
-  },
-  {
-    label: '渠道支付成功率',
-    value: '0%',
-    icon: 'DataLine',
-    trend: null
-  }
-])
+const totalRequests = ref(0)
 
 // 商户相关（远程搜索）
 const merchantOptions = ref([])
@@ -360,109 +285,14 @@ const currentPage = ref(1)
 const pageSize = ref(10)
 const total = ref(0)
 
-// 格式化日期范围显示
-const formatDateRange = computed(() => {
-  if (!globalDateRange.value || !globalDateRange.value[0] || !globalDateRange.value[1]) return ''
-  const start = formatDate(globalDateRange.value[0])
-  const end = formatDate(globalDateRange.value[1])
-  return `${start} 至 ${end}`
-})
-
-// 快捷日期选项
 const shortcuts = [
   { text: '最近7天', value: () => getLast7Days() },
   { text: '最近30天', value: () => getLast30Days() },
   { text: '本月', value: () => [new Date(new Date().getFullYear(), new Date().getMonth(), 1), new Date()] },
-  { text: '上月', value: () => [new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1), new Date(new Date().getFullYear(), new Date().getMonth(), 0)] }
+  { text: '上月', value: () => [new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1), new Date(new Date().getFullYear(), new Date().getMonth(), 0, 23, 59, 59)] }
 ]
 
 // 图表选项
-const amountChartOption = ref({
-  backgroundColor: 'transparent',
-  tooltip: {
-    trigger: 'axis',
-    formatter: function (params) {
-      if (!params || params.length === 0) return ''
-      const value = params[0].value || 0
-      return `${params[0].name}<br/>成功金额: ¥ ${formatAmount(value)}`
-    }
-  },
-  grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
-  xAxis: {
-    type: 'category',
-    data: [],
-    axisLabel: { rotate: 0 }
-  },
-  yAxis: {
-    type: 'value',
-    name: '金额(元)',
-    axisLabel: {
-      formatter: (value) => '¥ ' + (value / 100).toFixed(2)
-    },
-    min: 0
-  },
-  series: [
-    {
-      name: '成功金额',
-      type: 'line',
-      data: [],
-      smooth: true,
-      symbol: 'circle',
-      symbolSize: 8,
-      lineStyle: { width: 3, color: '#409EFF' },
-      areaStyle: { color: 'rgba(64, 158, 255, 0.1)' },
-      markPoint: {
-        data: [
-          { type: 'max', name: '最大值' },
-          { type: 'min', name: '最小值' }
-        ]
-      }
-    }
-  ],
-  dataZoom: [{ type: 'inside' }, { type: 'slider' }]
-})
-
-const countChartOption = ref({
-  backgroundColor: 'transparent',
-  tooltip: {
-    trigger: 'axis',
-    formatter: function (params) {
-      if (!params || params.length === 0) return ''
-      const value = params[0].value || 0
-      return `${params[0].name}<br/>成功笔数: ${value} 笔`
-    }
-  },
-  grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
-  xAxis: {
-    type: 'category',
-    data: []
-  },
-  yAxis: {
-    type: 'value',
-    name: '笔数',
-    min: 0
-  },
-  series: [
-    {
-      name: '成功笔数',
-      type: 'line',
-      data: [],
-      smooth: true,
-      symbol: 'circle',
-      symbolSize: 8,
-      lineStyle: { width: 3, color: '#67C23A' },
-      areaStyle: { color: 'rgba(103, 194, 58, 0.1)' },
-      markPoint: {
-        data: [
-          { type: 'max', name: '最大值' },
-          { type: 'min', name: '最小值' }
-        ]
-      }
-    }
-  ],
-  dataZoom: [{ type: 'inside' }, { type: 'slider' }]
-})
-
 const merchantChartOption = ref({
   backgroundColor: 'transparent',
   tooltip: {
@@ -486,11 +316,11 @@ const merchantChartOption = ref({
     pageIconColor: '#409EFF',
     pageTextStyle: { color: '#606266' }
   },
-  grid: { left: '3%', right: '4%', bottom: '15%', containLabel: true },
+  grid: { left: '3%', right: '4%', bottom: 78, top: 40, containLabel: true },
   xAxis: {
     type: 'category',
     data: [],
-    axisLabel: { rotate: 30 }
+    axisLabel: { hideOverlap: true }
   },
   yAxis: {
     type: 'value',
@@ -503,7 +333,7 @@ const merchantChartOption = ref({
     min: 0
   },
   series: [],
-  dataZoom: [{ type: 'inside' }, { type: 'slider' }]
+  dataZoom: [{ type: 'inside' }, { type: 'slider', bottom: 32, height: 16 }]
 })
 
 // 工具函数
@@ -523,13 +353,6 @@ function getLast30Days() {
   start.setHours(0, 0, 0, 0)
   end.setHours(23, 59, 59, 999)
   return [start, end]
-}
-
-function formatDate(date) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
 }
 
 function formatDateTime(date) {
@@ -572,7 +395,7 @@ const searchMerchantRemote = async (query) => {
         page_size: 20
       })
       if (res.code === 0) {
-        merchantOptions.value = res.data.list || []
+        merchantOptions.value = res.data?.list || []
       }
     } catch (error) {
       console.error('搜索商户失败:', error)
@@ -645,11 +468,6 @@ const handleAppChange = async (appNo) => {
   }
 }
 
-// 处理全局日期变化
-const handleGlobalDateChange = () => {
-  refreshAllData()
-}
-
 // 刷新所有数据
 const refreshAllData = async () => {
   refreshing.value = true
@@ -659,7 +477,6 @@ const refreshAllData = async () => {
       await searchMerchantData()
     }
     await searchTableData()
-  //  ElMessage.success('数据刷新成功')
   } catch (error) {
     console.error('数据刷新失败:', error)
     ElMessage.error('数据刷新失败')
@@ -710,7 +527,7 @@ const searchTableData = async () => {
     }
     const res = await dashboardSearch(params)
     if (res.code === 0) {
-      const list = Array.isArray(res.data) ? res.data : (res.data.list || [])
+      const list = Array.isArray(res.data) ? res.data : (res.data?.list || [])
       tableData.value = list.map(item => ({
         ...item,
         success_rate: item.total_order
@@ -762,8 +579,7 @@ const fetchSystemData = async () => {
     const totalRequestRes = await dashboardTotalRequest(params)
     if (res.code === 0) {
       rawData.value = Array.isArray(res.data) ? res.data : []
-      updateSystemCharts(rawData.value)
-      updateStatistics(rawData.value, totalRequestRes?.data || 0)
+      totalRequests.value = Number(totalRequestRes?.data || 0)
     }
   } catch (error) {
     console.error('获取系统数据失败:', error)
@@ -771,41 +587,6 @@ const fetchSystemData = async () => {
   }
 }
 
-// 更新系统图表
-const updateSystemCharts = (data) => {
-  if (!data || data.length === 0) {
-    amountChartOption.value.xAxis.data = []
-    amountChartOption.value.series[0].data = []
-    countChartOption.value.xAxis.data = []
-    countChartOption.value.series[0].data = []
-    return
-  }
-
-  const dateMap = new Map()
-  data.forEach(item => {
-    const date = item.statistic_date
-    if (!dateMap.has(date)) {
-      dateMap.set(date, {
-        success_amount: 0,
-        success_order: 0
-      })
-    }
-    const dayData = dateMap.get(date)
-    dayData.success_amount += item.success_amount || 0
-    dayData.success_order += item.success_order || 0
-  })
-
-  const sortedDates = Array.from(dateMap.keys()).sort()
-  const amountData = sortedDates.map(date => dateMap.get(date).success_amount)
-  const countData = sortedDates.map(date => dateMap.get(date).success_order)
-
-  amountChartOption.value.xAxis.data = sortedDates
-  amountChartOption.value.series[0].data = amountData
-  countChartOption.value.xAxis.data = sortedDates
-  countChartOption.value.series[0].data = countData
-}
-
-// 更新商户图表
 const updateMerchantChart = () => {
   const data = merchantRawData.value
   if (!data || data.length === 0) {
@@ -840,7 +621,7 @@ const updateMerchantChart = () => {
   })
 
   const sortedDates = Array.from(dateSet).sort()
-  const colors = ['#409EFF', '#67C23A', '#E6A23C', '#F56C6C', '#909399', '#9B59B6', '#3498DB', '#E67E22', '#1ABC9C', '#E74C3C']
+  const colors = ['#4674fa', '#10ad96', '#9668ed', '#ed9743', '#eb627e', '#309eca']
 
   const series = []
   let colorIndex = 0
@@ -857,6 +638,7 @@ const updateMerchantChart = () => {
       smooth: true,
       symbol: 'circle',
       symbolSize: 6,
+      itemStyle: { color: colors[colorIndex % colors.length] },
       lineStyle: { width: 2, color: colors[colorIndex % colors.length] }
     })
     colorIndex++
@@ -866,28 +648,6 @@ const updateMerchantChart = () => {
   merchantChartOption.value.series = series
   merchantChartOption.value.legend.data = series.map(s => s.name)
   merchantChartOption.value.yAxis.name = merchantChartType.value === 'amount' ? '金额(元)' : '笔数'
-}
-
-// 更新统计卡片
-const updateStatistics = (data, totalRequests) => {
-  if (!data || data.length === 0) {
-    statistics.value[0].value =  '0'
-    statistics.value[1].value =  '0'
-    statistics.value[2].value =  '¥ 0'
-    statistics.value[3].value =  '0%'
-    return
-  }
-
-  const totalAmount = data.reduce((sum, item) => sum + (item.total_amount || 0), 0)
-  const successAmount = data.reduce((sum, item) => sum + (item.success_amount || 0), 0)
-  const totalOrders = data.reduce((sum, item) => sum + (item.total_order || 0), 0)
-  const successRequests = data.reduce((sum, item) => sum + (item.success_order || 0), 0)
-  statistics.value[0].value = formatNumber(totalRequests)
-  statistics.value[1].value = formatNumber(totalOrders)
-  statistics.value[2].value = '¥ ' + formatAmount(successAmount)
-  statistics.value[3].value = totalOrders
-    ? ((successRequests / totalOrders) * 100).toFixed(2) + '%'
-    : '0%'
 }
 
 // 分页处理
@@ -927,25 +687,6 @@ onMounted(async () => {
 <style scoped lang="scss">
 .system-dashboard {
 
-  .date-range-card {
-    .global-date-range {
-      flex-wrap: wrap;
-      display: flex;
-      align-items: center;
-      gap: 16px;
-
-      .date-label {
-        font-size: 14px;
-        color: var(--body);
-        font-weight: 500;
-      }
-
-      .date-picker {
-        width: min(380px, 100%); min-width: 0;
-      }
-    }
-  }
-
   .chart-card {
     :deep(.el-card__header) {
       padding: 12px 20px;
@@ -961,7 +702,8 @@ onMounted(async () => {
 
       .title {
         font-size: 16px;
-        font-weight: 500;
+        font-weight: 650;
+        color: var(--ink);
       }
 
       .date-display {
@@ -978,7 +720,8 @@ onMounted(async () => {
     }
 
     .chart-container {
-      height: 400px;
+      height: 300px;
+      &:has(.chart-empty) { height: 160px; }
 
       .chart {
         width: 100%;
@@ -1008,7 +751,9 @@ onMounted(async () => {
 
   }
 }
-.chart-row { row-gap: 18px; }
+.chart-empty { display: grid; place-items: center; height: 100%; color: var(--muted); background: var(--soft); border-radius: 10px; }
+.header-controls { max-width: 100%; }
+.header-controls :deep(.el-date-editor) { flex: 0 1 264px; min-width: 0; }
 @media (max-width: 640px) {
   .chart-card :deep(.el-card__header) { padding: 16px; }
   .chart-card :deep(.el-date-editor) { min-width: 0; max-width: 100%; }

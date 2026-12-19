@@ -1,0 +1,60 @@
+# docker compose -f docker-compose.yml -f compose.rocketmq.yaml up -d --build
+x-rocket: &rocket
+  image: apache/rocketmq:5.3.2
+  restart: unless-stopped
+  environment:
+    JAVA_OPT_EXT: "-Xms256m -Xmx512m -Xmn128m -XX:MaxDirectMemorySize=512m"
+
+services:
+  rabbitmq:
+    profiles: [rabbitmq]
+  rocketmq-namesrv:
+    <<: *rocket
+    command: ["sh", "mqnamesrv"]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/9876"]
+      interval: 5s
+      retries: 24
+  rocketmq-broker:
+    <<: *rocket
+    depends_on:
+      rocketmq-namesrv:
+        condition: service_healthy
+    command:
+      - sh
+      - -ec
+      - |
+        printf 'brokerName=gateway-broker\nbrokerIP1=%s\ntimerWheelEnable=true\nautoCreateTopicEnable=false\n' "$$(hostname -i | cut -d' ' -f1)" > /tmp/gateway.conf
+        exec sh mqbroker -n rocketmq-namesrv:9876 -c /tmp/gateway.conf
+    volumes:
+      - rocketmq_store:/home/rocketmq/store
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/10911"]
+      interval: 5s
+      retries: 24
+  rocketmq-init:
+    <<: *rocket
+    restart: "no"
+    depends_on:
+      rocketmq-broker:
+        condition: service_healthy
+    command:
+      - sh
+      - -ec
+      - |
+        for topic in payment.status refund.status payment.callback refund.callback user.limit payment.notify.retry refund.notify.retry; do
+          sh mqadmin updateTopic -n rocketmq-namesrv:9876 -b rocketmq-broker:10911 -t "gateway.local.$$topic" -r 4 -w 4
+        done
+  server:
+    environment: !override
+      QUEUE_DRIVER: rocketmq
+      ROCKETMQ_NAMESERVERS: rocketmq-namesrv:9876
+    depends_on: !override
+      rocketmq-init:
+        condition: service_completed_successfully
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+volumes:
+  rocketmq_store:

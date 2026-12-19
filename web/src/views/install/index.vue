@@ -36,7 +36,7 @@
             </el-form-item>
             <el-form-item label="数据库密码">
               <el-input v-model="db.password" name="db-password" autocomplete="off" show-password
-                        :placeholder="isLocalRoot ? '填写 MySQL 的 root 密码' : '填写数据库账号的密码'" />
+                        :placeholder="isComposeUser ? '填写 YAML 中的 MYSQL_PASSWORD' : isLocalRoot ? '填写 MySQL 的 root 密码' : '填写数据库账号的密码'" />
             </el-form-item>
             <el-form-item label="数据库"><el-input v-model="db.database" /></el-form-item>
             <el-form-item label="字符集"><el-input v-model="db.charset" /></el-form-item>
@@ -118,7 +118,14 @@ const step = ref(0)
 const loading = ref(false)
 const status = ref(null)
 const checkResult = ref(null)
-const db = reactive({ driver: 'mysql', host: '127.0.0.1', port: 3306, username: 'root', password: '', database: 'go_payment_admin', charset: 'utf8mb4', path: '' })
+const composeInstall = import.meta.env.VITE_INSTALL_COMPOSE === 'true'
+const db = reactive({
+  driver: 'mysql', host: composeInstall ? 'mysql' : '127.0.0.1', port: 3306,
+  username: composeInstall ? 'gateway' : 'root', password: '',
+  database: 'go_payment_admin', charset: 'utf8mb4', path: ''
+})
+const isComposeUser = computed(() => composeInstall && db.driver === 'mysql' &&
+  db.host === 'mysql' && db.username === 'gateway')
 const adminForm = ref()
 const admin = reactive({ username: '', password: '', nickname: '', email: '' })
 const steps = ref([])
@@ -141,6 +148,14 @@ const isLocalRoot = computed(() => db.driver === 'mysql' && db.username === 'roo
   ['127.0.0.1', 'localhost', 'mysql'].includes(db.host))
 const connectionMessage = computed(() => {
   const result = checkResult.value
+  if (!result.db_connected && composeInstall && db.driver === 'mysql') {
+    if (['127.0.0.1', 'localhost', '::1'].includes(db.host)) {
+      return '当前地址指向后端容器。连接自带的 MySQL 请填写主机 mysql、端口 3306、用户名 gateway，密码使用 docker-compose.yml 中的 MYSQL_PASSWORD。'
+    }
+    if (isComposeUser.value && /\bError 1045\b/i.test(result.reason)) {
+      return 'MySQL 认证失败。gateway 账号请使用 docker-compose.yml 中的 MYSQL_PASSWORD，勿使用 MYSQL_ROOT_PASSWORD。'
+    }
+  }
   if (!result.db_connected && db.driver === 'mysql' && /\bError 1045\b/i.test(result.reason)) {
     const hint = isLocalRoot.value
       ? '使用 Docker 部署 MySQL 时，请核对首次启动 MySQL 时设置的 MYSQL_ROOT_PASSWORD。'

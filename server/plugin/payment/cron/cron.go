@@ -77,8 +77,8 @@ func (c *Handler) CronPaymentPushNotifyHandler(ctx context.Context) error {
 	defer c.svc.Redis.Del(ctx, "CronPaymentPushNotifyHandler")
 	l := log.WithCtx(ctx)
 	now := time.Now()
-	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	end := start.AddDate(0, 0, 1)
+	start := now.Add(-24 * time.Hour)
+	end := now.Add(-2 * time.Minute)
 	count, err := c.svc.NotifyRepo.CountRetry(ctx, start, end, enum.NotifyType_Payment)
 	if err != nil || count == 0 {
 		return nil
@@ -119,8 +119,8 @@ func (c *Handler) CronRefundPushNotifyHandler(ctx context.Context) error {
 	defer c.svc.Redis.Del(ctx, "CronRefundPushNotifyHandler")
 	l := log.WithCtx(ctx)
 	now := time.Now()
-	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	end := start.AddDate(0, 0, 1)
+	start := now.Add(-24 * time.Hour)
+	end := now.Add(-2 * time.Minute)
 	count, err := c.svc.NotifyRepo.CountRetry(ctx, start, end, enum.NotifyType_Refund)
 	if err != nil || count == 0 {
 		return nil
@@ -133,12 +133,12 @@ func (c *Handler) CronRefundPushNotifyHandler(ctx context.Context) error {
 		}
 		for _, record := range records {
 			err := c.svc.Event.Publish(ctx, &event.RefundNotifyRetryEvent{
-				NotifyID:    record.ID,
-				AppNo:       record.AppNo,
-				MchNo:       record.MchNo,
-				RefundNo:    record.OutNo,
-				TradeNo:     record.TradeNo,
-				NotifyCount: int(record.NotifyCount),
+				NotifyID:      record.ID,
+				AppNo:         record.AppNo,
+				MchNo:         record.MchNo,
+				RefundNo:      record.OutNo,
+				RefundTradeNo: record.TradeNo,
+				NotifyCount:   int(record.NotifyCount),
 			}, c.svc.Config.Topic.RefundNotifyRetry)
 			if err != nil {
 				l.Error("发送退款回调失败", zap.Error(err), zap.String("refund_no", record.OutNo))
