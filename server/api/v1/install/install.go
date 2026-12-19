@@ -34,15 +34,26 @@ func CheckDB(c *gin.Context) {
 	response.OK(c, serviceInstall.Default.CheckDB(in))
 }
 
-// Init POST /install/init —— 同步执行；返回最终结果
-func Init(c *gin.Context) {
-	var req dtoInstall.InitReq
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Fail(c, "invalid body: "+err.Error())
-		return
+func bindInit(c *gin.Context, req *dtoInstall.InitReq) bool {
+	if err := c.ShouldBindJSON(req); err != nil {
+		response.Fail(c, "安装请求格式有误，请检查数据库和管理员配置")
+		return false
+	}
+	if err := req.ValidateAdmin(); err != nil {
+		response.Fail(c, err.Error())
+		return false
 	}
 	if global.Installed.Load() {
 		response.FailCode(c, response.CodeAlreadyDone, "already installed")
+		return false
+	}
+	return true
+}
+
+// Init POST /install/init —— 同步执行；返回最终结果
+func Init(c *gin.Context) {
+	var req dtoInstall.InitReq
+	if !bindInit(c, &req) {
 		return
 	}
 
@@ -68,22 +79,13 @@ func Init(c *gin.Context) {
 		response.OK(c, gin.H{"ok": false, "error": err.Error(), "steps": steps})
 		return
 	}
-	if err := serviceInstall.Default.AfterInstalled(req.DB); err != nil {
-		response.OK(c, gin.H{"ok": false, "error": err.Error(), "steps": steps})
-		return
-	}
 	response.OK(c, gin.H{"ok": true, "created_db": createdDB, "steps": steps})
 }
 
 // Stream POST /install/stream —— SSE 流式安装；与 Init 二选一
 func Stream(c *gin.Context) {
 	var req dtoInstall.InitReq
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Fail(c, "invalid body: "+err.Error())
-		return
-	}
-	if global.Installed.Load() {
-		response.FailCode(c, response.CodeAlreadyDone, "already installed")
+	if !bindInit(c, &req) {
 		return
 	}
 
@@ -118,9 +120,5 @@ func Stream(c *gin.Context) {
 	// install 成功后再把"是否新建库"事件回放一次（保持与重构前的事件名兼容）
 	send("ensure_db", gin.H{"created": createdDB})
 
-	if err := serviceInstall.Default.AfterInstalled(req.DB); err != nil {
-		send("error", gin.H{"error": err.Error()})
-		return
-	}
 	send("done", gin.H{"ok": true, "created_db": createdDB})
 }

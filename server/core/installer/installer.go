@@ -23,8 +23,8 @@ const Version = "0.1.0"
 
 // AdminSeed 安装向导提交的管理员账号
 type AdminSeed struct {
-	Username string `json:"username" binding:"required,min=3,max=32"`
-	Password string `json:"password" binding:"required,min=6,max=64"`
+	Username string `json:"username"`
+	Password string `json:"password"`
 	Nickname string `json:"nickname"`
 	Email    string `json:"email"`
 }
@@ -44,13 +44,8 @@ type Step struct {
 }
 
 // Install 执行完整安装流程
-// progress 可为 nil；非 nil 时实时推送进度
+// 调用方在安装到配置保存期间持有进程锁。progress 可为 nil。
 func Install(ctx context.Context, db *gorm.DB, admin AdminSeed, progress chan<- Step) error {
-	if err := AcquireProcessLock(); err != nil {
-		return err
-	}
-	defer ReleaseProcessLock()
-
 	if err := EnsureNotInstalled(db); err != nil {
 		return err
 	}
@@ -121,7 +116,7 @@ func Install(ctx context.Context, db *gorm.DB, admin AdminSeed, progress chan<- 
 	return nil
 }
 
-// seedCore 写入默认角色 / 管理员 / 商户 / 商户管理员 / 菜单 / API / Casbin 策略
+// seedCore 仅为向导提交的管理员创建登录账号，商户账号由平台按需添加。
 func seedCore(db *gorm.DB, admin AdminSeed) error {
 	var superRole system.SysRole
 	var mchAdminRole system.SysRole
@@ -130,7 +125,7 @@ func seedCore(db *gorm.DB, admin AdminSeed) error {
 	err := db.Transaction(func(tx *gorm.DB) error {
 		// 1) 平台超级管理员角色
 		superRole = system.SysRole{
-			Name:   "超级管理员",
+			Name: "超级管理员",
 			Remark: "拥有全部权限", Status: 1,
 			DefaultRouter: "/dashboard",
 		}
@@ -148,14 +143,14 @@ func seedCore(db *gorm.DB, admin AdminSeed) error {
 			nickname = admin.Username
 		}
 		user := system.SysUser{
-			Username:   admin.Username,
-			Password:   string(hash),
-			Nickname:   nickname,
-			Email:      admin.Email,
-			Status:     1,
-			MchID:      0,
+			Username: admin.Username,
+			Password: string(hash),
+			Nickname: nickname,
+			Email:    admin.Email,
+			Status:   1,
+			MchID:    0,
 			SystemType: enum.SystemTypePlatform,
-			Roles:      []system.SysRole{superRole},
+			Roles:    []system.SysRole{superRole},
 		}
 		if err := tx.Create(&user).Error; err != nil {
 			return err
@@ -195,30 +190,11 @@ func seedCore(db *gorm.DB, admin AdminSeed) error {
 			return err
 		}
 
-		// 7) 商户管理员用户
-		mchHash, err := bcrypt.GenerateFromPassword([]byte("mchadmin123"), bcrypt.DefaultCost)
-		if err != nil {
-			return err
-		}
-		mchUser := system.SysUser{
-			Username:   "mchadmin",
-			Password:   string(mchHash),
-			Nickname:   "商户管理员",
-			Email:      "",
-			Status:     1,
-			MchID:      merchant.ID,
-			SystemType: enum.SystemTypeMch,
-			Roles:      []system.SysRole{mchAdminRole},
-		}
-		if err := tx.Create(&mchUser).Error; err != nil {
-			return err
-		}
-
-		// 8) 商户管理员菜单树（systemType=Mch）
+		// 7) 商户管理员菜单树（systemType=Mch）
 		if err := createMenusTree(tx, merchantAdminMenus(), 0); err != nil {
 			return err
 		}
-		// 9) 商户管理员角色拥有对应 systemType 的菜单
+		// 8) 商户管理员角色拥有对应 systemType 的菜单
 		var mchMenus []system.SysMenu
 		if err := tx.Where("system_type = ?", enum.SystemTypeMch).Find(&mchMenus).Error; err != nil {
 			return err
@@ -234,7 +210,7 @@ func seedCore(db *gorm.DB, admin AdminSeed) error {
 		return err
 	}
 
-	// 12) Casbin 策略：超级管理员角色拥有所有平台菜单关联的 API
+	// 9) Casbin 策略：超级管理员角色拥有所有平台菜单关联的 API
 	var allMenus []system.SysMenu
 	if err := db.Where("system_type = ?", enum.SystemTypePlatform).Find(&allMenus).Error; err != nil {
 		return err
@@ -243,7 +219,7 @@ func seedCore(db *gorm.DB, admin AdminSeed) error {
 		return err
 	}
 
-	// 13) Casbin 策略：商户管理员角色拥有商户菜单关联的 API
+	// 10) Casbin 策略：商户管理员角色拥有商户菜单关联的 API
 	var mchMenus []system.SysMenu
 	if err := db.Where("system_type = ?", enum.SystemTypeMch).Find(&mchMenus).Error; err != nil {
 		return err

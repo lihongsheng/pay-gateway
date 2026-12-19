@@ -11,15 +11,14 @@ import (
 	"github.com/lihongsheng/pay-gateway/utils/response"
 )
 
-// GetPaymentAccount
-// @Tags      AccountApiAdmin
-// @Summary   获取应用支付渠道配置信息
-// @Security  ApiKeyAuth
-// @accept  application/json
-// @Produce application/json
-// @Param id query int true "用id查询商户应用信息"
-// @Success 200 {object} response.Body{data=dto.PaymentAccountDetail,msg=string} "查询成功"
-// @Router /private/v1/payment_account [get]
+// GetPaymentAccount 查询支付渠道
+// @Tags 支付管理
+// @Summary 查询支付渠道
+// @Security BearerAuth
+// @Produce json
+// @Param id query int true "id"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/payment_account [get]
 func GetPaymentAccount(c *gin.Context) {
 	ID := c.Query("id")
 	id, err := strconv.Atoi(ID)
@@ -42,15 +41,15 @@ func GetPaymentAccount(c *gin.Context) {
 	response.OK(c, info)
 }
 
-// Save
-// @Tags      AccountApiAdmin
-// @Summary   保存应用支付渠道配置信息
-// @Security  ApiKeyAuth
-// @accept  application/json
-// @Produce application/json
-// @Param data query dto.PaymentAccountCreateRequest true "保存商户信息"
-// @Success 200 {object} response.Body{data=,msg=string} "查询成功"
-// @Router /private/v1/payment_account [post]
+// SavePaymentAccount 保存支付渠道
+// @Tags 支付管理
+// @Summary 保存支付渠道
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param data body dto.PaymentAccountCreateRequest true "请求参数"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/payment_account [post]
 func SavePaymentAccount(c *gin.Context) {
 	var req dto.PaymentAccountCreateRequest
 	err := c.ShouldBindJSON(&req)
@@ -71,15 +70,14 @@ func SavePaymentAccount(c *gin.Context) {
 	response.OKMsg(c, "保存成功")
 }
 
-// AccountList
-// @Tags      AccountApiAdmin
-// @Summary   获取应用下支付渠道列表
-// @Security  ApiKeyAuth
-// @accept  application/json
-// @Produce application/json
-// @Param id query int true "用id查询商户应用信息"
-// @Success 200 {object} response.Body{data=[]model.PaymentAccount,msg=string} "查询成功"
-// @Router /private/v1/payment_account/list [get]
+// AccountList 查询应用渠道列表
+// @Tags 支付管理
+// @Summary 查询应用渠道列表
+// @Security BearerAuth
+// @Produce json
+// @Param app_no query string true "app_no"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/payment_account/list [get]
 func AccountList(c *gin.Context) {
 	appNO := c.Query("app_no")
 	if appNO == "" {
@@ -103,15 +101,14 @@ func AccountList(c *gin.Context) {
 	response.OK(c, info)
 }
 
-// GetChannelConfig
-// @Tags      AccountApiAdmin
-// @Summary   获取应用可用的支付渠道及其配置信息
-// @Security  ApiKeyAuth
-// @accept  application/json
-// @Produce application/json
-// @Param id query int true "用id查询商户应用信息"
-// @Success 200 {object} response.Body{data=map[string]*params2.Option,msg=string} "查询成功"
-// @Router /private/v1/payment_account/channel/config [get]
+// GetChannelConfig 获取渠道配置
+// @Tags 支付管理
+// @Summary 获取渠道配置
+// @Security BearerAuth
+// @Produce json
+// @Param app_no query string true "app_no"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/payment_account/channel/config [get]
 func GetChannelConfig(c *gin.Context) {
 	appNO := c.Query("app_no")
 	if appNO == "" {
@@ -127,15 +124,14 @@ func GetChannelConfig(c *gin.Context) {
 	response.OK(c, info)
 }
 
-// GetChannelPaymentMethod
-// @Tags      AccountApiAdmin
-// @Summary   获取应用可用的支付渠道及其配置信息
-// @Security  ApiKeyAuth
-// @accept  application/json
-// @Produce application/json
-// @Param id query int true "用id查询商户应用信息"
-// @Success 200 {object} response.Body{data=map[string]*params2.Option,msg=string} "查询成功"
-// @Router /private/v1/payment_account/channel/payment [get]
+// GetChannelPaymentMethod 获取支付方式
+// @Tags 支付管理
+// @Summary 获取支付方式
+// @Security BearerAuth
+// @Produce json
+// @Param channel query string true "channel"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/payment_account/channel/payment [get]
 func GetChannelPaymentMethod(c *gin.Context) {
 	channel := c.Query("channel")
 	if channel == "" {
@@ -151,16 +147,15 @@ func GetChannelPaymentMethod(c *gin.Context) {
 	response.OK(c, info)
 }
 
-// GetTestQrCode
-// @Tags      AccountApiAdmin
-// @Summary   获取当前支付账号的测试二维码
-// @Security  ApiKeyAuth
-// @accept  application/json
-// @Produce application/json
-// @Param app_no query string true "应用编号"
-// @Param account_no query int true "支付编号"
-// @Success 200 {object} response.Body{data=map[string]*params2.Option,msg=string} "查询成功"
-// @Router /private/v1/payment_account/channel/payment [get]
+// GetTestQrCode 生成渠道测试二维码
+// @Tags 支付管理
+// @Summary 生成渠道测试二维码
+// @Security BearerAuth
+// @Produce json
+// @Param app_no query string true "app_no"
+// @Param account_no query string true "account_no"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/payment_account/test/qrcode [get]
 func GetTestQrCode(c *gin.Context) {
 	appNO := c.Query("app_no")
 	accNO := c.Query("account_no")

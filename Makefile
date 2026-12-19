@@ -64,8 +64,10 @@ images: build build-image-web build-image-server
 	docker build -t ${REPOSITORY}/all:${TAGS_OPT} -f deploy/docker/Dockerfile .
 
 #swagger 文档生成
-doc:
-	@cd server && swag init
+.PHONY: swagger doc
+doc: swagger
+swagger:
+	@cd server && go run github.com/swaggo/swag/cmd/swag@v1.16.6 init -g cmd/server/main.go -o docs --parseDependency --parseInternal
 
 #插件快捷打包： make plugin PLUGIN="这里是插件文件夹名称,默认为email"
 plugin:

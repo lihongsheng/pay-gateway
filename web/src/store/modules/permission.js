@@ -2,17 +2,14 @@ import { defineStore } from 'pinia'
 import { shallowRef } from 'vue'
 import { menu } from '@/api/base'
 import { RouterView } from 'vue-router'
-
-// 动态 import 所有 views 下 Vue 文件
-const modules = import.meta.glob('../../views/**/*.vue')
+import { menuComponents, resolveMenuPath } from '@/router/menuComponents'
 
 // catalog 节点仅作为路由容器，透传 <router-view />，不能返回 Layout
 // 否则 Vue Router 嵌套匹配时会渲染双层 sidebar
 function loadView(component) {
   if (!component) return RouterView
   if (component === 'Layout') return RouterView
-  const path = `../../views/${component}.vue`
-  return modules[path] || (() => import('@/views/error/404.vue'))
+  return menuComponents.get(resolveMenuPath(component)) || (() => import('@/views/error/404.vue'))
 }
 
 // 将服务端菜单节点转为 Vue Router 路由配置

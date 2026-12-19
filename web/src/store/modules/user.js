@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { login, info, logout } from '@/api/base'
 
-const TOKEN_KEY = 'go-admin-token'
+const TOKEN_KEY = 'pay-gateway-token'
 
 export const useUserStore = defineStore('user', () => {
   // state

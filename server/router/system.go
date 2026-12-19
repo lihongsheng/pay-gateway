@@ -8,27 +8,27 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// BaseRouter 登录 / 验证码 / 当前用户 / 当前菜单
-func BaseRouter(g *gin.RouterGroup) {
-	b := g.Group("/base")
-	b.GET("/captcha", base.Captcha)
-	b.POST("/login", base.Login)
-	auth := b.Group("", middleware.JWTAuth())
-	auth.POST("/logout", base.Logout)
-	auth.GET("/info", base.Info)
-	auth.GET("/menu", base.Menu)
+// BusinessRouter 统一注册业务路由。登录和验证码保留原公开地址。
+func BusinessRouter(r *gin.Engine) {
+	publicPluginRouter(r.Group("/public/v1"))
+	public := r.Group("/api/v1/base", middleware.InstallGuard())
+	public.GET("/captcha", base.Captcha)
+	public.POST("/login", base.Login)
 
-	// 上传接口：登录用户均可上传，不走 CasbinAuth
-	upload := b.Group("/upload", middleware.JWTAuth())
-	upload.POST("", base.Upload)
-	baseSystem := b.Group("/system", middleware.JWTAuth())
-	baseSystem.GET("/types", base.GetSystemTypeInfo)
+	private := r.Group("/private/v1", middleware.InstallGuard(), middleware.JWTAuth())
+	b := private.Group("/base")
+	b.POST("/logout", base.Logout)
+	b.GET("/info", base.Info)
+	b.GET("/menu", base.Menu)
+	b.POST("/upload", base.Upload)
+	b.GET("/system/types", base.GetSystemTypeInfo)
+
+	authorized := private.Group("", middleware.CasbinAuth())
+	systemRouter(authorized.Group("/system"))
+	pluginRouter(authorized.Group("/plugin"))
 }
 
-// SystemRouter 用户 / 角色 / 菜单 / API
-func SystemRouter(g *gin.RouterGroup) {
-	s := g.Group("/system", middleware.JWTAuth(), middleware.CasbinAuth())
-
+func systemRouter(s *gin.RouterGroup) {
 	s.POST("/user", system.UserCreate)
 	s.PUT("/user", system.UserUpdate)
 	s.DELETE("/user/:id", system.UserDelete)
@@ -49,6 +49,7 @@ func SystemRouter(g *gin.RouterGroup) {
 
 	s.POST("/mch", system.MchCreate)
 	s.PUT("/mch", system.MchUpdate)
+	s.PUT("/mch/status", system.MchChangeStatus)
 	s.GET("/mch/:id", system.MchDetail)
 	s.GET("/mch/no/:mchNo", system.MchDetailByNo)
 	s.GET("/mch/list", system.MchList)

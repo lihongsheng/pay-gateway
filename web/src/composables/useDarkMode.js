@@ -1,25 +1,24 @@
 import { ref, watchEffect } from 'vue'
 
-const DARK_KEY = 'go-admin-dark'
+const DARK_KEY = 'pay-gateway-dark'
+const system = window.matchMedia('(prefers-color-scheme: dark)')
+const saved = localStorage.getItem(DARK_KEY)
+const isDark = ref(saved === null ? system.matches : saved === 'true')
 
-// 读取 localStorage 或跟随系统偏好
-function getInitial() {
-  const stored = localStorage.getItem(DARK_KEY)
-  if (stored !== null) return stored === 'true'
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
-}
-
-const isDark = ref(getInitial())
-
-// 同步 html.dark class + localStorage
 watchEffect(() => {
   document.documentElement.classList.toggle('dark', isDark.value)
-  localStorage.setItem(DARK_KEY, String(isDark.value))
 })
+
+function followSystem(event) {
+  isDark.value = event.matches
+}
+if (saved === null) system.addEventListener('change', followSystem)
 
 export function useDarkMode() {
   function toggle() {
+    system.removeEventListener('change', followSystem)
     isDark.value = !isDark.value
+    localStorage.setItem(DARK_KEY, String(isDark.value))
   }
   return { isDark, toggle }
 }

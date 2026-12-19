@@ -33,7 +33,7 @@ func CasbinAuth() gin.HandlerFunc {
 			return
 		}
 
-		// 用 FullPath（路由模板，如 /api/v1/system/user/:id）匹配策略
+		// 用 FullPath（路由模板，如 /private/v1/system/user/:id）匹配策略
 		path := c.FullPath()
 		method := c.Request.Method
 		allowed := false

@@ -100,7 +100,7 @@ type SysMenu struct {
 	KeepAlive  bool            `gorm:"default:false"                          json:"keep_alive"`         // 是否缓存页面
 	Children   []SysMenu       `gorm:"-"                                      json:"children,omitempty"` // 虚拟字段，仅用于 JSON 序列化时组装树
 	SystemType enum.SystemType `gorm:"default:0"   json:"system_type"`                                   // 商户ID, 平台默认为0
-	ApiRules   string          `gorm:"type:text"                              json:"api_rules"`          // JSON 数组：[{"path":"/api/...","method":"GET"},...]
+	ApiRules   string          `gorm:"type:text"                              json:"api_rules"`          // JSON 数组：[{"path":"/private/v1/...","method":"GET"},...]
 }
 
 // ApiRule 菜单关联的单个 API 规则

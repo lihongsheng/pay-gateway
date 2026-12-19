@@ -19,15 +19,14 @@ func GenAppSecret(c *gin.Context) {
 	response.OK(c, secret)
 }
 
-// GetAppInfo
-// @Tags      MchAppAdmin
-// @Summary   获取商户应用信息
-// @Security  ApiKeyAuth
-// @accept  application/json
-// @Produce application/json
-// @Param app_no query string true "用id查询商户应用信息"
-// @Success 200 {object} response.Body{data=model.Application,msg=string} "查询成功"
-// @Router /private/v1/application [get]
+// GetAppInfo 查询应用
+// @Tags 支付管理
+// @Summary 查询应用
+// @Security BearerAuth
+// @Produce json
+// @Param app_no query string true "app_no"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/application [get]
 func GetAppInfo(c *gin.Context) {
 	appNO := c.Query("app_no")
 	if appNO == "" {
@@ -50,15 +49,14 @@ func GetAppInfo(c *gin.Context) {
 	response.OK(c, info)
 }
 
-// Search
-// @Tags MchAppAdmin
-// @Summary 分页商户应用列表
-// @Security ApiKeyAuth
-// @accept application/json
-// @Produce application/json
-// @Param data query dto.ApplicationQueryRequest true "分页商户应用列表"
-// @Success 200 {object} response.Body{data=PageResult,msg=string} "获取成功"
-// @Router /private/v1/application/search [get]
+// SearchApplication 查询应用列表
+// @Tags 支付管理
+// @Summary 查询应用列表
+// @Security BearerAuth
+// @Produce json
+// @Param data query dto.ApplicationQueryRequest true "请求参数"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/application/search [get]
 func SearchApplication(c *gin.Context) {
 	var req dto.ApplicationQueryRequest
 	err := c.ShouldBindQuery(&req)
@@ -91,15 +89,15 @@ func SearchApplication(c *gin.Context) {
 	})
 }
 
-// Save
-// @Tags MchAppAdmin
-// @Summary 保存商户应用信息
-// @Security ApiKeyAuth
-// @accept application/json
-// @Produce application/json
-// @Param data query dto.ApplicationCreateRequest true "保存商户应用信息"
-// @Success 200 {object} response.Body{msg=string} "保存商户应用信息成功"
-// @Router /private/v1/application [post]
+// SaveApplication 保存应用
+// @Tags 支付管理
+// @Summary 保存应用
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param data body dto.ApplicationCreateRequest true "请求参数"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/application [post]
 func SaveApplication(c *gin.Context) {
 	var req dto.ApplicationCreateRequest
 	err := c.ShouldBindJSON(&req)
@@ -124,15 +122,15 @@ func SaveApplication(c *gin.Context) {
 	response.OKMsg(c, "更新成功")
 }
 
-// ChangeStatus
-// @Tags MchAppAdmin
-// @Summary 保存商户应用状态
-// @Security ApiKeyAuth
-// @accept application/json
-// @Produce application/json
-// @Param data query dto.ApplicationStatusRequest true "保存商户应用状态"
-// @Success 200 {object} response.Body{msg=string} "保存商户应用状态成功"
-// @Router /private/v1/application/status [post]
+// ChangeAppStatus 修改应用状态
+// @Tags 支付管理
+// @Summary 修改应用状态
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param data body dto.ApplicationStatusRequest true "请求参数"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/application/status [post]
 func ChangeAppStatus(c *gin.Context) {
 	var req dto.ApplicationStatusRequest
 	err := c.ShouldBindJSON(&req)
@@ -150,6 +148,14 @@ func ChangeAppStatus(c *gin.Context) {
 	response.OKMsg(c, "更新成功")
 }
 
+// GetQrCode 生成应用二维码
+// @Tags 支付管理
+// @Summary 生成应用二维码
+// @Security BearerAuth
+// @Produce json
+// @Param app_no query string true "app_no"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/application/qrcode [get]
 func GetQrCode(c *gin.Context) {
 	appNO := c.Query("app_no")
 	if appNO == "" {

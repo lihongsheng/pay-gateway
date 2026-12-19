@@ -99,7 +99,7 @@ server/
 │   ├── metrics.go   #   Prometheus HTTP 指标
 │   └── trace.go     #   OpenTelemetry trace 注入日志
 ├── router/          # 路由注册
-│   ├── system.go    #   /api/v1/system/*（需 JWTAuth + CasbinAuth）
+│   ├── system.go    #   /private/v1/system/*（需 JWTAuth + CasbinAuth）
 │   ├── plugin.go    #   /private/v1/plugin/* + 插件自身路由
 │   └── install.go   #   /install/*（无鉴权）
 ├── initialize/      # 启动期初始化
@@ -137,16 +137,12 @@ server/
 web/src/
 ├── api/             # API 请求封装
 │   ├── base.js      #   登录/验证码/用户信息/菜单/系统类型
-│   ├── system.js    #   用户/角色/菜单/商户/插件 API
+│   ├── system.js    #   用户/角色/菜单 API
 │   └── install.js   #   安装向导 API
 ├── views/           # 页面组件
 │   ├── login/       #   登录页
 │   ├── dashboard/   #   仪表盘
 │   ├── system/      #   系统管理（用户/角色/菜单）
-│   ├── plugin/      #   插件中心
-│   │   ├── list/    #     已装插件列表
-│   │   ├── mch/     #     商户管理（view + form）
-│   │   └── example/ #     示例插件页面
 │   ├── install/     #   安装向导
 │   └── error/       #   404
 ├── store/modules/   # Pinia 状态管理
@@ -155,7 +151,9 @@ web/src/
 ├── router/          # Vue Router 配置
 ├── plugin/          # 前端插件系统
 │   ├── index.js     #   自动扫描 src/plugin/*/index.js，调用 install(app, ctx)
-│   └── example/     #   示例前端插件
+│   ├── payment/     #   应用、渠道、订单、退款与数据大盘
+│   ├── routing/     #   路由策略与规则编辑器
+│   └── mch/、list/、example/  # 商户、已装插件和示例
 ├── directive/       # 自定义指令
 │   └── permission/  #   v-permission 按钮权限控制（对比 store 中的 btns 数组）
 ├── composables/     # 组合式函数
@@ -171,21 +169,21 @@ web/src/
 ```
 
 - **Casbin 负责 API 级鉴权**：策略存储在 `casbin_rule` 表
-  - `p` 策略格式：`p(role_id, /api/path, method)` — 基于角色 ID，不用角色名
+  - `p` 策略格式：`p(role_id, /private/v1/path, method)` — 基于角色 ID，不用角色名
   - `g` 策略格式：`g(user_id, role_id)` — 用户-角色关联
 - **菜单三层结构**：
   - `catalog`：目录节点，`component=Layout`，仅作路由容器
   - `menu`：菜单节点，对应一个前端页面，`ApiRules` 字段关联 API 路径
   - `button`：按钮节点，作为 menu 的子节点，`permission` 字段承载权限码（如 `user:add`），由前端 `v-permission` 指令控制显隐
-- **API 规则注入**：菜单 `ApiRules` 字段为 JSON 数组 `[{"path":"/api/...","method":"GET"},...]`，角色授权时自动写入 Casbin 策略
+- **API 规则注入**：菜单 `ApiRules` 字段为 JSON 数组 `[{"path":"/private/v1/...","method":"GET"},...]`，角色授权时自动写入 Casbin 策略
 
 ### 插件系统
 
 **后端插件契约（`plugin.Plugin` 接口）：**
 - `Name()` / `Version()` — 唯一标识
 - `Models()` — 参与 AutoMigrate 的 Model 列表
-- `Menus()` — 注入菜单树（含 catalog/menu/button；按 `Name` 幂等 upsert），API 规则通过 `ApiRules` 字段注入
-- `RegisterRoute(g *gin.Engine)` — 注册自身路由
+- `Menus()` — 注入菜单树（含 catalog/menu/button；按 `Name` 和 `SystemType` 幂等 upsert），API 规则通过 `ApiRules` 字段注入
+- `RegisterRoute(g *gin.RouterGroup)` 在专属鉴权分组注册相对路径。支付插件另通过 `RegisterPublicRoutes` 注册收银台、回调和签名接口。
 - `SeedTable(db)` — 首次安装时的种子数据（仅目标表为空时执行）
 
 **插件生命周期：**
@@ -195,7 +193,7 @@ web/src/
 4. 安装向导完成时，插件 Seed 注册到 `installer` 一并执行
 
 **前端插件：**
-- 在 `src/plugin/<name>/index.js` 导出 `install(app, ctx)` 函数
+- 在 `src/plugin/<name>/` 中按 `api/`、`view/`、`form/`、`components/` 分工。需要注册时在 `index.js` 导出 `install(app, ctx)` 函数
 - `src/plugin/index.js` 通过 `import.meta.glob` 自动扫描加载
 
 ### 路由与中间件链
@@ -209,9 +207,11 @@ Request → Recovery → OTel(可选) → Trace → Metrics(可选) → Cors →
 - `/metrics` — Prometheus 指标端点，InstallGuard 之前
 - `/uploads/*` — 静态文件，长缓存
 - `/install/*` — 安装向导，无鉴权
-- `/api/v1/base/*` — 登录/验证码/上传，仅需 JWTAuth
-- `/api/v1/system/*` — 系统管理，需 JWTAuth + CasbinAuth
-- `/private/v1/plugin/*` — 插件列表，需 JWTAuth + CasbinAuth
+- `/api/v1/base/login` 和 `/api/v1/base/captcha` 用于公开登录和获取验证码。
+- `/private/v1/base/*` 用于登录后操作及上传，需 JWTAuth。
+- `/public/v1/*` 保留收银台、回调和签名接口。
+- `/private/v1/system/*` — 系统管理，需 JWTAuth + CasbinAuth
+- `/private/v1/plugin/*` — 插件列表和后台插件接口，需 JWTAuth + CasbinAuth
 
 ### 可观测性
 

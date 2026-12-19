@@ -1,0 +1,2748 @@
+basePath: /
+definitions:
+  enum.MchStatus:
+    enum:
+    - 2
+    - 1
+    format: int32
+    type: integer
+    x-enum-comments:
+      MchStatusDisabled: 禁用
+      MchStatusEnabled: 启用
+    x-enum-descriptions:
+    - 禁用
+    - 启用
+    x-enum-varnames:
+    - MchStatusDisabled
+    - MchStatusEnabled
+  enum.SystemType:
+    enum:
+    - 0
+    - 1
+    - 2
+    format: int32
+    type: integer
+    x-enum-comments:
+      SystemTypeMch: 商户
+      SystemTypePlatform: 平台
+      SystemTypeProxy: 代理
+    x-enum-descriptions:
+    - 平台
+    - 商户
+    - 代理
+    x-enum-varnames:
+    - SystemTypePlatform
+    - SystemTypeMch
+    - SystemTypeProxy
+  enum.SystemTypeInfo:
+    properties:
+      name:
+        type: string
+      system_type:
+        $ref: '#/definitions/enum.SystemType'
+    type: object
+  github_com_lihongsheng_pay-gateway_dto_base.CaptchaResp:
+    properties:
+      captcha_b64:
+        type: string
+      captcha_id:
+        type: string
+    type: object
+  github_com_lihongsheng_pay-gateway_dto_base.LoginReq:
+    properties:
+      captcha_code:
+        type: string
+      captcha_id:
+        type: string
+      password:
+        type: string
+      username:
+        type: string
+    required:
+    - captcha_code
+    - captcha_id
+    - password
+    - username
+    type: object
+  github_com_lihongsheng_pay-gateway_dto_base.LoginResp:
+    properties:
+      token:
+        type: string
+      user:
+        $ref: '#/definitions/github_com_lihongsheng_pay-gateway_model_system.SysUser'
+    type: object
+  github_com_lihongsheng_pay-gateway_dto_system.MchCreateRequest:
+    properties:
+      address:
+        description: 地址
+        type: string
+      email:
+        description: 联系电话
+        type: string
+      id:
+        type: integer
+      linker:
+        description: 联系人
+        type: string
+      mch_name:
+        description: 公司名字
+        type: string
+      phone:
+        description: 联系电话
+        type: string
+      reason:
+        description: 备注
+        type: string
+      status:
+        allOf:
+        - $ref: '#/definitions/enum.MchStatus'
+        description: 0 停用 1 正常
+    type: object
+  github_com_lihongsheng_pay-gateway_dto_system.MchStatusRequest:
+    properties:
+      id:
+        type: integer
+      mch_no:
+        description: 编号
+        type: string
+      status:
+        allOf:
+        - $ref: '#/definitions/enum.MchStatus'
+        description: 0 停用 1 正常
+    required:
+    - id
+    - status
+    type: object
+  github_com_lihongsheng_pay-gateway_dto_system.MenuCreateReq:
+    properties:
+      api_rules:
+        type: string
+      component:
+        type: string
+      hidden:
+        type: boolean
+      icon:
+        type: string
+      keep_alive:
+        type: boolean
+      name:
+        type: string
+      parent_id:
+        type: integer
+      path:
+        type: string
+      permission:
+        type: string
+      redirect:
+        type: string
+      sort:
+        type: integer
+      system_type:
+        $ref: '#/definitions/enum.SystemType'
+      title:
+        type: string
+      type:
+        description: catalog / menu / button，空字符串表示 menu
+        type: string
+    type: object
+  github_com_lihongsheng_pay-gateway_dto_system.MenuTreeResp:
+    properties:
+      list:
+        items:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_model_system.SysMenu'
+        type: array
+    type: object
+  github_com_lihongsheng_pay-gateway_dto_system.MenuUpdateReq:
+    properties:
+      api_rules:
+        type: string
+      component:
+        type: string
+      hidden:
+        type: boolean
+      icon:
+        type: string
+      id:
+        type: integer
+      keep_alive:
+        type: boolean
+      name:
+        type: string
+      parent_id:
+        type: integer
+      path:
+        type: string
+      permission:
+        type: string
+      redirect:
+        type: string
+      sort:
+        type: integer
+      system_type:
+        $ref: '#/definitions/enum.SystemType'
+      title:
+        type: string
+      type:
+        type: string
+    required:
+    - id
+    type: object
+  github_com_lihongsheng_pay-gateway_dto_system.RoleAuthDetailResp:
+    properties:
+      default_router:
+        type: string
+      menu_ids:
+        items:
+          type: integer
+        type: array
+      system_type:
+        $ref: '#/definitions/enum.SystemType'
+    type: object
+  github_com_lihongsheng_pay-gateway_dto_system.RoleAuthReq:
+    properties:
+      api_ids:
+        items:
+          type: integer
+        type: array
+      menu_ids:
+        items:
+          type: integer
+        type: array
+      role_id:
+        type: integer
+    required:
+    - role_id
+    type: object
+  github_com_lihongsheng_pay-gateway_dto_system.RoleCreateReq:
+    properties:
+      default_router:
+        type: string
+      mch_id:
+        type: integer
+      name:
+        type: string
+      remark:
+        type: string
+      status:
+        type: integer
+      system_type:
+        $ref: '#/definitions/enum.SystemType'
+    required:
+    - name
+    type: object
+  github_com_lihongsheng_pay-gateway_dto_system.RoleListResp:
+    properties:
+      list:
+        items:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_model_system.SysRole'
+        type: array
+      total:
+        type: integer
+    type: object
+  github_com_lihongsheng_pay-gateway_dto_system.RoleSetDefaultRouterReq:
+    properties:
+      default_router:
+        type: string
+    type: object
+  github_com_lihongsheng_pay-gateway_dto_system.RoleUpdateReq:
+    properties:
+      default_router:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      remark:
+        type: string
+      status:
+        type: integer
+    required:
+    - id
+    - name
+    type: object
+  github_com_lihongsheng_pay-gateway_dto_system.UserCreateReq:
+    properties:
+      email:
+        type: string
+      mch_id:
+        type: integer
+      nickname:
+        type: string
+      password:
+        type: string
+      phone:
+        type: string
+      role_ids:
+        items:
+          type: integer
+        type: array
+      status:
+        type: integer
+      system_type:
+        $ref: '#/definitions/enum.SystemType'
+      username:
+        type: string
+    required:
+    - password
+    - username
+    type: object
+  github_com_lihongsheng_pay-gateway_dto_system.UserListResp:
+    properties:
+      list:
+        items:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_model_system.SysUser'
+        type: array
+      total:
+        type: integer
+    type: object
+  github_com_lihongsheng_pay-gateway_dto_system.UserUpdateReq:
+    properties:
+      avatar:
+        type: string
+      email:
+        type: string
+      id:
+        type: integer
+      mch_id:
+        type: integer
+      nickname:
+        type: string
+      password:
+        type: string
+      phone:
+        type: string
+      role_ids:
+        description: RoleIDs 为 nil 表示不调整角色；空切片表示清空角色
+        items:
+          type: integer
+        type: array
+      status:
+        type: integer
+      system_type:
+        $ref: '#/definitions/enum.SystemType'
+    required:
+    - id
+    type: object
+  github_com_lihongsheng_pay-gateway_model_system.Merchant:
+    properties:
+      address:
+        description: 地址
+        type: string
+      created_at:
+        type: string
+      email:
+        description: 联系电话
+        type: string
+      id:
+        type: integer
+      linker:
+        description: 联系人
+        type: string
+      mch_name:
+        description: 公司名字
+        type: string
+      mch_no:
+        description: 编号
+        type: string
+      phone:
+        description: 联系电话
+        type: string
+      reason:
+        description: 备注
+        type: string
+      status:
+        description: 2 停用 1 正常
+        type: integer
+      updated_at:
+        type: string
+    type: object
+  github_com_lihongsheng_pay-gateway_model_system.SysMenu:
+    properties:
+      api_rules:
+        description: JSON 数组：[{"path":"/private/v1/...","method":"GET"},...]
+        type: string
+      children:
+        description: 虚拟字段，仅用于 JSON 序列化时组装树
+        items:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_model_system.SysMenu'
+        type: array
+      component:
+        description: 前端组件路径；catalog 用 "Layout"
+        type: string
+      created_at:
+        type: string
+      hidden:
+        description: 是否隐藏
+        type: boolean
+      icon:
+        description: 图标名（element-ui icon）
+        type: string
+      id:
+        type: integer
+      keep_alive:
+        description: 是否缓存页面
+        type: boolean
+      name:
+        description: 路由 name；button 为按钮名
+        type: string
+      parent_id:
+        description: 父节点 ID，0 表示根
+        type: integer
+      path:
+        description: 路由路径；catalog 如 /system，menu 如 user
+        type: string
+      permission:
+        description: 权限码；button 必有值，如 user:add
+        type: string
+      redirect:
+        description: 重定向路径
+        type: string
+      sort:
+        description: 排序序号
+        type: integer
+      system_type:
+        allOf:
+        - $ref: '#/definitions/enum.SystemType'
+        description: 商户ID, 平台默认为0
+      title:
+        description: 显示标题
+        type: string
+      type:
+        description: catalog / menu / button
+        type: string
+      updated_at:
+        type: string
+    type: object
+  github_com_lihongsheng_pay-gateway_model_system.SysRole:
+    properties:
+      created_at:
+        type: string
+      default_router:
+        description: 登录后默认首页路由
+        type: string
+      id:
+        type: integer
+      mch_id:
+        description: 商户ID, 平台默认为0
+        type: integer
+      menus:
+        items:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_model_system.SysMenu'
+        type: array
+      name:
+        type: string
+      remark:
+        type: string
+      status:
+        type: integer
+      system_type:
+        allOf:
+        - $ref: '#/definitions/enum.SystemType'
+        description: 商户ID, 平台默认为0
+      updated_at:
+        type: string
+    type: object
+  github_com_lihongsheng_pay-gateway_model_system.SysUser:
+    properties:
+      avatar:
+        type: string
+      created_at:
+        type: string
+      email:
+        type: string
+      id:
+        type: integer
+      mch_id:
+        description: 商户ID, 平台默认为0
+        type: integer
+      nickname:
+        type: string
+      phone:
+        type: string
+      roles:
+        items:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_model_system.SysRole'
+        type: array
+      status:
+        description: 1启用 0禁用
+        type: integer
+      system_type:
+        allOf:
+        - $ref: '#/definitions/enum.SystemType'
+        description: 商户ID, 平台默认为0
+      updated_at:
+        type: string
+      username:
+        type: string
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_example_dto.NoteCreateReq:
+    properties:
+      content:
+        type: string
+      title:
+        type: string
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_payment_dto.ApplicationCreateRequest:
+    properties:
+      app_name:
+        description: 应用名字
+        minLength: 2
+        type: string
+      customer_domain:
+        description: 自定义域名
+        type: string
+      desc:
+        description: 应用描述
+        type: string
+      id:
+        type: integer
+      is_customer_domain:
+        description: 是否自定义域名方式 ,0 非 1自定义，当页面选择1时下边是必须输入
+        type: integer
+      mch_no:
+        description: Secret           string         `json:"secret" binding:"required,len=32"`             //
+          应用秘密
+        minLength: 2
+        type: string
+      multi_channel:
+        description: 是否支持单一channel配置多个
+        type: integer
+      pay_icon:
+        description: 支付的icon
+        type: string
+      payment_title:
+        description: 支付的tiltle
+        type: string
+      proxy_host:
+        type: string
+      proxy_port:
+        description: 端口
+        type: integer
+      proxy_pwd:
+        description: 密码
+        type: string
+      proxy_user:
+        description: 用户名
+        type: string
+      status:
+        allOf:
+        - $ref: '#/definitions/enum.MchStatus'
+        description: 2 停用 1 正常
+    required:
+    - app_name
+    - status
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_payment_dto.ApplicationStatusRequest:
+    properties:
+      id:
+        type: integer
+      status:
+        allOf:
+        - $ref: '#/definitions/enum.MchStatus'
+        description: 0 停用 1 正常
+    required:
+    - id
+    - status
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_payment_dto.PaymentAccountCreateRequest:
+    properties:
+      app_no:
+        type: string
+      channel:
+        type: string
+      channel_config:
+        type: string
+      channel_option:
+        $ref: '#/definitions/iface.ChannelOption'
+      extend:
+        type: string
+      id:
+        type: integer
+      max_limit:
+        type: integer
+      mch_no:
+        type: string
+      name:
+        type: string
+      payment_method:
+        items:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_payment_dto.PaymentMethod'
+        type: array
+      remark:
+        type: string
+      status:
+        type: integer
+    required:
+    - app_no
+    - channel
+    - channel_config
+    - name
+    - payment_method
+    - status
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_payment_dto.PaymentMethod:
+    properties:
+      extend:
+        type: string
+      method:
+        type: string
+      product:
+        type: string
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_payment_dto.Refund:
+    properties:
+      amount:
+        type: integer
+      app_no:
+        type: string
+      mch_no:
+        type: string
+      order_no:
+        type: string
+      reason:
+        type: string
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_routing_dto.AttributeOption:
+    properties:
+      label:
+        type: string
+      value: {}
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_routing_dto.AvailableAccount:
+    properties:
+      accountEmail:
+        type: string
+      accountName:
+        type: string
+      accountNo:
+        type: string
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_routing_dto.ConditionLogicDefinition:
+    properties:
+      id:
+        type: string
+      label:
+        type: string
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_routing_dto.FieldDefinition:
+    properties:
+      id:
+        type: string
+      input:
+        type: string
+      label:
+        type: string
+      operators:
+        items:
+          type: string
+        type: array
+      type:
+        type: string
+      validation:
+        $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.FieldValidation'
+      values:
+        items:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.OptionItem'
+        type: array
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_routing_dto.FieldValidation:
+    properties:
+      min:
+        type: number
+      step:
+        type: number
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_routing_dto.OperatorDefinition:
+    properties:
+      accept:
+        items:
+          type: string
+        type: array
+      id:
+        type: string
+      label:
+        type: string
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_routing_dto.OptionItem:
+    properties:
+      label:
+        type: string
+      value: {}
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_routing_dto.RoutingRuleCreateRequest:
+    properties:
+      actions:
+        description: 执行动作列表
+        items:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.RuleAction'
+        type: array
+      appNo:
+        description: 应用编号
+        type: string
+      id:
+        description: 编辑时传入
+        type: integer
+      mchNo:
+        description: 商户编号
+        type: string
+      priority:
+        description: 优先级
+        type: integer
+      ruleAttribute:
+        description: 规则属性 single_merchant/multi_merchant
+        type: string
+      ruleDesc:
+        description: 规则描述
+        type: string
+      ruleName:
+        description: 规则名称
+        minLength: 1
+        type: string
+      rules:
+        additionalProperties: {}
+        description: QueryBuilder 规则 JSON
+        type: object
+    required:
+    - ruleAttribute
+    - ruleName
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_routing_dto.RoutingRulePageResult:
+    properties:
+      rows:
+        items:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.RoutingRuleResponse'
+        type: array
+      summary:
+        $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.RoutingRuleSummary'
+      total:
+        type: integer
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_routing_dto.RoutingRuleResponse:
+    properties:
+      actions:
+        items:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.RuleAction'
+        type: array
+      appNo:
+        type: string
+      createTime:
+        type: string
+      id:
+        type: integer
+      mchNo:
+        type: string
+      priority:
+        type: integer
+      ruleAttribute:
+        description: single_merchant/multi_merchant
+        type: string
+      ruleDesc:
+        type: string
+      ruleName:
+        type: string
+      ruleNo:
+        type: string
+      ruleStatus:
+        description: active/inactive
+        type: string
+      rules:
+        additionalProperties: {}
+        type: object
+      updateTime:
+        type: string
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_routing_dto.RoutingRuleStatusRequest:
+    properties:
+      id:
+        type: integer
+      ruleStatus:
+        description: active/inactive
+        enum:
+        - active
+        - inactive
+        type: string
+    required:
+    - id
+    - ruleStatus
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_routing_dto.RoutingRuleSummary:
+    properties:
+      active:
+        description: 激活中
+        type: integer
+      inactive:
+        description: 未激活
+        type: integer
+      multiMerchant:
+        description: 多商户规则
+        type: integer
+      singleMerchant:
+        description: 单商户规则
+        type: integer
+      total:
+        description: 规则总数
+        type: integer
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_routing_dto.RuleAction:
+    properties:
+      accountAttribute:
+        description: 账号属性
+        type: string
+      actionType:
+        description: 动作类型 select_paypal_account
+        type: string
+      paypalAccountNo:
+        description: PayPal 账号（单商户时指定）
+        type: string
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_routing_dto.RuleSchema:
+    properties:
+      conditions:
+        items:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.ConditionLogicDefinition'
+        type: array
+      fields:
+        items:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.FieldDefinition'
+        type: array
+      operators:
+        items:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.OperatorDefinition'
+        type: array
+      ruleAttributeOptions:
+        items:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.AttributeOption'
+        type: array
+      ruleStatusOptions:
+        items:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.StatusOption'
+        type: array
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_routing_dto.StatusOption:
+    properties:
+      label:
+        type: string
+      type:
+        type: string
+      value:
+        type: integer
+    type: object
+  github_com_lihongsheng_pay-gateway_utils_response.Body:
+    properties:
+      code:
+        type: integer
+      data: {}
+      msg:
+        type: string
+    type: object
+  iface.ChannelOption:
+    properties:
+      channel:
+        type: string
+      label:
+        type: string
+      schema:
+        $ref: '#/definitions/params.Schema'
+    type: object
+  params.InputType:
+    enum:
+    - select
+    - radio
+    - checkbox
+    - text
+    - number
+    - password
+    - textarea
+    - switch
+    type: string
+    x-enum-varnames:
+    - InputSelect
+    - InputRadio
+    - InputCheckbox
+    - InputText
+    - InputNumber
+    - InputPassword
+    - InputTextarea
+    - InputSwitch
+  params.Schema:
+    properties:
+      default: {}
+      description:
+        type: string
+      enum:
+        items: {}
+        type: array
+      examples:
+        description: Examples 标准 JSON Schema 示例值数组；前端取第一项作为 placeholder。
+        items: {}
+        type: array
+      format:
+        type: string
+      items:
+        $ref: '#/definitions/params.Schema'
+      oneOf:
+        items:
+          $ref: '#/definitions/params.SchemaEnum'
+        type: array
+      pattern:
+        type: string
+      properties:
+        additionalProperties:
+          $ref: '#/definitions/params.Schema'
+        type: object
+      required:
+        items:
+          type: string
+        type: array
+      title:
+        type: string
+      type:
+        $ref: '#/definitions/params.SchemaType'
+      x-order:
+        description: Order 控制对象内字段的展示顺序（properties 是 map，无序）。
+        items:
+          type: string
+        type: array
+      x-ui:
+        $ref: '#/definitions/params.UISchema'
+    type: object
+  params.SchemaEnum:
+    properties:
+      const: {}
+      title:
+        type: string
+    type: object
+  params.SchemaType:
+    enum:
+    - string
+    - integer
+    - number
+    - boolean
+    - array
+    - object
+    type: string
+    x-enum-varnames:
+    - SchemaString
+    - SchemaInteger
+    - SchemaNumber
+    - SchemaBoolean
+    - SchemaArray
+    - SchemaObject
+  params.UISchema:
+    properties:
+      input_type:
+        $ref: '#/definitions/params.InputType'
+      placeholder:
+        type: string
+      rows:
+        type: integer
+      validate_type:
+        $ref: '#/definitions/params.ValidateType'
+    type: object
+  params.ValidateType:
+    enum:
+    - String
+    - Int
+    - Email
+    - Phone
+    - Domain
+    - Url
+    - Reg
+    - RsaPublic
+    - RsaPrivate
+    - RsaCert
+    type: string
+    x-enum-varnames:
+    - ValidateString
+    - ValidateInt
+    - ValidateEmail
+    - ValidatePhone
+    - ValidateDomain
+    - ValidateUrl
+    - ValidateReg
+    - ValidateRsaPublic
+    - ValidateRsaPrivate
+    - ValidateRsaCert
+  payment.Status:
+    enum:
+    - 0
+    - 1
+    - 2
+    - 3
+    - 4
+    - 5
+    - 6
+    - 7
+    - 8
+    - 9
+    - 10
+    - 11
+    format: int32
+    type: integer
+    x-enum-varnames:
+    - Status_Status_UNKNOWN
+    - Status_Created
+    - Status_Pending
+    - Status_Success
+    - Status_Failed
+    - Status_Cancel
+    - Status_Close
+    - Status_Refund
+    - Status_WaitConfirm
+    - Status_WaitPay
+    - Status_TimeOut
+    - Status_TempFailed
+host: localhost:8989
+info:
+  contact: {}
+  description: '基于 Gin + Vue3 的后台管理系统 API。<br/>统一响应格式：<code>{"code":0,"msg":"ok","data":...}</code>，code=0
+    成功，code=7 业务失败。<br/>所有 <code>/private/v1/*</code> 接口需要 <code>Authorization: Bearer
+    &lt;token&gt;</code>。'
+  title: pay-gateway API
+  version: 1.0.0
+paths:
+  /api/v1/base/captcha:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/github_com_lihongsheng_pay-gateway_dto_base.CaptchaResp'
+              type: object
+      summary: 获取图形验证码
+      tags:
+      - 基础接口
+  /api/v1/base/login:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 登录参数
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_dto_base.LoginReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/github_com_lihongsheng_pay-gateway_dto_base.LoginResp'
+              type: object
+      summary: 用户登录
+      tags:
+      - 基础接口
+  /private/v1/base/info:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/github_com_lihongsheng_pay-gateway_model_system.SysUser'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 获取当前登录用户信息
+      tags:
+      - 基础接口
+  /private/v1/base/logout:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 退出登录
+      tags:
+      - 基础接口
+  /private/v1/base/menu:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                data:
+                  properties:
+                    menus:
+                      type: array
+                  type: object
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 获取当前用户菜单树
+      tags:
+      - 基础接口
+  /private/v1/base/system/types:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/enum.SystemTypeInfo'
+                  type: array
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 获取系统类型列表
+      tags:
+      - 基础接口
+  /private/v1/base/upload:
+    post:
+      consumes:
+      - multipart/form-data
+      parameters:
+      - description: 上传文件（最大 10MB）
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                data:
+                  properties:
+                    name:
+                      type: string
+                    url:
+                      type: string
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 上传文件（登录用户均可上传）
+      tags:
+      - 基础接口
+  /private/v1/plugin/example/note:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 笔记
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_example_dto.NoteCreateReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 新增笔记
+      tags:
+      - 示例插件
+  /private/v1/plugin/example/note/{id}:
+    delete:
+      parameters:
+      - description: 笔记 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 删除笔记
+      tags:
+      - 示例插件
+  /private/v1/plugin/example/note/list:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 获取笔记列表
+      tags:
+      - 示例插件
+  /private/v1/plugin/list:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 获取已安装插件
+      tags:
+      - 插件
+  /private/v1/plugin/payment/application:
+    get:
+      parameters:
+      - description: app_no
+        in: query
+        name: app_no
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 查询应用
+      tags:
+      - 支付管理
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 请求参数
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_payment_dto.ApplicationCreateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 保存应用
+      tags:
+      - 支付管理
+  /private/v1/plugin/payment/application/qrcode:
+    get:
+      parameters:
+      - description: app_no
+        in: query
+        name: app_no
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 生成应用二维码
+      tags:
+      - 支付管理
+  /private/v1/plugin/payment/application/search:
+    get:
+      parameters:
+      - in: query
+        name: app_name
+        type: string
+      - in: query
+        minLength: 2
+        name: app_no
+        type: string
+      - collectionFormat: csv
+        in: query
+        items:
+          type: string
+        name: app_nos
+        type: array
+      - description: 公司编号
+        in: query
+        minLength: 2
+        name: mch_no
+        type: string
+      - description: 页大小
+        in: query
+        name: page
+        type: integer
+      - description: 限制数量
+        in: query
+        name: page_size
+        type: integer
+      - description: 2 停用 1 正常
+        enum:
+        - 2
+        - 1
+        format: int32
+        in: query
+        name: status
+        type: integer
+        x-enum-comments:
+          MchStatusDisabled: 禁用
+          MchStatusEnabled: 启用
+        x-enum-descriptions:
+        - 禁用
+        - 启用
+        x-enum-varnames:
+        - MchStatusDisabled
+        - MchStatusEnabled
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 查询应用列表
+      tags:
+      - 支付管理
+  /private/v1/plugin/payment/application/status:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 请求参数
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_payment_dto.ApplicationStatusRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 修改应用状态
+      tags:
+      - 支付管理
+  /private/v1/plugin/payment/dashboard/index:
+    get:
+      parameters:
+      - description: 支付账号编号
+        in: query
+        name: account_no
+        type: string
+      - description: 应用编号
+        in: query
+        name: app_no
+        type: string
+      - description: 结束时间
+        in: query
+        name: end_time
+        type: string
+      - description: 商户编号
+        in: query
+        name: mch_no
+        type: string
+      - in: query
+        name: page
+        type: integer
+      - in: query
+        name: page_size
+        type: integer
+      - description: 开始时间
+        in: query
+        name: start_time
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 支付概览
+      tags:
+      - 支付管理
+  /private/v1/plugin/payment/dashboard/mch-app-account-all-index:
+    get:
+      parameters:
+      - description: 支付账号编号
+        in: query
+        name: account_no
+        type: string
+      - description: 应用编号
+        in: query
+        name: app_no
+        type: string
+      - description: 结束时间
+        in: query
+        name: end_time
+        type: string
+      - description: 商户编号
+        in: query
+        name: mch_no
+        type: string
+      - in: query
+        name: page
+        type: integer
+      - in: query
+        name: page_size
+        type: integer
+      - description: 开始时间
+        in: query
+        name: start_time
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 渠道支付统计
+      tags:
+      - 支付管理
+  /private/v1/plugin/payment/dashboard/mch-app-index:
+    get:
+      parameters:
+      - description: 支付账号编号
+        in: query
+        name: account_no
+        type: string
+      - description: 应用编号
+        in: query
+        name: app_no
+        type: string
+      - description: 结束时间
+        in: query
+        name: end_time
+        type: string
+      - description: 商户编号
+        in: query
+        name: mch_no
+        type: string
+      - in: query
+        name: page
+        type: integer
+      - in: query
+        name: page_size
+        type: integer
+      - description: 开始时间
+        in: query
+        name: start_time
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 应用支付统计
+      tags:
+      - 支付管理
+  /private/v1/plugin/payment/dashboard/mch-index:
+    get:
+      parameters:
+      - description: 支付账号编号
+        in: query
+        name: account_no
+        type: string
+      - description: 应用编号
+        in: query
+        name: app_no
+        type: string
+      - description: 结束时间
+        in: query
+        name: end_time
+        type: string
+      - description: 商户编号
+        in: query
+        name: mch_no
+        type: string
+      - in: query
+        name: page
+        type: integer
+      - in: query
+        name: page_size
+        type: integer
+      - description: 开始时间
+        in: query
+        name: start_time
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 商户支付统计
+      tags:
+      - 支付管理
+  /private/v1/plugin/payment/dashboard/search:
+    get:
+      parameters:
+      - description: 支付账号编号
+        in: query
+        name: account_no
+        type: string
+      - description: 应用编号
+        in: query
+        name: app_no
+        type: string
+      - description: 结束时间
+        in: query
+        name: end_time
+        type: string
+      - description: 商户编号
+        in: query
+        name: mch_no
+        type: string
+      - in: query
+        name: page
+        type: integer
+      - in: query
+        name: page_size
+        type: integer
+      - description: 开始时间
+        in: query
+        name: start_time
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 查询支付统计
+      tags:
+      - 支付管理
+  /private/v1/plugin/payment/dashboard/total_request:
+    get:
+      parameters:
+      - description: 支付账号编号
+        in: query
+        name: account_no
+        type: string
+      - description: 应用编号
+        in: query
+        name: app_no
+        type: string
+      - description: 结束时间
+        in: query
+        name: end_time
+        type: string
+      - description: 商户编号
+        in: query
+        name: mch_no
+        type: string
+      - in: query
+        name: page
+        type: integer
+      - in: query
+        name: page_size
+        type: integer
+      - description: 开始时间
+        in: query
+        name: start_time
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 统计请求量
+      tags:
+      - 支付管理
+  /private/v1/plugin/payment/payment_account:
+    get:
+      parameters:
+      - description: id
+        in: query
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 查询支付渠道
+      tags:
+      - 支付管理
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 请求参数
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_payment_dto.PaymentAccountCreateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 保存支付渠道
+      tags:
+      - 支付管理
+  /private/v1/plugin/payment/payment_account/channel/config:
+    get:
+      parameters:
+      - description: app_no
+        in: query
+        name: app_no
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 获取渠道配置
+      tags:
+      - 支付管理
+  /private/v1/plugin/payment/payment_account/channel/payment:
+    get:
+      parameters:
+      - description: channel
+        in: query
+        name: channel
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 获取支付方式
+      tags:
+      - 支付管理
+  /private/v1/plugin/payment/payment_account/list:
+    get:
+      parameters:
+      - description: app_no
+        in: query
+        name: app_no
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 查询应用渠道列表
+      tags:
+      - 支付管理
+  /private/v1/plugin/payment/payment_account/test/qrcode:
+    get:
+      parameters:
+      - description: app_no
+        in: query
+        name: app_no
+        required: true
+        type: string
+      - description: account_no
+        in: query
+        name: account_no
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 生成渠道测试二维码
+      tags:
+      - 支付管理
+  /private/v1/plugin/payment/refund:
+    get:
+      parameters:
+      - description: mch_no
+        in: query
+        name: mch_no
+        required: true
+        type: string
+      - description: trade_no
+        in: query
+        name: trade_no
+        required: true
+        type: string
+      - description: app_no
+        in: query
+        name: app_no
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 退款详情
+      tags:
+      - 支付管理
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 请求参数
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_payment_dto.Refund'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 提交退款
+      tags:
+      - 支付管理
+  /private/v1/plugin/payment/refund/amount:
+    get:
+      parameters:
+      - description: mch_no
+        in: query
+        name: mch_no
+        required: true
+        type: string
+      - description: order_no
+        in: query
+        name: order_no
+        required: true
+        type: string
+      - description: app_no
+        in: query
+        name: app_no
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 查询可退金额
+      tags:
+      - 支付管理
+  /private/v1/plugin/payment/refund/search:
+    get:
+      parameters:
+      - in: query
+        name: app_no
+        type: string
+      - in: query
+        name: end_time
+        type: string
+      - in: query
+        name: mch_no
+        type: string
+      - in: query
+        name: order_no
+        type: string
+      - in: query
+        name: page
+        type: integer
+      - in: query
+        name: page_size
+        type: integer
+      - in: query
+        name: refund_no
+        type: string
+      - in: query
+        name: start_time
+        type: string
+      - enum:
+        - 0
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        - 9
+        - 10
+        - 11
+        format: int32
+        in: query
+        name: status
+        type: integer
+        x-enum-varnames:
+        - Status_Status_UNKNOWN
+        - Status_Created
+        - Status_Pending
+        - Status_Success
+        - Status_Failed
+        - Status_Cancel
+        - Status_Close
+        - Status_Refund
+        - Status_WaitConfirm
+        - Status_WaitPay
+        - Status_TimeOut
+        - Status_TempFailed
+      - in: query
+        name: trade_no
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 查询退款列表
+      tags:
+      - 支付管理
+  /private/v1/plugin/payment/trade:
+    get:
+      parameters:
+      - description: mch_no
+        in: query
+        name: mch_no
+        required: true
+        type: string
+      - description: order_no
+        in: query
+        name: order_no
+        required: true
+        type: string
+      - description: app_no
+        in: query
+        name: app_no
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 订单详情
+      tags:
+      - 支付管理
+  /private/v1/plugin/payment/trade/search:
+    get:
+      parameters:
+      - description: 应用编号
+        in: query
+        name: app_no
+        type: string
+      - description: 结束时间
+        in: query
+        name: end_time
+        type: string
+      - description: 商户号
+        in: query
+        name: mch_no
+        type: string
+      - description: 订单号
+        in: query
+        name: order_no
+        type: string
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页大小
+        in: query
+        name: page_size
+        type: integer
+      - description: 开始时间
+        in: query
+        name: start_time
+        type: string
+      - description: 状态
+        enum:
+        - 0
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        - 9
+        - 10
+        - 11
+        format: int32
+        in: query
+        name: status
+        type: integer
+        x-enum-varnames:
+        - Status_Status_UNKNOWN
+        - Status_Created
+        - Status_Pending
+        - Status_Success
+        - Status_Failed
+        - Status_Cancel
+        - Status_Close
+        - Status_Refund
+        - Status_WaitConfirm
+        - Status_WaitPay
+        - Status_TimeOut
+        - Status_TempFailed
+      - description: 交易号
+        in: query
+        name: trade_no
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 查询订单列表
+      tags:
+      - 支付管理
+  /private/v1/plugin/routing/rule:
+    get:
+      parameters:
+      - description: 规则ID
+        in: query
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.RoutingRuleResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 获取路由规则详情
+      tags:
+      - RoutingRule
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 规则数据
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.RoutingRuleCreateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                msg:
+                  type: string
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 新增/更新路由规则（有id为更新，无id为新增）
+      tags:
+      - RoutingRule
+  /private/v1/plugin/routing/rule/available-accounts:
+    get:
+      parameters:
+      - description: 规则ID（排除已绑定的账号）
+        in: query
+        name: ruleId
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.AvailableAccount'
+                  type: array
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 获取可用单商户收单账号
+      tags:
+      - RoutingRule
+  /private/v1/plugin/routing/rule/search:
+    get:
+      parameters:
+      - description: 应用编号
+        in: query
+        name: appNo
+        type: string
+      - description: 开始时间
+        in: query
+        name: beginTime
+        type: string
+      - description: 结束时间
+        in: query
+        name: endTime
+        type: string
+      - description: 商户编号
+        in: query
+        name: mchNo
+        type: string
+      - description: 排序字段
+        in: query
+        name: orderBy
+        type: string
+      - description: 排序方向 asc/desc
+        in: query
+        name: orderDir
+        type: string
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页条数
+        in: query
+        name: pageSize
+        type: integer
+      - description: 规则属性 single_merchant/multi_merchant
+        in: query
+        name: ruleAttribute
+        type: string
+      - description: 规则名称（模糊搜索）
+        in: query
+        name: ruleName
+        type: string
+      - description: 规则状态 active/inactive
+        in: query
+        name: ruleStatus
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.RoutingRulePageResult'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 分页查询路由规则
+      tags:
+      - RoutingRule
+  /private/v1/plugin/routing/rule/status:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 状态切换请求
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.RoutingRuleStatusRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                msg:
+                  type: string
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 切换路由规则状态
+      tags:
+      - RoutingRule
+  /private/v1/plugin/routing/schema:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.RuleSchema'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 获取路由规则 Schema
+      tags:
+      - RoutingRule
+  /private/v1/system/mch:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 商户信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_dto_system.MchCreateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 新增商户
+      tags:
+      - 商户管理
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 商户信息（需包含 ID）
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_dto_system.MchCreateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 更新商户
+      tags:
+      - 商户管理
+  /private/v1/system/mch/{id}:
+    get:
+      parameters:
+      - description: 商户ID
+        format: int64
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/github_com_lihongsheng_pay-gateway_model_system.Merchant'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 根据 ID 获取商户详情
+      tags:
+      - 商户管理
+  /private/v1/system/mch/list:
+    get:
+      parameters:
+      - description: 公司名称
+        in: query
+        name: mch_name
+        type: string
+      - description: 商户编号
+        in: query
+        name: mch_no
+        type: string
+      - description: 状态（1正常 2停用）
+        in: query
+        name: status
+        type: integer
+      - description: 每页条数（最大50）
+        in: query
+        name: page_size
+        type: integer
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                data:
+                  properties:
+                    list:
+                      type: array
+                    total:
+                      type: integer
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 商户列表
+      tags:
+      - 商户管理
+  /private/v1/system/mch/no/{mchNo}:
+    get:
+      parameters:
+      - description: 商户编号
+        in: path
+        name: mchNo
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/github_com_lihongsheng_pay-gateway_model_system.Merchant'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 根据编号获取商户详情
+      tags:
+      - 商户管理
+  /private/v1/system/mch/status:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 商户状态
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_dto_system.MchStatusRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 修改商户状态
+      tags:
+      - 商户管理
+  /private/v1/system/menu:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 菜单信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_dto_system.MenuCreateReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/github_com_lihongsheng_pay-gateway_model_system.SysMenu'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 新增菜单
+      tags:
+      - 菜单管理
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 菜单信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_dto_system.MenuUpdateReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 更新菜单
+      tags:
+      - 菜单管理
+  /private/v1/system/menu/{id}:
+    delete:
+      parameters:
+      - description: 菜单ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 删除菜单（递归删除子节点）
+      tags:
+      - 菜单管理
+  /private/v1/system/menu/tree:
+    get:
+      parameters:
+      - description: 系统类型（0 平台，1 商户，2 代理）
+        in: query
+        name: system_type
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/github_com_lihongsheng_pay-gateway_dto_system.MenuTreeResp'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 获取指定系统类型的菜单树
+      tags:
+      - 菜单管理
+  /private/v1/system/role:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 角色信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_dto_system.RoleCreateReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/github_com_lihongsheng_pay-gateway_model_system.SysRole'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 新增角色
+      tags:
+      - 角色管理
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 角色信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_dto_system.RoleUpdateReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 更新角色
+      tags:
+      - 角色管理
+  /private/v1/system/role/{id}:
+    delete:
+      parameters:
+      - description: 角色ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 删除角色
+      tags:
+      - 角色管理
+  /private/v1/system/role/{id}/default-router:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 角色ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 默认路由
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_dto_system.RoleSetDefaultRouterReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 设置角色默认首页路由
+      tags:
+      - 角色管理
+  /private/v1/system/role/auth:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 授权参数
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_dto_system.RoleAuthReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 设置角色的菜单/API 权限
+      tags:
+      - 角色管理
+  /private/v1/system/role/auth/{id}:
+    get:
+      parameters:
+      - description: 角色ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/github_com_lihongsheng_pay-gateway_dto_system.RoleAuthDetailResp'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 查询角色已分配的菜单/API
+      tags:
+      - 角色管理
+  /private/v1/system/role/list:
+    get:
+      parameters:
+      - description: 系统类型（0 平台，1 商户，2 代理）
+        in: query
+        name: system_type
+        type: integer
+      - description: 商户 ID
+        in: query
+        name: mch_id
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/github_com_lihongsheng_pay-gateway_dto_system.RoleListResp'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 角色列表
+      tags:
+      - 角色管理
+  /private/v1/system/user:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 用户信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_dto_system.UserCreateReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/github_com_lihongsheng_pay-gateway_model_system.SysUser'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 新增用户
+      tags:
+      - 用户管理
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 用户信息
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_dto_system.UserUpdateReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 更新用户
+      tags:
+      - 用户管理
+  /private/v1/system/user/{id}:
+    delete:
+      parameters:
+      - description: 用户ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 删除用户
+      tags:
+      - 用户管理
+  /private/v1/system/user/list:
+    get:
+      parameters:
+      - description: 搜索关键词
+        in: query
+        name: keyword
+        type: string
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页条数
+        in: query
+        name: size
+        type: integer
+      - description: 系统类型（0 平台，1 商户，2 代理）
+        in: query
+        name: system_type
+        type: integer
+      - description: 商户 ID
+        in: query
+        name: mch_id
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/github_com_lihongsheng_pay-gateway_dto_system.UserListResp'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 用户列表
+      tags:
+      - 用户管理
+securityDefinitions:
+  BearerAuth:
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

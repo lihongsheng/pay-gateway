@@ -7,11 +7,14 @@ import (
 	"time"
 
 	"github.com/lihongsheng/pay-gateway/config"
+	_ "github.com/lihongsheng/pay-gateway/docs" // swag 生成的 OpenAPI 文档
 	"github.com/lihongsheng/pay-gateway/log"
 	"github.com/lihongsheng/pay-gateway/middleware"
 	"github.com/lihongsheng/pay-gateway/router"
 
 	"github.com/gin-gonic/gin"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
 	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
 )
 
@@ -99,6 +102,9 @@ func Router(opts ...RouterOption) *gin.Engine {
 	// 健康检查 / 安装状态前置（不走 InstallGuard）
 	r.GET("/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true}) })
 
+	// Swagger 文档（免安装拦截，公开访问）
+	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+
 	// Prometheus metrics 端点（放在 InstallGuard 之前，确保始终可达）
 	if cfg.cfg.Observability.Metrics.Enable && cfg.metricsHandler != nil {
 		metricsPath := cfg.cfg.Observability.Metrics.Path
@@ -135,11 +141,7 @@ func Router(opts ...RouterOption) *gin.Engine {
 	// 安装向导直接挂在根路径（无 /api 前缀，方便前端独立模块）
 	router.InstallRouter(&r.RouterGroup)
 
-	// 业务路由统一在 /api/v1 下，由 InstallGuard 拦截
-	api := r.Group("/api/v1", middleware.InstallGuard())
-	router.BaseRouter(api)   // 登录 / 当前用户 / 当前菜单
-	router.SystemRouter(api) // user / role / menu / api
-	router.PluginRouter(r)   // 已装插件列表 + 插件自身路由
+	router.BusinessRouter(r)
 	return r
 }
 

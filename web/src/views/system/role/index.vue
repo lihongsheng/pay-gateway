@@ -1,50 +1,54 @@
 <template>
   <div class="page-wrap">
+    <SearchCard placeholder="角色名称 / 备注" @search="search" @reset="resetSystemType">
+      <el-form-item v-if="isPlatformUser" label="系统类型">
+        <el-select v-model="currentSysType" @change="load">
+          <el-option v-for="t in SYS_TYPES" :key="t.system_type" :label="t.name" :value="t.system_type" />
+        </el-select>
+      </el-form-item>
+    </SearchCard>
     <el-card shadow="never" class="table-card">
       <div class="table-toolbar">
-        <template v-if="isPlatformUser">
-          <el-select v-model="currentSysType" placeholder="系统类型" style="width:140px;margin-right:12px" @change="load">
-            <el-option v-for="t in SYS_TYPES" :key="t.system_type" :label="t.name" :value="t.system_type" />
-          </el-select>
-        </template>
+        <h2>角色管理</h2>
         <el-button v-permission="'role:add'" type="primary" @click="open()">
           <el-icon><Plus /></el-icon>新增角色
         </el-button>
       </div>
 
-      <el-table :data="list" v-loading="loading" stripe border>
-      <el-table-column prop="id" label="ID" width="70" align="center" />
-      <el-table-column prop="name" label="角色名称" min-width="140" />
-      <el-table-column prop="default_router" label="默认首页" min-width="140">
-        <template #default="s">
-          <el-tag v-if="s.row.default_router" type="warning" size="small" effect="light">{{ s.row.default_router }}</el-tag>
-          <span v-else class="text-muted">/dashboard（默认）</span>
-        </template>
-      </el-table-column>
-      <el-table-column prop="remark" label="备注" min-width="160" show-overflow-tooltip />
-      <el-table-column label="状态" width="80" align="center">
-        <template #default="s">
-          <el-tag :type="s.row.status === 1 ? 'success' : 'info'" size="small" effect="dark">
+      <el-table :data="filteredList" v-loading="loading">
+        <el-table-column prop="id" label="ID" width="70" align="center" />
+        <el-table-column prop="name" label="角色名称" min-width="140" />
+        <el-table-column prop="default_router" label="默认首页" min-width="140">
+          <template #default="s">
+            <el-tag v-if="s.row.default_router" type="warning" size="small" effect="light">{{ s.row.default_router }}</el-tag>
+            <span v-else class="text-muted">/dashboard（默认）</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="remark" label="备注" min-width="160" show-overflow-tooltip />
+        <el-table-column label="状态" width="80" align="center">
+          <template #default="s">
+            <el-tag :type="s.row.status === 1 ? 'success' : 'info'" size="small" effect="light">
             {{ s.row.status === 1 ? '启用' : '禁用' }}
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="创建时间" width="170">
-        <template #default="s">{{ formatTime(s.row.created_at) }}</template>
-      </el-table-column>
-      <el-table-column label="操作" width="240" fixed="right">
-        <template #default="s">
-          <el-button v-permission="'role:auth'" type="success" link size="small" @click="auth(s.row)">授权</el-button>
-          <el-button v-permission="'role:edit'" type="primary" link size="small" @click="open(s.row)">编辑</el-button>
-          <el-button v-permission="'role:del'"  type="danger"  link size="small" @click="del(s.row)">删除</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="创建时间" width="170">
+          <template #default="s">{{ formatTime(s.row.created_at) }}</template>
+        </el-table-column>
+        <el-table-column label="操作" width="172" fixed="right">
+          <template #default="s">
+            <el-button v-permission="'role:auth'" type="success" link size="small" @click="auth(s.row)">授权</el-button>
+            <el-button v-permission="'role:edit'" type="primary" link size="small" @click="open(s.row)">编辑</el-button>
+            <el-button v-permission="'role:del'"  type="danger"  link size="small" @click="del(s.row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-card>
 
     <!-- 新增/编辑角色 -->
-    <el-dialog v-model="dlg" :title="form.id ? '编辑角色' : '新增角色'" width="480px" destroy-on-close>
-      <el-form :model="form" label-width="80px">
-        <el-form-item label="名称" required>
+    <ActionDrawer v-model="dlg" :title="form.id ? '编辑角色' : '新增角色'" width="520px" :loading="submitting" @submit="submit">
+      <el-form ref="formRef" :model="form" label-position="top" scroll-to-error @submit.prevent>
+        <el-form-item label="名称" prop="name" :rules="{ required: true, whitespace: true, message: '请输入角色名称' }">
           <el-input v-model="form.name" placeholder="角色名称" />
         </el-form-item>
         <el-form-item label="默认首页">
@@ -64,21 +68,14 @@
             </el-select>
           </el-form-item>
           <el-form-item label="所属商户" v-if="form.system_type === 1">
-            <el-select v-model="form.mch_id" placeholder="输入商户名称搜索" filterable remote
-                       :remote-method="searchMch" :loading="mchLoading" style="width:100%">
-              <el-option v-for="m in merchants" :key="m.id" :label="m.mch_name" :value="m.id" />
-            </el-select>
+            <MerchantSelect v-model="form.mch_id" />
           </el-form-item>
         </template>
       </el-form>
-      <template #footer>
-        <el-button @click="dlg = false">取消</el-button>
-        <el-button type="primary" @click="submit" :loading="submitting">确定</el-button>
-      </template>
-    </el-dialog>
+    </ActionDrawer>
 
     <!-- 角色授权 -->
-    <el-dialog v-model="authDlg" title="角色授权" width="680px" destroy-on-close>
+    <ActionDrawer v-model="authDlg" title="角色授权" width="660px" submit-text="保存授权" :loading="submitting" @submit="submitAuth">
       <div class="auth-menu-section">
           <!-- 当前首页提示 -->
           <el-alert v-if="authForm.default_router" type="warning" :closable="false" show-icon style="margin-bottom:12px">
@@ -99,7 +96,7 @@
                 <span>{{ node.label }}</span>
                 <el-tag v-if="data.type" size="small" :type="typeTag(data.type)" class="tree-type-tag">{{ typeLabel(data.type) }}</el-tag>
                 <template v-if="data.type === 'menu'">
-                  <el-tag v-if="isDefaultRouter(node)" type="warning" size="small" effect="dark" class="home-tag">首页</el-tag>
+                  <el-tag v-if="isDefaultRouter(node)" type="warning" size="small" effect="light" class="home-tag">首页</el-tag>
                   <el-button v-else type="warning" link size="small" class="set-home-btn" @click.stop="setDefaultRouter(node)">设为首页</el-button>
                 </template>
               </span>
@@ -107,21 +104,25 @@
           </el-tree>
 
       </div>
-      <template #footer>
-        <el-button @click="authDlg = false">取消</el-button>
-        <el-button type="primary" @click="submitAuth" :loading="submitting">保存授权</el-button>
-      </template>
-    </el-dialog>
-    </el-card>
+    </ActionDrawer>
+    <ConfirmDrawer ref="confirmDrawer" />
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, computed } from 'vue'
-import { ElMessageBox, ElMessage } from 'element-plus'
+import ActionDrawer from '@/components/ActionDrawer.vue'
+import SearchCard from '@/components/SearchCard.vue'
+import { useListSearch } from '@/composables/useListSearch'
+import ConfirmDrawer from '@/components/ConfirmDrawer.vue'
+import { ElMessage } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { useUserStore } from '@/store/modules/user'
-import { roleList, roleCreate, roleUpdate, roleDelete, roleAuth, roleAuthDetail, roleSetDefaultRouter, menuTree, mchList } from '@/api/system'
+import { roleList, roleCreate, roleUpdate, roleDelete, roleAuth, roleAuthDetail, roleSetDefaultRouter, menuTree } from '@/api/system'
+import MerchantSelect from '@/plugin/mch/components/merchant-select.vue'
+
+const confirmDrawer = ref(null)
+const formRef = ref(null)
 
 // 系统类型常量（与服务端 enum.SystemType 保持一致）
 const SYS_TYPES = [
@@ -131,6 +132,7 @@ const SYS_TYPES = [
 ]
 
 const list = ref([])
+const { filteredList, search } = useListSearch(list, ['name', 'remark'])
 const loading = ref(false)
 const dlg = ref(false)
 const submitting = ref(false)
@@ -145,26 +147,9 @@ const menuTreeRef = ref(null)
 
 const userStore = useUserStore()
 const isPlatformUser = computed(() => userStore.userInfo?.system_type === 0)
-const merchants = ref([])
-const mchLoading = ref(false)
 
-function onSysTypeChange(val) {
+function onSysTypeChange() {
   form.mch_id = null
-  if (val === 1) searchMch('')
-}
-
-async function searchMch(keyword) {
-  mchLoading.value = true
-  try {
-    const params = { page: 1, limit: 10 }
-    if (keyword) params.mch_name = keyword
-    const { data } = await mchList(params)
-    merchants.value = data.list || []
-  } catch (_) {
-    merchants.value = []
-  } finally {
-    mchLoading.value = false
-  }
 }
 
 function formatTime(t) {
@@ -229,6 +214,12 @@ async function clearDefaultRouter() {
   }
 }
 
+function resetSystemType() {
+  if (currentSysType.value === 0) return
+  currentSysType.value = 0
+  load()
+}
+
 async function load() {
   loading.value = true
   try {
@@ -242,10 +233,6 @@ async function load() {
 function open(row) {
   if (row) {
     Object.assign(form, { ...row, statusBool: row.status === 1, default_router: row.default_router || '' })
-    // 编辑商户角色时加载商户列表
-    if (isPlatformUser.value && row.system_type === 1) {
-      searchMch('')
-    }
   } else {
     const defaultSysType = isPlatformUser.value ? currentSysType.value : 0
     Object.assign(form, { id: undefined, name: '', remark: '', default_router: '', statusBool: true, status: 1, system_type: defaultSysType, mch_id: null })
@@ -254,8 +241,10 @@ function open(row) {
 }
 
 async function submit() {
+  if (submitting.value) return
   submitting.value = true
   try {
+    if (!await formRef.value.validate().catch(() => false)) return
     const body = { ...form, status: form.statusBool ? 1 : 0 }
     delete body.statusBool
     if (form.id) {
@@ -267,14 +256,21 @@ async function submit() {
     }
     dlg.value = false
     load()
+  } catch {
+    // 请求拦截器提示错误，保留表单供重试。
   } finally { submitting.value = false }
 }
 
-async function del(row) {
-  await ElMessageBox.confirm(`确认删除角色「${row.name}」？`, '提示', { type: 'warning' })
-  await roleDelete(row.id)
-  ElMessage.success('删除成功')
-  load()
+function del(row) {
+  confirmDrawer.value.open({
+    title: '删除角色',
+    message: `确定删除角色「${row.name}」吗？删除后无法恢复。`,
+    async confirm() {
+      await roleDelete(row.id)
+      ElMessage.success('删除成功')
+      load()
+    }
+  })
 }
 
 // 提取所有节点 id，构建 id -> 是否为父节点 的映射
@@ -311,6 +307,7 @@ async function auth(row) {
 }
 
 async function submitAuth() {
+  if (submitting.value) return
   submitting.value = true
   try {
     // 关键修复：合并 getCheckedKeys()（完全选中）和 getHalfCheckedKeys()（半选中的父节点）
@@ -325,6 +322,8 @@ async function submitAuth() {
     authDlg.value = false
     ElMessage.success('授权已保存')
     load()
+  } catch {
+    // 保留树的勾选状态，便于重试。
   } finally { submitting.value = false }
 }
 
@@ -332,22 +331,15 @@ load()
 </script>
 
 <style scoped>
-.page-wrap { display: flex; flex-direction: column; gap: 12px; }
-.table-card { }
-.table-toolbar { margin-bottom: 12px; }
-.text-muted { color: #909399; font-size: 12px; }
-.form-tip { color: #909399; font-size: 12px; margin-top: 4px; }
-
-/* 菜单树节点样式 */
 .tree-node {
   display: inline-flex; align-items: center; gap: 6px;
-  width: 100%;
+  white-space: nowrap;
 }
 .tree-type-tag {
   flex-shrink: 0;
 }
 .set-home-btn {
-  flex-shrink: 0; font-size: 11px; padding: 0 4px;
+  flex-shrink: 0; font-size: 13px; padding: 0 4px;
 }
 .home-tag {
   flex-shrink: 0;

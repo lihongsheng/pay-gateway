@@ -7,8 +7,7 @@
 //   - 把每个插件的 Models() 注册到 installer，参与在线初始化与启动期增量迁移
 //   - 把每个插件的 Apis() / Menus() 在启动时按 (path,method) / (name) 做幂等 upsert
 //   - SeedTable(db) 仅在「插件目标表当前为空」时执行，避免重复写入
-//   - InitServices(ctx) 在 SyncOnBoot 之后调用，初始化插件自身服务层
-//   - RegisterRoute(g) 挂到 /api/plugin/<name>
+//   - RegisterRoute(g) 挂到 /private/v1/plugin/<name>
 //
 // 菜单设计：
 //
@@ -21,15 +20,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/IBM/sarama"
+	"github.com/lihongsheng/pay-gateway/config"
+	"github.com/lihongsheng/pay-gateway/log"
+	"github.com/redis/go-redis/v9"
 	"sync"
 
-	"github.com/lihongsheng/pay-gateway/config"
 	"github.com/lihongsheng/pay-gateway/core/installer"
 	"github.com/lihongsheng/pay-gateway/enum"
-	"github.com/lihongsheng/pay-gateway/log"
 	"github.com/lihongsheng/pay-gateway/model/system"
 	"github.com/lihongsheng/pay-gateway/utils/casbin"
-	"github.com/redis/go-redis/v9"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -37,23 +36,27 @@ import (
 
 // InitContext 插件初始化上下文，包含插件可能需要的所有依赖
 type InitContext struct {
-	DB     *gorm.DB      // 数据库连接
-	Redis  *redis.Client // Redis 客户端
-	Config config.Config // 全局配置
-	Logger log.Logger    // 日志器
-	// 可扩展：Casbin、Kafka Producer 等
+	DB            *gorm.DB      // 数据库连接
+	Redis         *redis.Client // Redis 客户端
+	Config        config.Config // 全局配置
+	Logger        log.Logger
 	KafkaProducer sarama.SyncProducer
 }
 
 // Plugin 插件契约
 type Plugin interface {
-	Name() string                                                // 唯一名（路由前缀 / 表前缀建议同名）
-	Version() string                                             // 版本号
-	Models() []interface{}                                       // 参与 AutoMigrate 的 Model
-	Menus() []system.SysMenu                                     // 注入菜单树（含 catalog/menu/button；按 Name 幂等）；API 规则通过菜单 ApiRules 字段注入
-	InitServices(ctx InitContext) error                          // 初始化插件自身服务层（在 SyncOnBoot 之后、RegisterRoute 之前调用）
-	RegisterRoute(g *gin.Engine, privatePlugin *gin.RouterGroup) // g gin.Engine , privatePlugin 插件路由 /api/plugin/<name>
-	SeedTable(db *gorm.DB) error                                 // 插件自身业务表的初始数据；仅在目标表为空时调用
+	Name() string                       // 唯一名（路由前缀 / 表前缀建议同名）
+	Version() string                    // 版本号
+	Models() []interface{}              // 参与 AutoMigrate 的 Model
+	Menus() []system.SysMenu            // 注入菜单树（含 catalog/menu/button；按 Name 幂等）；API 规则通过菜单 ApiRules 字段注入
+	InitServices(ctx InitContext) error // 初始化插件自身服务层（在 SyncOnBoot 之后、RegisterRoute 之前调用）
+	RegisterRoute(g *gin.RouterGroup)   // 仅传入已启用 JWT 和 Casbin 的插件专属路由组
+	SeedTable(db *gorm.DB) error        // 插件自身业务表的初始数据；仅在目标表为空时调用
+}
+
+// PublicPlugin 仅用于收银台、签名支付和回调等独立于后台登录的接口。
+type PublicPlugin interface {
+	RegisterPublicRoutes(group *gin.RouterGroup)
 }
 
 var (
@@ -69,6 +72,7 @@ func Register(p Plugin) {
 
 	// Model 进入 installer 注册中心
 	installer.Register(p.Models()...)
+
 	// 把插件菜单/API/SeedTable 推到 installer.Seed，用于「首次在线安装」
 	// 启动期增量同步则由 initialize.SyncOnBoot 单独处理
 	pl := p
@@ -104,42 +108,38 @@ func upsertMenusAndApis(db *gorm.DB, p Plugin, attachSuper bool) error {
 	}
 
 	// ----- Menus（递归 upsert 整棵树，按 name 幂等）-----
-	for _, m := range p.Menus() {
+	menus := p.Menus()
+	for _, m := range menus {
 		if err := upsertMenuTree(db, &m, 0, attachSuper); err != nil {
 			return err
 		}
 	}
 
-	// ----- APIs: 从插件菜单 api_rules 提取并写入 Casbin -----
-	// 递归遍历整棵菜单树，因为 ApiRules 可能在 menu / button 子节点上
-	for _, m := range p.Menus() {
-		if err := collectAndAddApiRules(&m, attachSuper, superRoleID); err != nil {
+	if superRoleID == 0 {
+		return nil
+	}
+	var rules []system.ApiRule
+	collectPlatformAPIRules(menus, &rules)
+	for _, r := range rules {
+		if _, err := casbin.AddPolicy(superRoleID, r.Path, r.Method); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// collectAndAddApiRules 递归提取菜单树中所有 ApiRules 并写入 Casbin
-func collectAndAddApiRules(m *system.SysMenu, attachSuper bool, superRoleID uint) error {
-	if m.ApiRules != "" {
-		var rules []system.ApiRule
-		if err := json.Unmarshal([]byte(m.ApiRules), &rules); err == nil {
-			for _, r := range rules {
-				if attachSuper && superRoleID > 0 && m.SystemType == enum.SystemTypePlatform {
-					if _, err := casbin.AddPolicy(superRoleID, r.Path, r.Method); err != nil {
-						return err
-					}
-				}
+// collectPlatformAPIRules 逐节点判断系统类型，只收集平台菜单和按钮的 API 权限。
+func collectPlatformAPIRules(menus []system.SysMenu, out *[]system.ApiRule) {
+	for i := range menus {
+		m := &menus[i]
+		if m.SystemType == enum.SystemTypePlatform && m.ApiRules != "" {
+			var rules []system.ApiRule
+			if err := json.Unmarshal([]byte(m.ApiRules), &rules); err == nil {
+				*out = append(*out, rules...)
 			}
 		}
+		collectPlatformAPIRules(m.Children, out)
 	}
-	for i := range m.Children {
-		if err := collectAndAddApiRules(&m.Children[i], attachSuper, superRoleID); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // upsertMenuTree 递归创建 / 更新单棵菜单子树
@@ -150,7 +150,7 @@ func upsertMenuTree(db *gorm.DB, m *system.SysMenu, parentID uint, attachSuper b
 	m.ParentID = parentID
 
 	var exist system.SysMenu
-	err := db.Where("name = ?", m.Name).First(&exist).Error
+	err := db.Where("name = ? AND system_type = ?", m.Name, m.SystemType).First(&exist).Error
 	if err == gorm.ErrRecordNotFound {
 		if err := db.Create(m).Error; err != nil {
 			return err
@@ -160,14 +160,16 @@ func upsertMenuTree(db *gorm.DB, m *system.SysMenu, parentID uint, attachSuper b
 		return err
 	} else {
 		// 已存在则更新关键字段
-		db.Model(&exist).Updates(map[string]interface{}{
+		if err := db.Model(&exist).Updates(map[string]interface{}{
 			"type": m.Type, "parent_id": parentID,
 			"path": m.Path, "component": m.Component,
 			"title": m.Title, "icon": m.Icon, "sort": m.Sort,
 			"permission": m.Permission, "hidden": m.Hidden,
 			"keep_alive": m.KeepAlive, "redirect": m.Redirect,
 			"system_type": m.SystemType, "api_rules": m.ApiRules,
-		})
+		}).Error; err != nil {
+			return err
+		}
 	}
 
 	// 仅平台级菜单自动挂到超级管理员
@@ -177,9 +179,9 @@ func upsertMenuTree(db *gorm.DB, m *system.SysMenu, parentID uint, attachSuper b
 		}
 	}
 
-	// 递归处理子节点（catalog 的 menu 子节点，menu 的 button 子节点）
-	for i := range children {
-		if err := upsertMenuTree(db, &children[i], exist.ID, attachSuper); err != nil {
+	// 使用节点副本，避免清空插件原始菜单树中的 Children。
+	for _, child := range children {
+		if err := upsertMenuTree(db, &child, exist.ID, attachSuper); err != nil {
 			return err
 		}
 	}
@@ -213,11 +215,10 @@ func SyncOnBoot(db *gorm.DB) error {
 	}
 	// 2-3) 插件级 upsert + 条件 Seed
 	for _, p := range All() {
-		log.Info("plugin SyncOnBoot", p.Name()+" sync on boot")
-		if err := seedIfEmpty(db, p); err != nil {
+		if err := upsertMenusAndApis(db, p, true); err != nil {
 			return err
 		}
-		if err := upsertMenusAndApis(db, p, true); err != nil {
+		if err := seedIfEmpty(db, p); err != nil {
 			return err
 		}
 	}

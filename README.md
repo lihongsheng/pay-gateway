@@ -1,3 +1,13 @@
+### 本机 Docker 部署
+
+Windows x64 上准备 Docker Desktop（Linux 容器）、Go 1.25.11 和 Node.js 20 以上版本，在项目根目录运行 `./deploy-local.ps1`。前端入口为 [本机支付后台](http://127.0.0.1:8081/install)，[Swagger](http://127.0.0.1:8081/swagger/index.html) 提供后台接口文档。
+
+首次安装选择 MySQL，主机填写 `mysql`，端口 `3306`，数据库 `go_payment_admin`，用户名 `gateway`。密码读取本机 `.deploy-local/mysql.env` 中的 `MYSQL_PASSWORD`。测试连接成功后手动创建管理员。仅 Web 映射到本机回环端口。此配置用于本机调试，未配置实际支付渠道和 Kafka。
+
+再次运行脚本会更新前后端。请保留 `.deploy-local/` 下的数据库凭据与安装配置。MySQL 和上传文件存放在独立的 Docker 卷中。可使用 `docker compose -f compose.local.yaml stop` 停止服务。
+
+升级旧版时先备份数据库，再同时更新前后端。启动时会迁移菜单规则和 Casbin 接口路径。后台鉴权接口统一使用 `/private/v1/`，对外支付接口保留 `/public/v1/`。详见 [开发规范](AGENTS.md) 和 [界面规范](docs/UI.md)。
+
 ### 项目介绍
    本系统支持多商户多应用的聚合支付系统。在支付渠道支持微信、支付宝、富友支付等。支付渠道动态配置，新增支付渠道只需按照规范设置对应配置即可。
 ### 项目特点

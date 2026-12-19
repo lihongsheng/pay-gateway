@@ -10,6 +10,14 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// @Summary 新增笔记
+// @Tags 示例插件
+// @Accept json
+// @Produce json
+// @Param body body dtoExample.NoteCreateReq true "笔记"
+// @Success 200 {object} response.Body
+// @Security BearerAuth
+// @Router /private/v1/plugin/example/note [post]
 func create(c *gin.Context) {
 	var req dtoExample.NoteCreateReq
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -24,6 +32,13 @@ func create(c *gin.Context) {
 	response.OK(c, n)
 }
 
+// @Summary 删除笔记
+// @Tags 示例插件
+// @Produce json
+// @Param id path int true "笔记 ID"
+// @Success 200 {object} response.Body
+// @Security BearerAuth
+// @Router /private/v1/plugin/example/note/{id} [delete]
 func del(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil || id <= 0 {
@@ -37,6 +52,12 @@ func del(c *gin.Context) {
 	response.OKMsg(c, "ok")
 }
 
+// @Summary 获取笔记列表
+// @Tags 示例插件
+// @Produce json
+// @Success 200 {object} response.Body
+// @Security BearerAuth
+// @Router /private/v1/plugin/example/note/list [get]
 func list(c *gin.Context) {
 	ns, err := serviceExample.DefaultNote.List()
 	if err != nil {

@@ -8,13 +8,14 @@ import (
 	"github.com/lihongsheng/pay-gateway/utils/response"
 )
 
-// TotalRequest 获取商户总订单数
-// @Tags      DashboardApi
-// @Summary   首页统计数据
-// @Security  ApiKeyAuth
-// @Param dto.MchTradeStatisticRequest
-// @Success 200 {object} response.Body{data=dto.TradeStatistic,msg=string} "查询成功"
-// @Router /private/v1/dashboard/total_request [get]
+// TotalRequest 统计请求量
+// @Tags 支付管理
+// @Summary 统计请求量
+// @Security BearerAuth
+// @Produce json
+// @Param data query dto.MchTradeStatisticRequest true "请求参数"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/dashboard/total_request [get]
 func TotalRequest(c *gin.Context) {
 	var req dto.MchTradeStatisticRequest
 	if err := c.ShouldBindQuery(&req); err != nil {
@@ -33,13 +34,14 @@ func TotalRequest(c *gin.Context) {
 	response.OK(c, data)
 }
 
-// Index 获取商户交易统计
-// @Tags      DashboardApi
-// @Summary   首页统计数据
-// @Security  ApiKeyAuth
-// @Param dto.MchTradeStatisticRequest
-// @Success 200 {object} response.Body{data=dto.TradeStatistic,msg=string} "查询成功"
-// @Router /private/v1/dashboard/index [get]
+// DashboardIndex 支付概览
+// @Tags 支付管理
+// @Summary 支付概览
+// @Security BearerAuth
+// @Produce json
+// @Param data query dto.MchTradeStatisticRequest true "请求参数"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/dashboard/index [get]
 func DashboardIndex(c *gin.Context) {
 	var req dto.MchTradeStatisticRequest
 	if err := c.ShouldBindQuery(&req); err != nil {
@@ -59,6 +61,14 @@ func DashboardIndex(c *gin.Context) {
 	response.OK(c, data)
 }
 
+// MchIndex 商户支付统计
+// @Tags 支付管理
+// @Summary 商户支付统计
+// @Security BearerAuth
+// @Produce json
+// @Param data query dto.MchTradeStatisticRequest true "请求参数"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/dashboard/mch-index [get]
 func MchIndex(c *gin.Context) {
 	var req dto.MchTradeStatisticRequest
 	if err := c.ShouldBindQuery(&req); err != nil {
@@ -81,6 +91,14 @@ func MchIndex(c *gin.Context) {
 	response.OK(c, data)
 }
 
+// MchAppIndex 应用支付统计
+// @Tags 支付管理
+// @Summary 应用支付统计
+// @Security BearerAuth
+// @Produce json
+// @Param data query dto.MchTradeStatisticRequest true "请求参数"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/dashboard/mch-app-index [get]
 func MchAppIndex(c *gin.Context) {
 	var req dto.MchTradeStatisticRequest
 	if err := c.ShouldBindQuery(&req); err != nil {
@@ -103,6 +121,14 @@ func MchAppIndex(c *gin.Context) {
 	response.OK(c, data)
 }
 
+// MchAppAccountAllIndex 渠道支付统计
+// @Tags 支付管理
+// @Summary 渠道支付统计
+// @Security BearerAuth
+// @Produce json
+// @Param data query dto.MchTradeStatisticRequest true "请求参数"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/dashboard/mch-app-account-all-index [get]
 func MchAppAccountAllIndex(c *gin.Context) {
 	var req dto.MchTradeStatisticRequest
 	if err := c.ShouldBindQuery(&req); err != nil {
@@ -125,6 +151,14 @@ func MchAppAccountAllIndex(c *gin.Context) {
 	response.OK(c, data)
 }
 
+// SearchIndex 查询支付统计
+// @Tags 支付管理
+// @Summary 查询支付统计
+// @Security BearerAuth
+// @Produce json
+// @Param data query dto.MchTradeStatisticRequest true "请求参数"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/dashboard/search [get]
 func SearchIndex(c *gin.Context) {
 	var req dto.MchTradeStatisticRequest
 	if err := c.ShouldBindQuery(&req); err != nil {

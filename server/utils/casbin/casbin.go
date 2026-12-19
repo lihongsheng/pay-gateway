@@ -43,6 +43,10 @@ func Setup(db *gorm.DB) error {
 	if err != nil {
 		return fmt.Errorf("casbin adapter: %w", err)
 	}
+	// 在加载内存策略前同步已有菜单及各角色授权，首次安装时没有旧记录。
+	if err := migratePrivatePaths(db); err != nil {
+		return fmt.Errorf("migrate private API paths: %w", err)
+	}
 	m, err := model.NewModelFromString(rbacModel)
 	if err != nil {
 		return fmt.Errorf("casbin model: %w", err)
@@ -71,7 +75,7 @@ func Ready() bool { return E() != nil }
 // ridStr 把数字 role_id 转为字符串，用作 casbin sub
 func ridStr(rid uint) string { return strconv.FormatUint(uint64(rid), 10) }
 
-// AddPolicy 角色拥有某 API 权限：p(role_id, /api/x, GET)
+// AddPolicy 角色拥有某 API 权限：p(role_id, /private/v1/system/user/list, GET)
 // 重复添加返回 (false, nil)，不算错。
 func AddPolicy(roleID uint, path, method string) (bool, error) {
 	if !Ready() {

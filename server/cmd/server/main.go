@@ -1,3 +1,11 @@
+// @title           pay-gateway API
+// @version         1.0.0
+// @description     基于 Gin + Vue3 的后台管理系统 API。<br/>统一响应格式：<code>{"code":0,"msg":"ok","data":...}</code>，code=0 成功，code=7 业务失败。<br/>所有 <code>/private/v1/*</code> 接口需要 <code>Authorization: Bearer &lt;token&gt;</code>。
+// @host            localhost:8989
+// @BasePath        /
+// @securityDefinitions.apikey  BearerAuth
+// @in              header
+// @name            Authorization
 package main
 
 import (

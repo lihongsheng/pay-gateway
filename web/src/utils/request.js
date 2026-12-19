@@ -9,6 +9,9 @@ const request = axios.create({
 })
 
 request.interceptors.request.use(cfg => {
+  if (!cfg.url?.startsWith('/private/v1/')) return cfg
+  // 内置代理原样转发私有路由，独立部署的自定义 API 地址仍保留。
+  if (cfg.baseURL === '/api') cfg.baseURL = ''
   const userStore = useUserStore()
   if (userStore.token) {
     cfg.headers.Authorization = 'Bearer ' + userStore.token

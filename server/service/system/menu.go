@@ -1,6 +1,10 @@
 package system
 
 import (
+	"encoding/json"
+	"errors"
+	"strings"
+
 	dtoSys "github.com/lihongsheng/pay-gateway/dto/system"
 	"github.com/lihongsheng/pay-gateway/enum"
 	"github.com/lihongsheng/pay-gateway/model/system"
@@ -35,7 +39,26 @@ type menuService struct {
 // DefaultMenu 包级单例
 var DefaultMenu MenuService
 
+func validateAPIRules(raw string) error {
+	if raw == "" {
+		return nil
+	}
+	var rules []system.ApiRule
+	if err := json.Unmarshal([]byte(raw), &rules); err != nil {
+		return errors.New("API 规则格式有误")
+	}
+	for _, rule := range rules {
+		if !strings.HasPrefix(rule.Path, "/private/v1/") || rule.Path == "/private/v1/" {
+			return errors.New("鉴权接口路径必须以 /private/v1/ 开头，并填写具体路由")
+		}
+	}
+	return nil
+}
+
 func (s *menuService) Create(req dtoSys.MenuCreateReq) (*system.SysMenu, error) {
+	if err := validateAPIRules(req.ApiRules); err != nil {
+		return nil, err
+	}
 	t := req.Type
 	if t == "" {
 		t = system.MenuTypeMenu
@@ -57,6 +80,9 @@ func (s *menuService) Create(req dtoSys.MenuCreateReq) (*system.SysMenu, error) 
 }
 
 func (s *menuService) Update(req dtoSys.MenuUpdateReq) error {
+	if err := validateAPIRules(req.ApiRules); err != nil {
+		return err
+	}
 	patch := map[string]any{
 		"type":        req.Type,
 		"parent_id":   req.ParentID,

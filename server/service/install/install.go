@@ -1,22 +1,25 @@
 // Package install 安装向导业务服务
 //
-// 把原本散落在 api/v1/install handler 里的"ensure db → open → install → save config →
-// 重建 global.DB → 重新初始化 casbin"这套主流程下沉到 service。
-// handler 只剩参数校验、SSE 适配，以及在成功后触发 service 重新装配。
+// 同步和 SSE 接口共用安装锁、数据库校验与配置切换流程。
 package install
 
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/lihongsheng/pay-gateway/config"
 	"github.com/lihongsheng/pay-gateway/core/installer"
 	dtoInstall "github.com/lihongsheng/pay-gateway/dto/install"
+	"github.com/lihongsheng/pay-gateway/enum"
 	"github.com/lihongsheng/pay-gateway/global"
 	"github.com/lihongsheng/pay-gateway/log"
+	"github.com/lihongsheng/pay-gateway/model/system"
+	"github.com/lihongsheng/pay-gateway/plugin"
 	casbinUtil "github.com/lihongsheng/pay-gateway/utils/casbin"
 
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
 
@@ -26,8 +29,6 @@ type Service interface {
 	CheckDB(req dtoInstall.CheckDBReq) dtoInstall.CheckDBResp
 	// Install 同步执行完整安装；progress 可为 nil
 	Install(ctx context.Context, req dtoInstall.InitReq, progress chan<- installer.Step) (createdDB bool, err error)
-	// AfterInstalled 安装成功后善后：保存 config、切换 global.DB、重置 casbin、触发 OnReady 回调
-	AfterInstalled(newDB config.DB) error
 	// OnReady 注册"安装完成 / DB 切换后"的回调；由 initialize 注册 InitService
 	OnReady(fn func())
 }
@@ -76,50 +77,69 @@ func (s *service) CheckDB(req dtoInstall.CheckDBReq) dtoInstall.CheckDBResp {
 	return resp
 }
 
-// Install 真正跑安装流程；不负责善后（由 AfterInstalled 完成）
+// Install 持锁到服务就绪，避免并发请求在验证后切换到另一个库。
 func (s *service) Install(ctx context.Context, req dtoInstall.InitReq, progress chan<- installer.Step) (bool, error) {
+	if err := installer.AcquireProcessLock(); err != nil {
+		return false, err
+	}
+	defer installer.ReleaseProcessLock()
 	if global.Installed.Load() {
 		return false, ErrAlreadyInstalled
 	}
-	createdDB, err := installer.EnsureDatabase(req.DB)
-	if err != nil {
-		return false, err
+	var createdDB bool
+	var err error
+	if !req.UseExisting {
+		createdDB, err = installer.EnsureDatabase(req.DB)
+		if err != nil {
+			return false, err
+		}
 	}
 	db, err := installer.OpenWith(req.DB)
 	if err != nil {
 		return createdDB, err
 	}
-	defer closeGormDB(db)
+	defer func() {
+		if db != global.DB {
+			closeGormDB(db)
+		}
+	}()
 
 	// 调用方传入的 ctx 可能已有 timeout；这里再叠加一个上限兜底
 	subCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 
-	if err := installer.Install(subCtx, db, req.Admin, progress); err != nil {
+	cfg := *global.Cfg
+	cfg.DB = req.DB
+	if req.UseExisting {
+		if err := verifyExisting(db.WithContext(subCtx), req.Admin); err != nil {
+			return false, err
+		}
+		// 与正常启动一致，旧版单平台库在验证通过后才补齐多商户字段。
+		if err := casbinUtil.Setup(db); err != nil {
+			return false, fmt.Errorf("casbin setup: %w", err)
+		}
+		if err := plugin.SyncOnBoot(db); err != nil {
+			return false, fmt.Errorf("同步数据库失败: %w", err)
+		}
+	} else if err := installer.Install(subCtx, db, req.Admin, progress); err != nil {
 		return createdDB, err
 	}
-	return createdDB, nil
-}
-
-// AfterInstalled 完成 config 落盘 + 切换 global.DB + 重置 casbin + 触发 onReady
-func (s *service) AfterInstalled(newDB config.DB) error {
-	global.Cfg.DB = newDB
-	if err := config.Save(global.Cfg); err != nil {
-		return errors.New("config save: " + err.Error())
+	if err := plugin.InitPlugins(plugin.InitContext{DB: db, Redis: global.Redis, Config: cfg, Logger: log.Global(), KafkaProducer: global.KafkaProduct}); err != nil {
+		return createdDB, err
 	}
-	if err := refreshGlobalDB(); err != nil {
-		return errors.New("refresh db: " + err.Error())
+	if err := config.Save(&cfg); err != nil {
+		return createdDB, fmt.Errorf("config save: %w", err)
 	}
-	if err := casbinUtil.Setup(global.DB); err != nil {
-		return errors.New("casbin setup: " + err.Error())
-	}
-	global.Installed.Store(true)
-	log.Info("install completed")
-	// 通知所有等待 DB 就绪的回调（重新装配 service / repo 等）
+	// 复用刚验证的连接，避免再次打开时连接目标发生变化。
+	closeGormDB(global.DB)
+	global.Cfg.DB = cfg.DB
+	global.SetDB(db)
 	for _, fn := range s.readyHooks {
 		fn()
 	}
-	return nil
+	global.Installed.Store(true)
+	log.Info("install completed")
+	return createdDB, nil
 }
 
 func (s *service) OnReady(fn func()) {
@@ -129,19 +149,23 @@ func (s *service) OnReady(fn func()) {
 	s.readyHooks = append(s.readyHooks, fn)
 }
 
-// refreshGlobalDB 用最新 cfg 重新打开连接并赋值给 global.DB
-func refreshGlobalDB() error {
-	if global.DB != nil {
-		if sqlDB, err := global.DB.DB(); err == nil {
-			_ = sqlDB.Close()
+// verifyExisting 只读校验。旧版表没有商户字段，读取整行时对应零值即平台。
+func verifyExisting(db *gorm.DB, admin installer.AdminSeed) error {
+	if err := db.First(&system.SysInstall{}).Error; err != nil {
+		return errors.New("未找到有效的安装记录，请重新测试连接")
+	}
+	var user system.SysUser
+	err := db.Preload("Roles", "name = ? AND status = ?", "超级管理员", 1).
+		Where("username = ? AND status = ?", admin.Username, 1).First(&user).Error
+	if err == nil && user.SystemType == enum.SystemTypePlatform && user.MchID == 0 &&
+		bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(admin.Password)) == nil {
+		for _, role := range user.Roles {
+			if role.SystemType == enum.SystemTypePlatform && role.MchID == 0 {
+				return nil
+			}
 		}
 	}
-	db, err := installer.OpenWith(global.Cfg.DB)
-	if err != nil {
-		return err
-	}
-	global.SetDB(db)
-	return nil
+	return errors.New("验证失败，请使用原系统已启用的平台超级管理员账号和密码")
 }
 
 // closeGormDB 安全关闭 GORM 背后的 sql.DB 连接

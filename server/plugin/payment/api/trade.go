@@ -10,16 +10,16 @@ import (
 	"github.com/lihongsheng/pay-gateway/utils/response"
 )
 
-// GetTradeOrder
-// @Tags      TradeAdmin
-// @Summary   获取支付订单详情信息
-// @Security  ApiKeyAuth
-// @accept  application/json
-// @Produce application/json
-// @Param mch_no query int true "商户应用信息"
-// @Param order_no query int true "订单号"
-// @Success 200 {object} response.Body{data=dto.TradeOrderDetail,msg=string} "查询成功"
-// @Router /private/v1/trade [get]
+// GetTradeOrder 订单详情
+// @Tags 支付管理
+// @Summary 订单详情
+// @Security BearerAuth
+// @Produce json
+// @Param mch_no query string true "mch_no"
+// @Param order_no query string true "order_no"
+// @Param app_no query string true "app_no"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/trade [get]
 func GetTradeOrder(c *gin.Context) {
 	mchNo := c.Query("mch_no")
 	orderNo := c.Query("order_no")
@@ -41,15 +41,14 @@ func GetTradeOrder(c *gin.Context) {
 	response.OK(c, detail)
 }
 
-// SearchTradeOrder
-// @Tags      TradeAdmin
-// @Summary   搜索支付订单信息
-// @Security  ApiKeyAuth
-// @accept  application/json
-// @Produce application/json
-// @Param dto.TradeSearchRequest
-// @Success 200 {object} response.Body{data=dto.TradeOrderDetail,msg=string} "查询成功"
-// @Router /private/v1/trade/search [get]
+// SearchTradeOrder 查询订单列表
+// @Tags 支付管理
+// @Summary 查询订单列表
+// @Security BearerAuth
+// @Produce json
+// @Param data query dto.TradeSearchRequest true "请求参数"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/trade/search [get]
 func SearchTradeOrder(c *gin.Context) {
 	var req dto.TradeSearchRequest
 	err := c.ShouldBindQuery(&req)
@@ -82,16 +81,15 @@ func SearchTradeOrder(c *gin.Context) {
 	})
 }
 
-// TradeRefund
-// @Tags      TradeAdmin
-// @Summary   获取支付订单信息
-// @Security  ApiKeyAuth
-// @accept  application/json
-// @Produce application/json
-// @Param mch_no query int true "商户应用信息"
-// @Param order_no query int true "订单号"
-// @Success 200 {object} response.Body{data=dto.TradeOrderDetail,msg=string} "查询成功"
-// @Router /private/v1/refund [post]
+// TradeRefund 提交退款
+// @Tags 支付管理
+// @Summary 提交退款
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param data body dto.Refund true "请求参数"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/refund [post]
 func TradeRefund(c *gin.Context) {
 	l := log.WithCtx(c.Request.Context())
 	var req dto.Refund
@@ -117,16 +115,16 @@ func TradeRefund(c *gin.Context) {
 	response.OK(c, detail)
 }
 
-// TradeRefundDetail
-// @Tags      TradeAdmin
-// @Summary   获取退款单详情信息
-// @Security  ApiKeyAuth
-// @accept  application/json
-// @Produce application/json
-// @Param mch_no query int true "商户应用信息"
-// @Param order_no query int true "订单号"
-// @Success 200 {object} response.Body{data=dto.RefundOrderDetail,msg=string} "查询成功"
-// @Router /private/v1/refund [get]
+// TradeRefundDetail 退款详情
+// @Tags 支付管理
+// @Summary 退款详情
+// @Security BearerAuth
+// @Produce json
+// @Param mch_no query string true "mch_no"
+// @Param trade_no query string true "trade_no"
+// @Param app_no query string true "app_no"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/refund [get]
 func TradeRefundDetail(c *gin.Context) {
 	mchNo := c.Query("mch_no")
 	tradeNo := c.Query("trade_no")
@@ -147,15 +145,14 @@ func TradeRefundDetail(c *gin.Context) {
 	response.OK(c, detail)
 }
 
-// TradeRefundSearch
-// @Tags      TradeAdmin
-// @Summary   搜索退款单详情信息
-// @Security  ApiKeyAuth
-// @accept  application/json
-// @Produce application/json
-// @Param dto.RefundSearchRequest
-// @Success 200 {object} response.Body{data=dto.RefundOrderDetail,msg=string} "查询成功"
-// @Router /private/v1/refund/search [get]
+// TradeRefundSearch 查询退款列表
+// @Tags 支付管理
+// @Summary 查询退款列表
+// @Security BearerAuth
+// @Produce json
+// @Param data query dto.RefundSearchRequest true "请求参数"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/refund/search [get]
 func TradeRefundSearch(c *gin.Context) {
 	var req dto.RefundSearchRequest
 	err := c.ShouldBindQuery(&req)
@@ -188,6 +185,16 @@ func TradeRefundSearch(c *gin.Context) {
 	})
 }
 
+// GetAvailableRefundAmount 查询可退金额
+// @Tags 支付管理
+// @Summary 查询可退金额
+// @Security BearerAuth
+// @Produce json
+// @Param mch_no query string true "mch_no"
+// @Param order_no query string true "order_no"
+// @Param app_no query string true "app_no"
+// @Success 200 {object} response.Body
+// @Router /private/v1/plugin/payment/refund/amount [get]
 func GetAvailableRefundAmount(c *gin.Context) {
 	mchNo := c.Query("mch_no")
 	orderNo := c.Query("order_no")

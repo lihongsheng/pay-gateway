@@ -6,8 +6,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/lihongsheng/pay-gateway/enum"
-	"github.com/lihongsheng/pay-gateway/plugin/routing/dto"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/domain"
+	"github.com/lihongsheng/pay-gateway/plugin/routing/dto"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/service"
 	serviceSys "github.com/lihongsheng/pay-gateway/service/system"
 	"github.com/lihongsheng/pay-gateway/utils/jwt"
@@ -18,8 +18,8 @@ import (
 // ─── 全局服务引用，由 plugin.go InitServices 初始化 ─────────────────────────
 
 var (
-	ruleService    service.RoutingRuleService
-	schemaService  *domain.RuleSchemaService
+	ruleService   service.RoutingRuleService
+	schemaService *domain.RuleSchemaService
 )
 
 // getRoutingUserInfo 从 JWT 获取当前用户信息，返回 (systemType, mchNo)
@@ -54,10 +54,10 @@ func InitAPI(svc service.RoutingRuleService, schema *domain.RuleSchemaService) {
 // GetRoutingSchema
 // @Summary   获取路由规则 Schema
 // @Tags      RoutingRule
-// @Security  ApiKeyAuth
+// @Security  BearerAuth
 // @Produce   json
 // @Success   200  {object}  response.Body{data=dto.RuleSchema}
-// @Router    /api/plugin/routing/schema [get]
+// @Router    /private/v1/plugin/routing/schema [get]
 func GetRoutingSchema(c *gin.Context) {
 	result := schemaService.GetSchema()
 	response.OK(c, result)
@@ -66,11 +66,11 @@ func GetRoutingSchema(c *gin.Context) {
 // PageRoutingRules
 // @Summary   分页查询路由规则
 // @Tags      RoutingRule
-// @Security  ApiKeyAuth
+// @Security  BearerAuth
 // @Produce   json
 // @Param     data  query  dto.RoutingRuleQueryRequest  true  "查询参数"
 // @Success   200  {object}  response.Body{data=dto.RoutingRulePageResult}
-// @Router    /api/plugin/routing/rule/search [get]
+// @Router    /private/v1/plugin/routing/rule/search [get]
 func PageRoutingRules(c *gin.Context) {
 	var req dto.RoutingRuleQueryRequest
 	if err := c.ShouldBindQuery(&req); err != nil {
@@ -97,11 +97,11 @@ func PageRoutingRules(c *gin.Context) {
 // GetRoutingRule
 // @Summary   获取路由规则详情
 // @Tags      RoutingRule
-// @Security  ApiKeyAuth
+// @Security  BearerAuth
 // @Produce   json
 // @Param     id  query  int  true  "规则ID"
 // @Success   200  {object}  response.Body{data=dto.RoutingRuleResponse}
-// @Router    /api/plugin/routing/rule [get]
+// @Router    /private/v1/plugin/routing/rule [get]
 func GetRoutingRule(c *gin.Context) {
 	idStr := c.Query("id")
 	if idStr == "" {
@@ -127,12 +127,12 @@ func GetRoutingRule(c *gin.Context) {
 // SaveRoutingRule
 // @Summary   新增/更新路由规则（有id为更新，无id为新增）
 // @Tags      RoutingRule
-// @Security  ApiKeyAuth
+// @Security  BearerAuth
 // @Accept    json
 // @Produce   json
 // @Param     data  body  dto.RoutingRuleCreateRequest  true  "规则数据"
 // @Success   200  {object}  response.Body{msg=string}
-// @Router    /api/plugin/routing/rule [post]
+// @Router    /private/v1/plugin/routing/rule [post]
 func SaveRoutingRule(c *gin.Context) {
 	var req dto.RoutingRuleCreateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -166,12 +166,12 @@ func SaveRoutingRule(c *gin.Context) {
 // ToggleRoutingRuleStatus
 // @Summary   切换路由规则状态
 // @Tags      RoutingRule
-// @Security  ApiKeyAuth
+// @Security  BearerAuth
 // @Accept    json
 // @Produce   json
 // @Param     data  body  dto.RoutingRuleStatusRequest  true  "状态切换请求"
 // @Success   200  {object}  response.Body{msg=string}
-// @Router    /api/plugin/routing/rule/status [post]
+// @Router    /private/v1/plugin/routing/rule/status [post]
 func ToggleRoutingRuleStatus(c *gin.Context) {
 	var req dto.RoutingRuleStatusRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -191,11 +191,11 @@ func ToggleRoutingRuleStatus(c *gin.Context) {
 // ListAvailableSingleAccounts
 // @Summary   获取可用单商户收单账号
 // @Tags      RoutingRule
-// @Security  ApiKeyAuth
+// @Security  BearerAuth
 // @Produce   json
 // @Param     ruleId  query  int  false  "规则ID（排除已绑定的账号）"
 // @Success   200  {object}  response.Body{data=[]dto.AvailableAccount}
-// @Router    /api/plugin/routing/rule/available-accounts [get]
+// @Router    /private/v1/plugin/routing/rule/available-accounts [get]
 func ListAvailableSingleAccounts(c *gin.Context) {
 	var ruleID int64
 	if ruleIdStr := c.Query("ruleId"); ruleIdStr != "" {

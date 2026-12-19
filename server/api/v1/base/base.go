@@ -4,6 +4,7 @@ package base
 import (
 	dtoBase "github.com/lihongsheng/pay-gateway/dto/base"
 	"github.com/lihongsheng/pay-gateway/enum"
+	modelSys "github.com/lihongsheng/pay-gateway/model/system"
 	serviceBase "github.com/lihongsheng/pay-gateway/service/base"
 	serviceSys "github.com/lihongsheng/pay-gateway/service/system"
 	"github.com/lihongsheng/pay-gateway/utils/jwt"
@@ -12,7 +13,19 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Captcha GET /api/v1/base/captcha 生成图形验证码
+// swagger type hints
+var (
+	_ = (*modelSys.SysUser)(nil)
+	_ = (*dtoBase.CaptchaResp)(nil)
+	_ = (*dtoBase.LoginResp)(nil)
+)
+
+// Captcha 获取图形验证码
+// @Summary      获取图形验证码
+// @Tags         基础接口
+// @Produce      json
+// @Success      200  {object}  response.Body{data=dtoBase.CaptchaResp}
+// @Router       /api/v1/base/captcha [get]
 func Captcha(c *gin.Context) {
 	resp, err := serviceBase.Default.Captcha()
 	if err != nil {
@@ -22,7 +35,14 @@ func Captcha(c *gin.Context) {
 	response.OK(c, resp)
 }
 
-// Login POST /api/v1/base/login
+// Login 用户登录
+// @Summary      用户登录
+// @Tags         基础接口
+// @Accept       json
+// @Produce      json
+// @Param        body  body      dtoBase.LoginReq  true  "登录参数"
+// @Success      200   {object}  response.Body{data=dtoBase.LoginResp}
+// @Router       /api/v1/base/login [post]
 func Login(c *gin.Context) {
 	var req dtoBase.LoginReq
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -37,10 +57,23 @@ func Login(c *gin.Context) {
 	response.OK(c, resp)
 }
 
-// Logout POST /api/v1/base/logout —— 简单版（前端清 token 即可）
+// Logout 退出登录
+// @Summary      退出登录
+// @Tags         基础接口
+// @Produce      json
+// @Success      200  {object}  response.Body
+// @Security     BearerAuth
+// @Router       /private/v1/base/logout [post]
 func Logout(c *gin.Context) { response.OKMsg(c, "ok") }
 
-// Info GET /api/v1/base/info —— 当前用户信息
+// Info 当前用户信息
+// @Summary      获取当前登录用户信息
+// @Tags         基础接口
+// @Produce      json
+// @Success      200  {object}  response.Body{data=modelSys.SysUser}
+// @Failure      401  {object}  response.Body
+// @Security     BearerAuth
+// @Router       /private/v1/base/info [get]
 func Info(c *gin.Context) {
 	user, err := jwt.GetUser(c.Request.Context())
 	if err != nil {
@@ -55,7 +88,14 @@ func Info(c *gin.Context) {
 	response.OK(c, u)
 }
 
-// Menu GET /api/v1/base/menu —— 当前用户菜单（树）
+// Menu 当前用户菜单树
+// @Summary      获取当前用户菜单树
+// @Tags         基础接口
+// @Produce      json
+// @Success      200  {object}  response.Body{data=object{menus=array}}
+// @Failure      401  {object}  response.Body
+// @Security     BearerAuth
+// @Router       /private/v1/base/menu [get]
 func Menu(c *gin.Context) {
 	user, err := jwt.GetUser(c.Request.Context())
 	if err != nil {
@@ -70,6 +110,13 @@ func Menu(c *gin.Context) {
 	response.OK(c, gin.H{"menus": menus})
 }
 
+// GetSystemTypeInfo 获取系统类型列表
+// @Summary      获取系统类型列表
+// @Tags         基础接口
+// @Produce      json
+// @Success      200  {object}  response.Body{data=[]enum.SystemTypeInfo}
+// @Security     BearerAuth
+// @Router       /private/v1/base/system/types [get]
 func GetSystemTypeInfo(c *gin.Context) {
 	response.OK(c, enum.GetAllSystemTypeInfo())
 }
