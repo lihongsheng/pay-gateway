@@ -138,7 +138,12 @@ func (s *service) Install(ctx context.Context, req dtoInstall.InitReq, progress 
 		fn()
 	}
 	global.Installed.Store(true)
-	if global.Broker!=nil{if err:=global.Broker.Start();err!=nil{log.Error("start queue consumers: "+err.Error());return createdDB,fmt.Errorf("系统已安装，消息消费启动失败，请检查队列配置后重启服务")}}
+	if global.Broker != nil {
+		if err := global.Broker.Start(); err != nil {
+			log.Error("start queue consumers: " + err.Error())
+			return createdDB, fmt.Errorf("系统已安装，消息消费启动失败，请检查队列配置后重启服务")
+		}
+	}
 	log.Info("install completed")
 	return createdDB, nil
 }

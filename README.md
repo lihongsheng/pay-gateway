@@ -6,7 +6,28 @@ Windows x64 上准备 Docker Desktop（Linux 容器），在项目根目录运�
 
 再次运行脚本会更新前后端。首次运行从 `docker-compose.example.yml` 生成本机 `docker-compose.yml`，优先迁移旧版 MySQL 凭据。请保留该文件与 `.deploy-local/config/`，不要提交真实密码。已有数据卷的密码不会随 YAML 修改而自动更新。MySQL 和上传文件存放在独立的 Docker 卷中。可使用 `docker compose stop` 停止服务。
 
-### RabbitMQ 消息与延迟通知
+### 选择消息队列
+
+支付插件通过 `queue.Publisher` 发布即时或延迟事件。服务启动时由 `queue.Open` 创建一个驱动，数据库和插件就绪后才启动消费者。配置优先级为环境变量 `QUEUE_DRIVER`、服务端 `queue.driver`、已有 RabbitMQ 连接配置。可选值为 `rabbitmq` 和 `rocketmq`。默认 Compose 使用 RabbitMQ。
+
+切换前暂停新请求，将旧队列中的待消费、未确认、延迟和失败消息处理完毕。两个驱动不会自动迁移消息，切换时不要删除旧数据卷。重建后端后需刷新 Web 反向代理。
+
+#### RocketMQ 5
+
+首次部署先运行 `./deploy-local.ps1` 生成本地配置。已有配置可直接使用以下命令，需要支持 `!override` 的 Docker Compose。
+
+```powershell
+docker compose -f docker-compose.yml -f compose.rocketmq.yaml up -d --build
+docker compose -f docker-compose.yml -f compose.rocketmq.yaml restart web
+```
+
+覆盖文件启用 NameServer、Broker 和一次性初始化任务，沿用原数据库和 Redis。Broker 通过时间轮投递延迟消息，使用独立卷 `rocketmq_store`。切换后旧 RabbitMQ 容器可在确认排空后用 `docker compose stop rabbitmq` 停止。恢复默认驱动使用 `docker compose up -d --build` 和 `docker compose restart web`。
+
+连接外部 RocketMQ 时配置 `queue.driver: rocketmq` 和 `rocketmq.nameservers` 地址列表，也可设置 `QUEUE_DRIVER=rocketmq` 和 `ROCKETMQ_NAMESERVERS=host1:9876,host2:9876`。启用 ACL 时同时设置 `ROCKETMQ_ACCESS_KEY` 和 `ROCKETMQ_SECRET_KEY`。使用开启时间轮的 RocketMQ 5 Broker，确保后端可访问 Broker 注册的地址。
+
+本机初始化任务创建 7 个主题。自定义环境需按 `gateway_<env>_<topic>` 预建主题，名称中的点转成下划线，例如 `gateway_local_payment_status`。每个消费组名由物理主题名和业务组名以下划线连接。处理失败交给 RocketMQ 重投，超过上限后检查对应的 `%DLQ%` 死信主题。
+
+#### RabbitMQ 消息与延迟通知
 
 Compose 内的后端通过 `rabbitmq:5672` 连接消息服务。用户名和密码由 YAML 中的 `RABBITMQ_DEFAULT_USER`、`RABBITMQ_DEFAULT_PASS` 定义，通过别名传给后端。消息持久化到 `rabbitmq_data`，无需向宿主机暴露端口。非 Compose 部署在服务端配置 `rabbitmq.url`，例如 `amqp://user:password@host:5672/`。未配置时不启动消费者，发布操作返回错误。
 

@@ -1,13 +1,13 @@
 package initialize
 
 import (
+	"cmp"
 	"github.com/lihongsheng/pay-gateway/global"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/consumer"
 	"github.com/lihongsheng/pay-gateway/queue"
 	"net/url"
 	"os"
- "strings"
- "cmp"
+	"strings"
 )
 
 func InitQueue() error {
@@ -17,9 +17,11 @@ func InitQueue() error {
 		u := url.URL{Scheme: "amqp", Host: host, Path: "/", User: url.UserPassword(os.Getenv("RABBITMQ_USER"), os.Getenv("RABBITMQ_PASSWORD"))}
 		addr = u.String()
 	}
-	driver:=cmp.Or(os.Getenv("QUEUE_DRIVER"),cfg.Queue.Driver)
-if driver==""&&addr!=""{driver="rabbitmq"}
-if driver=="" {
+	driver := cmp.Or(os.Getenv("QUEUE_DRIVER"), cfg.Queue.Driver)
+	if driver == "" && addr != "" {
+		driver = "rabbitmq"
+	}
+	if driver == "" {
 		return nil
 	}
 	t := cfg.Plugin.PaymentConfig.Topic
@@ -38,12 +40,14 @@ if driver=="" {
 		{Topic: t.RefundNotifyRetry, Group: consumer.RefundNotifyHandler.GroupName(), Handler: consumer.RefundNotifyHandler},
 		{Topic: t.PaymentStatus, Group: consumer.PaymentGenExpire.GroupName(), Handler: consumer.PaymentGenExpire},
 	}
-	names:=cfg.RocketMQ.NameServers
- if env:=os.Getenv("ROCKETMQ_NAMESERVERS");env!=""{names=strings.Split(env,",")}
- broker,err:=queue.Open(queue.Options{
-  Driver:driver,Namespace:cfg.Env.String(),RabbitURL:addr,
-  Rocket:queue.RocketOptions{NameServers:names,AccessKey:cmp.Or(os.Getenv("ROCKETMQ_ACCESS_KEY"),cfg.RocketMQ.AccessKey),SecretKey:cmp.Or(os.Getenv("ROCKETMQ_SECRET_KEY"),cfg.RocketMQ.SecretKey)},
- },bindings)
+	names := cfg.RocketMQ.NameServers
+	if env := os.Getenv("ROCKETMQ_NAMESERVERS"); env != "" {
+		names = strings.Split(env, ",")
+	}
+	broker, err := queue.Open(queue.Options{
+		Driver: driver, Namespace: cfg.Env.String(), RabbitURL: addr,
+		Rocket: queue.RocketOptions{NameServers: names, AccessKey: cmp.Or(os.Getenv("ROCKETMQ_ACCESS_KEY"), cfg.RocketMQ.AccessKey), SecretKey: cmp.Or(os.Getenv("ROCKETMQ_SECRET_KEY"), cfg.RocketMQ.SecretKey)},
+	}, bindings)
 	if err != nil {
 		return err
 	}

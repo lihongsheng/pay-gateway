@@ -80,7 +80,7 @@ func (b *rabbitBroker) Start() error {
 	if b != nil {
 		b.once.Do(func() { close(b.start) })
 	}
-return nil
+	return nil
 }
 func (b *rabbitBroker) Close() {
 	if b == nil {

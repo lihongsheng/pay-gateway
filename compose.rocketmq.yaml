@@ -15,9 +15,17 @@ services:
       test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/9876"]
       interval: 5s
       retries: 24
+  rocketmq-store:
+    image: apache/rocketmq:5.3.2
+    user: "0"
+    entrypoint: ["chown", "rocketmq:rocketmq", "/home/rocketmq/store"]
+    volumes:
+      - rocketmq_store:/home/rocketmq/store
   rocketmq-broker:
     <<: *rocket
     depends_on:
+      rocketmq-store:
+        condition: service_completed_successfully
       rocketmq-namesrv:
         condition: service_healthy
     command:
@@ -42,8 +50,8 @@ services:
       - sh
       - -ec
       - |
-        for topic in payment.status refund.status payment.callback refund.callback user.limit payment.notify.retry refund.notify.retry; do
-          sh mqadmin updateTopic -n rocketmq-namesrv:9876 -b rocketmq-broker:10911 -t "gateway.local.$$topic" -r 4 -w 4
+        for topic in payment_status refund_status payment_callback refund_callback user_limit payment_notify_retry refund_notify_retry; do
+          sh mqadmin updateTopic -n rocketmq-namesrv:9876 -b rocketmq-broker:10911 -t "gateway_local_$$topic" -r 4 -w 4
         done
   server:
     environment: !override

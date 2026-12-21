@@ -59,7 +59,9 @@ func TestDelivery(t *testing.T) {
 			t.Error(err)
 		}
 	}()
- if err:=b.Start();err!=nil{t.Fatal(err)}
+	if err := b.Start(); err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	start := time.Now()

@@ -34,7 +34,11 @@ func SyncOnBoot() error {
 		log.Error("plugin InitServices: " + err.Error())
 		return nil
 	}
-	if global.Broker!=nil{if err:=global.Broker.Start();err!=nil{return err}}
+	if global.Broker != nil {
+		if err := global.Broker.Start(); err != nil {
+			return err
+		}
+	}
 	log.Info("plugin services initialized")
- return nil
+	return nil
 }

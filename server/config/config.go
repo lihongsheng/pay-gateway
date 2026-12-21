@@ -21,15 +21,17 @@ type Config struct {
 	Observability Observability   `mapstructure:"observability" json:"observability" yaml:"observability"`
 	Plugin        Plugin          `mapstructure:"plugin"       json:"plugin"       yaml:"plugin"`
 	Env           Env             `mapstructure:"env" json:"env" yaml:"env"`
-	Queue Queue `mapstructure:"queue" json:"queue" yaml:"queue"`
- RocketMQ RocketMQ `mapstructure:"rocketmq" json:"-" yaml:"rocketmq"`
- RabbitMQ      RabbitMQ        `mapstructure:"rabbitmq" json:"rabbitmq" yaml:"rabbitmq"`
+	Queue         Queue           `mapstructure:"queue" json:"queue" yaml:"queue"`
+	RocketMQ      RocketMQ        `mapstructure:"rocketmq" json:"-" yaml:"rocketmq"`
+	RabbitMQ      RabbitMQ        `mapstructure:"rabbitmq" json:"rabbitmq" yaml:"rabbitmq"`
 }
-type Queue struct {Driver string `mapstructure:"driver" json:"driver" yaml:"driver"`}
+type Queue struct {
+	Driver string `mapstructure:"driver" json:"driver" yaml:"driver"`
+}
 type RocketMQ struct {
- NameServers []string `mapstructure:"nameservers" yaml:"nameservers"`
- AccessKey string `mapstructure:"access_key" yaml:"access_key"`
- SecretKey string `mapstructure:"secret_key" yaml:"secret_key"`
+	NameServers []string `mapstructure:"nameservers" yaml:"nameservers"`
+	AccessKey   string   `mapstructure:"access_key" yaml:"access_key"`
+	SecretKey   string   `mapstructure:"secret_key" yaml:"secret_key"`
 }
 type RabbitMQ struct {
 	URL string `mapstructure:"url" json:"-" yaml:"url"`

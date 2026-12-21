@@ -105,7 +105,9 @@ func main() {
 	// 加载插件（注册 Model 到 installer 注册中心 / 注册路由）
 	initialize.LoadPlugins()
 	// 已安装且 DB 就绪：启动期增量同步（新插件 Model/菜单/API 自动迁入）
-	if err:=initialize.SyncOnBoot();err!=nil{stdlog.Fatalf("start consumers: %v",err)}
+	if err := initialize.SyncOnBoot(); err != nil {
+		stdlog.Fatalf("start consumers: %v", err)
+	}
 	// 装配依赖 global.DB 的 service 单例（DB 未就绪时这步空跑，等安装回调）
 	initialize.InitDBServices()
 	// 启动服务器（支持优雅关闭）
