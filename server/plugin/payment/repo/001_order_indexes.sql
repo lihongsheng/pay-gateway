@@ -1,0 +1,12 @@
+CREATE UNIQUE INDEX uk_po_order ON payment_order (mch_no,app_no,order_no);
+CREATE INDEX ix_po_trade ON payment_order (mch_no,app_no,trade_no);
+CREATE INDEX ix_po_list ON payment_order (mch_no,created_at,id);
+CREATE INDEX ix_pop_order ON payment_order_product (mch_no,app_no,order_no);
+CREATE UNIQUE INDEX uk_ro_refund ON refund_order (mch_no,app_no,refund_no);
+CREATE INDEX ix_ro_order ON refund_order (mch_no,app_no,order_no,status);
+CREATE INDEX ix_ro_trade ON refund_order (mch_no,app_no,refund_trade_no);
+CREATE INDEX ix_prl_age ON payment_request_log (created_at,id);
+CREATE INDEX ix_per_due ON payment_expire_record (expire_time,id);
+CREATE INDEX ix_nr_due ON notify_record (notify_type,notify_status,last_notify_time,id);
+CREATE INDEX ix_nr_order ON notify_record (mch_no,app_no,notify_type,out_no);
+CREATE UNIQUE INDEX uk_payment_event ON event_process_record (event_id,event_type,consumer);

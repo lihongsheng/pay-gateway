@@ -11,6 +11,7 @@ import (
 	"github.com/lihongsheng/pay-gateway/plugin/payment/enum"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/errors"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/log"
+	"github.com/lihongsheng/pay-gateway/plugin/payment/repo"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/repo/model"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/svc"
 	paySdk "github.com/lihongsheng/payment-sdk"
@@ -63,6 +64,9 @@ func (s *paymentService) Callback(ctx context.Context, req *http.Request, appInf
 		return nil, nil, nil, errors.WrapCode(errors.ErrPayChannelNotSupport, err)
 	}
 	payDri, err := s.buildPayDri(payOrder.PaymentMethod, payOrder.PaymentProduct, appInfo, account)
+	if err != nil {
+		return nil, nil, nil, err
+	}
 	detail, err = payDri.Callback(ctx, req)
 	if err != nil {
 		return nil, nil, nil, errors.WrapError(errors.ErrPayChannelNotSupport, "回调处理失败", err)
@@ -78,13 +82,7 @@ func (s *paymentService) Callback(ctx context.Context, req *http.Request, appInf
 		}
 		payOrder.SetStatus(detail.Status)
 		payOrder.OutMchTradeNo = detail.TradeNo
-		eventInfo := payOrder.GetEvents()
-		if eventInfo != nil {
-			err := s.svc.Event.Publish(ctx, eventInfo, s.svc.Config.Topic.PaymentStatus)
-			if err != nil {
-				log.WithCtx(ctx).Error("发布订单状态失败", zap.Error(err), zap.Any("event", eventInfo))
-			}
-		}
+
 	}
 	return detail, payOrder, account, nil
 }
@@ -126,7 +124,7 @@ func (s *paymentService) Close(ctx context.Context, req public.QueryPaymentReque
 			zap.String("mchNo", payOrder.MchNo),
 			zap.Error(err))
 	}
-	return nil
+	return err
 }
 func (s *paymentService) Query(ctx context.Context, req *public.QueryPaymentRequest, appInfo *model.Application) (*entity.PaymentOrder, error) {
 	payOrder, err := s.svc.PaymentOrderRepo.GetOrderWithCache(ctx, *req)
@@ -157,7 +155,7 @@ func (s *paymentService) Query(ctx context.Context, req *public.QueryPaymentRequ
 	}
 	oldStatus := payOrder.Status
 	payOrder.SetStatus(resp.Status)
-	if payOrder.OutMchTradeNo == "" {
+	if payOrder.OutMchTradeNo == "" && resp.TradeNo != "" {
 		payOrder.OutMchTradeNo = resp.TradeNo
 		updates["out_mch_trade_no"] = payOrder.OutMchTradeNo
 	}
@@ -166,24 +164,15 @@ func (s *paymentService) Query(ctx context.Context, req *public.QueryPaymentRequ
 		err := s.svc.PaymentOrderRepo.UpdateStatus(ctx, payOrder, oldStatus, updates)
 		if err != nil {
 			l.Error("更新支付订单失败", zap.Error(err), zap.Any("updates", updates), zap.String("RefundTradeNo", payOrder.TradeNo), zap.String("mchNo", payOrder.MchNo))
-		}
-	}
-	eventInfo := payOrder.GetEvents()
-	if eventInfo != nil {
-		err := s.svc.Event.Publish(ctx, eventInfo, s.svc.Config.Topic.PaymentStatus)
-		if err != nil {
-			log.WithCtx(ctx).Error("发布订单状态失败", zap.Error(err), zap.Any("event", eventInfo))
+			return nil, err
 		}
 	}
 	return payOrder, nil
 }
 func (s *paymentService) Payment(ctx context.Context, payOrder *entity.PaymentOrder, req *public.PaymentOrder, appInfo *model.Application, account *entity.PaymentAccount, selfCallback string) (*public.PaymentOrderResponse, *entity.PaymentOrder, error) {
-	lock, err := s.redis.SetNX(ctx, s.getPaymentLockKey(req.Order.OrderNo, req.AppNo), time.Now().Unix(), enum.PaymentLockExpire).Result()
-	defer func() {
-		s.redis.Del(ctx, s.getPaymentLockKey(req.Order.OrderNo, req.AppNo))
-	}()
-	if !lock && err == nil {
-		return nil, nil, errors.NewError(errors.ErrPayPending, "重复支付，请稍后再试")
+	var err error
+	if account == nil || account.AppNo != appInfo.AppNo || account.MchNo != appInfo.MchNo || req.AppNo != appInfo.AppNo || req.MchNo != appInfo.MchNo {
+		return nil, nil, errors.NewError(errors.ErrCodeInvalidParam, "商户与应用不匹配")
 	}
 	if payOrder == nil {
 		// 已有支付成功订单
@@ -199,21 +188,11 @@ func (s *paymentService) Payment(ctx context.Context, payOrder *entity.PaymentOr
 	}
 	var m *entity.PaymentOrder
 	if payOrder != nil {
-		if !payOrder.IsRetry() {
-			return &public.PaymentOrderResponse{
-				OrderNo: payOrder.OrderNo,
-				TradeNo: payOrder.TradeNo,
-				Amount: public.Amount{
-					Total:    payOrder.PaymentAmount,
-					Currency: "CNY",
-				},
-				Status:      payment.Status(payOrder.Status),
-				Action:      nil,
-				RedirectURL: req.RedirectUrl,
-			}, payOrder, nil
+		if payOrder.PaymentAmount != req.Order.Amount.Total || payOrder.Currency != req.Order.Amount.Currency || payOrder.OrderNo != req.Order.OrderNo || payOrder.AppNo != req.AppNo || payOrder.MchNo != req.MchNo {
+			return nil, nil, errors.NewError(errors.ErrPayAmountErr, "订单归属、金额或币种不匹配")
 		}
-		if payOrder.PaymentAmount != req.Order.Amount.Total {
-			return nil, nil, errors.NewError(errors.ErrPayAmountErr, fmt.Sprintf("订单金额不匹配，本地金额：%d，请求金额：%d", payOrder.PaymentAmount, req.Order.Amount.Total))
+		if !payOrder.IsRetry() || payOrder.IsTimeout() {
+			return existingPayment(payOrder), payOrder, nil
 		}
 		m = payOrder
 		m.PaymentProduct = req.PaymentProduct
@@ -228,36 +207,44 @@ func (s *paymentService) Payment(ctx context.Context, payOrder *entity.PaymentOr
 		return nil, nil, err
 	}
 	l := log.WithCtx(ctx)
-	// 6. 异步保存订单（优化：独立ctx防止主ctx超时
-	defer func() {
-		c, cancel := context.WithTimeout(context.Background(), enum.SaveOrderTimeout)
-		if err := s.svc.PaymentOrderRepo.Save(c, m); err != nil {
-			l.Error("创建支付订单失败", zap.Error(err), zap.Any("payOrder", m))
+	if err := s.svc.PaymentOrderRepo.Reserve(ctx, m); err != nil {
+		if !repo.IsOrderConflict(err) {
+			return nil, nil, errors.WrapError(errors.ErrCodeSysError, "支付占单失败", err)
 		}
-		cancel()
-	}()
+		existing, lookupErr := s.svc.PaymentOrderRepo.GetModel(ctx, public.QueryPaymentRequest{MchNo: m.MchNo, AppNo: m.AppNo, OrderNo: m.OrderNo}, nil)
+		if lookupErr == nil && existing.PaymentAmount == m.PaymentAmount && existing.Currency == m.Currency {
+			return &public.PaymentOrderResponse{OrderNo: existing.OrderNo, TradeNo: existing.TradeNo, Status: payment.Status(existing.Status), Amount: public.Amount{Total: existing.PaymentAmount, Currency: existing.Currency}}, nil, nil
+		}
+		return nil, nil, errors.WrapError(errors.ErrCodeSysError, "支付占单失败", err)
+	}
 	payRes, err := s.invokeChannelPayment(ctx, req, appInfo, account, tradeNo, selfCallback)
 	l.Info("支付结果", zap.Any("payRes", payRes), zap.Any("err", err))
+	if err == nil && payRes == nil {
+		err = fmt.Errorf("empty channel response")
+	}
 	if err != nil {
+		// Only a confirmed channel refusal permits another attempt. A timeout is ambiguous.
+		if !errors3.IsPaymentLimited(err) {
+			return nil, m, errors.WrapError(errors.ErrPayPending, "支付结果未确认，请查单", err)
+		}
 		m.ThirdMsg = err.Error()
 		m.Retry++
 		if m.Retry <= enum.MaxRetryPaymentLimit {
-			if errors3.IsPaymentLimited(err) {
-				m.SetErrStatus(payment.Status_TempFailed, errors.ErrPaymentLimit)
-			} else {
-				m.SetErrStatus(payment.Status_TempFailed, errors.ErrPayFail)
-			}
+			m.SetErrStatus(payment.Status_TempFailed, errors.ErrPaymentLimit)
 		} else {
 			m.SetErrStatus(payment.Status_Failed, errors.ErrPayFail)
 		}
 	} else {
 		m.SetStatus(payRes.Status)
+		if payRes.TradeNo != "" {
+			m.OutMchTradeNo = payRes.TradeNo
+		}
 	}
-	eventInfo := m.GetEvents()
-	if eventInfo != nil {
-		eventErr := s.svc.Event.Publish(ctx, eventInfo, s.svc.Config.Topic.PaymentStatus)
-		if eventErr != nil {
-			l.Error("发布订单状态失败", zap.Error(eventErr), zap.Any("event", eventInfo))
+	c, cancel := context.WithTimeout(context.WithoutCancel(ctx), enum.SaveOrderTimeout)
+	defer cancel()
+	if m.Status != payment.Status_Pending || m.OutMchTradeNo != "" {
+		if saveErr := s.svc.PaymentOrderRepo.UpdateStatus(c, m, payment.Status_Pending, map[string]interface{}{"status": m.Status, "retry": m.Retry, "third_msg": m.ThirdMsg, "third_code": m.ThirdCode, "out_mch_trade_no": m.OutMchTradeNo}); saveErr != nil {
+			return nil, m, errors.WrapError(errors.ErrPayPending, "支付状态已变化，请查单", saveErr)
 		}
 	}
 	if err != nil {
@@ -265,9 +252,6 @@ func (s *paymentService) Payment(ctx context.Context, payOrder *entity.PaymentOr
 			return nil, m, errors.WrapError(errors.ErrPayFail, "支付失败", err)
 		}
 		return nil, m, errors.WrapError(errors.ErrRetryFail, "支付失败，正在重试", err)
-	}
-	if payRes != nil && payRes.TradeNo != "" {
-		m.OutMchTradeNo = payRes.TradeNo
 	}
 	return &public.PaymentOrderResponse{
 		OrderNo:    m.OrderNo,
@@ -450,4 +434,8 @@ func getNotifyUrl(appInfo *model.Application, cfg config3.Config) (*url.URL, err
 		}
 	}
 	return parse, nil
+}
+
+func existingPayment(o *entity.PaymentOrder) *public.PaymentOrderResponse {
+	return &public.PaymentOrderResponse{OrderNo: o.OrderNo, TradeNo: o.TradeNo, OutTradeNo: o.OutMchTradeNo, Amount: public.Amount{Total: o.PaymentAmount, Currency: o.Currency}, Status: o.Status, RedirectURL: o.RedirectURL}
 }

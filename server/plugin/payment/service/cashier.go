@@ -111,13 +111,6 @@ func (s *cashierService) Create(ctx context.Context, req *public.CashierCreateOr
 		l.Error("CashierPayment get app info fail", zap.Error(err), zap.String("app_no", req.AppNo))
 		return nil, err
 	}
-	lock, err := s.redis.SetNX(ctx, s.getPaymentLockKey(req.Order.OrderNo, req.AppNo), time.Now().Unix(), enum.PaymentLockExpire).Result()
-	defer func() {
-		s.redis.Del(ctx, s.getPaymentLockKey(req.Order.OrderNo, req.AppNo))
-	}()
-	if !lock && err == nil {
-		return nil, errors.NewError(errors.ErrPayPending, "重复支付，请稍后再试")
-	}
 	req.MchNo = appInfo.MchNo
 	// 4. 幂等校验：检查订单是否已存在
 	payOrder, err := s.paymentOrderRepo.GetOrderWithCache(ctx, public.QueryPaymentRequest{
@@ -128,6 +121,9 @@ func (s *cashierService) Create(ctx context.Context, req *public.CashierCreateOr
 	if err != nil && !errors2.Is(err, gorm.ErrRecordNotFound) {
 		l.Error("CashierCreateFail", zap.Error(err), zap.Any("order", req.Order))
 		return nil, errors.WrapError(errors.ErrCodeSysError, "查询订单失败", err)
+	}
+	if payOrder != nil && (payOrder.PaymentAmount != req.Order.Amount.Total || payOrder.Currency != req.Order.Amount.Currency) {
+		return nil, errors.NewError(errors.ErrPayAmountErr, "金额或币种不匹配")
 	}
 	token, err := genAggregateToken(dto.AggregateToken{
 		AppNo: appInfo.AppNo,
@@ -147,15 +143,14 @@ func (s *cashierService) Create(ctx context.Context, req *public.CashierCreateOr
 		}
 		err = s.paymentOrderRepo.Save(ctx, payOrder)
 		if err != nil {
-			l.Error("CashierCreateFail", zap.Error(err), zap.Any("order", req.Order))
-			return nil, errors.WrapError(errors.ErrCodeSysError, "创建订单失败", err)
-		}
-		eventInfo := payOrder.GetEvents()
-		if eventInfo != nil {
-			eventErr := s.eventPublisher.Publish(ctx, eventInfo, s.config.Topic.PaymentStatus)
-			if eventErr != nil {
-				l.Error("发布订单状态失败", zap.Error(eventErr), zap.Any("event", eventInfo))
+			existing, readErr := s.paymentOrderRepo.GetModel(ctx, public.QueryPaymentRequest{MchNo: req.MchNo, AppNo: req.AppNo, OrderNo: req.Order.OrderNo}, nil)
+			if readErr != nil || existing.PaymentAmount != req.Order.Amount.Total || existing.Currency != req.Order.Amount.Currency {
+				return nil, errors.WrapError(errors.ErrCodeSysError, "创建订单失败", err)
 			}
+			payOrder.ID = existing.ID
+			payOrder.TradeNo = existing.TradeNo
+			payOrder.Status = payment.Status(existing.Status)
+			payOrder.TimeExpire = existing.TimeExpire
 		}
 	}
 	exT := time.Unix(payOrder.TimeExpire, 0)
@@ -282,6 +277,9 @@ func (s *cashierService) Payment(ctx context.Context, req *public.CashierPayment
 	})
 	if err != nil && !errors2.Is(err, gorm.ErrRecordNotFound) {
 		return nil, errors.WrapError(errors.ErrCodeSysError, "系统异常扫后再试", err)
+	}
+	if payOrder == nil {
+		return nil, errors.NewError(errors.ErrPayOrderNotExist, "订单不存在")
 	}
 	if payOrder.IsConfirmed() {
 		return &public.PaymentOrderResponse{

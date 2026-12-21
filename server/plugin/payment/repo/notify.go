@@ -16,7 +16,7 @@ type NotifyRepo interface {
 	Retry(ctx context.Context, notifyID int64, nextTime time.Time) error
 	Delete(ctx context.Context, lastTime time.Time) error
 	UpdateStatus(ctx context.Context, id int64, status enum.NotifyStatus, result string) error
-	GetRetry(ctx context.Context, start time.Time, end time.Time, lastId int64, limit int, notifyType enum.NotifyType) ([]*model.NotifyRecord, error)
+	GetRetry(ctx context.Context, start time.Time, end time.Time, after time.Time, lastId int64, limit int, notifyType enum.NotifyType) ([]*model.NotifyRecord, error)
 	GetById(ctx context.Context, id int64) (*model.NotifyRecord, error)
 	CountRetry(ctx context.Context, start time.Time, end time.Time, notifyType enum.NotifyType) (int64, error)
 }
@@ -47,14 +47,14 @@ func (n *notifyRepoImpl) GetById(ctx context.Context, id int64) (*model.NotifyRe
 	return &m, nil
 }
 
-func (n *notifyRepoImpl) GetRetry(ctx context.Context, start time.Time, end time.Time, lastId int64, limit int, notifyType enum.NotifyType) ([]*model.NotifyRecord, error) {
+func (n *notifyRepoImpl) GetRetry(ctx context.Context, start time.Time, end time.Time, after time.Time, lastId int64, limit int, notifyType enum.NotifyType) ([]*model.NotifyRecord, error) {
 	var m []*model.NotifyRecord
 	err := n.db.WithContext(ctx).
 		Where("last_notify_time BETWEEN ? AND ?", start, end).
-		Where("id > ?", lastId).
+		Where("last_notify_time > ? OR (last_notify_time = ? AND id > ?)", after, after, lastId).
 		Where("notify_status = ?", int64(enum.NotifyStatus_Init)).
 		Where("notify_type = ?", int64(notifyType)).
-		Order("id ASC").Limit(limit).Find(&m).Error
+		Order("last_notify_time ASC,id ASC").Limit(limit).Find(&m).Error
 	if err != nil {
 		return nil, err
 	}

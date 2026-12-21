@@ -1,3 +1,5 @@
+数据库设计与上线指南见 [支付单存储演进与实施手册](docs/payment-order-storage.md)。
+
 ### 本机 Docker 部署
 
 Windows x64 上准备 Docker Desktop（Linux 容器），在项目根目录运行 `./deploy-local.ps1`。前端入口为 [本机支付后台](http://127.0.0.1:8081/install)，[Swagger](http://127.0.0.1:8081/swagger/index.html) 提供后台接口文档。

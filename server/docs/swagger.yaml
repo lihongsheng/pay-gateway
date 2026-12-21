@@ -1938,6 +1938,12 @@ paths:
         in: query
         name: app_no
         type: string
+      - in: query
+        name: before_id
+        type: integer
+      - in: query
+        name: before_time
+        type: string
       - description: 结束时间
         in: query
         name: end_time
@@ -1997,6 +2003,9 @@ paths:
         in: query
         name: trade_no
         type: string
+      - in: query
+        name: use_cursor
+        type: boolean
       produces:
       - application/json
       responses:

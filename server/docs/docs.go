@@ -1554,6 +1554,16 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "integer",
+                        "name": "before_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "name": "before_time",
+                        "in": "query"
+                    },
+                    {
                         "type": "string",
                         "description": "结束时间",
                         "name": "end_time",
@@ -1628,6 +1638,11 @@ const docTemplate = `{
                         "type": "string",
                         "description": "交易号",
                         "name": "trade_no",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "name": "use_cursor",
                         "in": "query"
                     }
                 ],

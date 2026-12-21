@@ -19,7 +19,7 @@ func SyncOnBoot() error {
 	}
 	if err := plugin.SyncOnBoot(global.DB); err != nil {
 		log.Error("plugin SyncOnBoot: " + err.Error())
-		return nil
+		return err
 	}
 	log.Info("plugin sync on boot completed")
 
@@ -32,7 +32,7 @@ func SyncOnBoot() error {
 		Publisher: global.Broker,
 	}); err != nil {
 		log.Error("plugin InitServices: " + err.Error())
-		return nil
+		return err
 	}
 	if global.Broker != nil {
 		if err := global.Broker.Start(); err != nil {

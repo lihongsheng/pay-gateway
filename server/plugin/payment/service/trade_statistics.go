@@ -118,7 +118,7 @@ func (t *tradeStatisticsService) buildAllOrderStatistic(event *event2.PaymentOrd
 	handler := false
 	switch event.NewStatus {
 	case payment.Status_Created, payment.Status_Pending, payment.Status_TempFailed, payment.Status_Failed:
-		if event.ID == 0 {
+		if event.OldStatus == 0 {
 			statics.Statistic = 1
 			handler = true
 		}
@@ -168,7 +168,7 @@ func (t *tradeStatisticsService) buildMchOrderStatistic(event *event2.PaymentOrd
 	handler := false
 	switch event.NewStatus {
 	case payment.Status_Created, payment.Status_Pending, payment.Status_TempFailed, payment.Status_Failed:
-		if event.ID == 0 {
+		if event.OldStatus == 0 {
 			statics.Statistic = 1
 			handler = true
 		}

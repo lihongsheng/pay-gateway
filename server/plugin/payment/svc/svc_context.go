@@ -13,6 +13,8 @@ import (
 )
 
 type ServiceContext struct {
+	DB                  *gorm.DB
+	Publisher           queue.Publisher
 	MchRepo             system.MchRepo
 	AppRepo             repo.ApplicationRepo
 	PaymentAccountRepo  repo.PaymentAccountRepo
@@ -32,7 +34,7 @@ type ServiceContext struct {
 var ServiceContextApp *ServiceContext
 
 func NewServiceContext(db *gorm.DB, redis *redis.Client, producer queue.Publisher, config config.Config) *ServiceContext {
-	ServiceContextApp = &ServiceContext{
+	ServiceContextApp = &ServiceContext{DB: db, Publisher: producer,
 		Config:              config,
 		MchRepo:             system.NewMchRepo(db),
 		AppRepo:             repo.NewApplicationRepo(db, redis),

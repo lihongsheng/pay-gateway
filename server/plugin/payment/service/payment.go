@@ -198,12 +198,12 @@ func (s *paymentService) notify(ctx context.Context, l *zap.Logger, payOrder *en
 			}, s.config.Topic.PaymentNotifyRetry, delay)
 		} else {
 			err = s.notifyRepo.UpdateStatus(ctx, notifyId, enum2.NotifyStatus_Fail, "已达最大重试次数")
-			_ = s.paymentOrderRepo.ConfirmNotifyStatus(ctx, payOrder.ID, enum2.NotifyStatus_Fail)
+			_ = s.paymentOrderRepo.ConfirmNotifyStatus(ctx, payOrder.MchNo, payOrder.AppNo, payOrder.ID, enum2.NotifyStatus_Fail)
 		}
 	}
 	if resp != nil && resp.StatusCode == http.StatusOK {
 		err = s.notifyRepo.UpdateStatus(ctx, notifyId, enum2.NotifyStatus_Success, fmt.Sprintf("httpStatus:%d", http.StatusOK))
-		_ = s.paymentOrderRepo.ConfirmNotifyStatus(ctx, payOrder.ID, enum2.NotifyStatus_Success)
+		_ = s.paymentOrderRepo.ConfirmNotifyStatus(ctx, payOrder.MchNo, payOrder.AppNo, payOrder.ID, enum2.NotifyStatus_Success)
 	}
 	return err
 }
@@ -300,9 +300,6 @@ func (s *paymentService) Close(ctx context.Context, req *public.QueryPaymentRequ
 		return err
 	}
 	req.MchNo = appInfo.MchNo
-	if err != nil {
-		return errors.WrapError(errors.ErrAppNotExist, "应用不存在", err)
-	}
 	err = s.domain.PaymentService.Close(ctx, *req, appInfo)
 	if err != nil {
 		l.Error("Close", zap.Error(err), zap.Any("req", req))
@@ -413,10 +410,10 @@ func getAppInfoFromCtx(ctx context.Context, appNo string, appRepo repo.Applicati
 	// 1. 优先从标准 Context 提取（已注入则直接复用）
 	appInfo := contextkey.GetAppInfo(ctx)
 	if appInfo != nil {
+		if appNo != appInfo.AppNo {
+			return nil, errors.NewError(errors.ErrAppNotExist, "应用不存在")
+		}
 		return appInfo, nil
-	}
-	if appNo != appInfo.AppNo {
-		return nil, errors.NewError(errors.ErrAppNotExist, "应用不存在")
 	}
 	return appRepo.GetByAppNoFormCache(ctx, appNo)
 }

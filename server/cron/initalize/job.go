@@ -21,6 +21,7 @@ func paymentJob(run func(*job1.Handler, context.Context) error) cron.JobFun {
 
 func GetCronJobs() []cron.Job {
 	return []cron.Job{
+		{Spec: "@every 1s", JobName: "投递支付及退款状态", Job: paymentJob((*job1.Handler).DispatchOrders), MaxExecTime: 30 * time.Second},
 		{
 			Spec:        "0 30 1 * * *", // 每天凌晨 1 点执行
 			JobName:     "删除时间记录",

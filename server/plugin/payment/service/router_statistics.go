@@ -56,7 +56,7 @@ func (s *routerStatisticsService) HandlePaymentEvent(ctx context.Context, event 
 		return nil
 	}
 	statics := s.buildStatistic(event)
-	err := s.routerRepo.Save(ctx, statics)
+	err := s.routerRepo.SaveEvent(ctx, statics, event.EventId, event.EventType)
 	if err != nil {
 		cacheErr := s.routerRepo.UpdateCache(ctx, event.AppNo, event.CreateAt)
 		if cacheErr != nil {
@@ -79,7 +79,9 @@ func (s *routerStatisticsService) buildStatistic(event *event2.PaymentOrderStatu
 		statics.SuccessRequests = 1
 		statics.SuccessAmount = event.Amount
 	case payment.Status_Failed, payment.Status_TempFailed:
-		statics.TotalRequests = 1
+		if event.OldStatus != payment.Status_Pending {
+			statics.TotalRequests = 1
+		}
 		statics.FailureRequests = 1
 	}
 	if event.ErrCode == errors.ErrPaymentLimit {

@@ -9,6 +9,7 @@ import (
 	payApi "github.com/lihongsheng/pay-gateway/plugin/payment/api"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/domain"
 	payMiddleware "github.com/lihongsheng/pay-gateway/plugin/payment/middleware"
+	"github.com/lihongsheng/pay-gateway/plugin/payment/repo"
 	payModel "github.com/lihongsheng/pay-gateway/plugin/payment/repo/model"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/service/enter"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/svc"
@@ -27,6 +28,7 @@ func (p) Models() []interface{} {
 		&payModel.PaymentAccount{},
 		&payModel.PaymentMethod{},
 		&payModel.PaymentOrder{},
+		&repo.OrderOutbox{},
 		&payModel.PaymentOrderProduct{},
 		&payModel.PaymentRequestLog{},
 		&payModel.PaymentExpireRecord{},
@@ -244,6 +246,9 @@ func (p) RegisterPublicRoutes(public *gin.RouterGroup) {
 
 // InitServices 初始化支付插件服务层
 func (p) InitServices(ctx plugin.InitContext) error {
+	if err := repo.EnsureOrderIndexes(ctx.DB); err != nil {
+		return err
+	}
 	svcApp := svc.NewServiceContext(ctx.DB, ctx.Redis, ctx.Publisher, ctx.Config.Plugin.PaymentConfig)
 	domainService := domain.NewServiceGroup(svcApp, ctx.Redis, ctx.Config)
 	enter.Init(svcApp, ctx.DB, domainService, ctx.Redis, ctx.Config)

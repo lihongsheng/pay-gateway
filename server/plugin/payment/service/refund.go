@@ -150,12 +150,12 @@ func (s *refundService) notify(ctx context.Context, l *zap.Logger, refund *model
 			}, s.config.Topic.RefundNotifyRetry, delay)
 		} else {
 			err = s.notifyRepo.UpdateStatus(ctx, notifyId, enum2.NotifyStatus_Fail, "已达最大重试次数")
-			_ = s.refundRepo.ConfirmNotifyStatus(ctx, refund.ID, enum2.NotifyStatus_Fail)
+			_ = s.refundRepo.ConfirmNotifyStatus(ctx, refund.MchNo, refund.AppNo, refund.ID, enum2.NotifyStatus_Fail)
 		}
 	}
 	if resp != nil && resp.StatusCode == http.StatusOK {
 		err = s.notifyRepo.UpdateStatus(ctx, notifyId, enum2.NotifyStatus_Success, fmt.Sprintf("httpStatus:%d", http.StatusOK))
-		_ = s.refundRepo.ConfirmNotifyStatus(ctx, refund.ID, enum2.NotifyStatus_Success)
+		_ = s.refundRepo.ConfirmNotifyStatus(ctx, refund.MchNo, refund.AppNo, refund.ID, enum2.NotifyStatus_Success)
 	}
 	return err
 }

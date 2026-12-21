@@ -3,7 +3,9 @@ package cron
 import (
 	"context"
 	"fmt"
+	"github.com/lihongsheng/pay-gateway/plugin/payment/repo"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/svc"
+	"github.com/lihongsheng/payment-sdk/enum/payment"
 	"time"
 
 	"github.com/lihongsheng/pay-gateway/plugin/payment/domain/event"
@@ -84,8 +86,9 @@ func (c *Handler) CronPaymentPushNotifyHandler(ctx context.Context) error {
 		return nil
 	}
 	var lastId int64
+	after := start
 	for {
-		records, err := c.svc.NotifyRepo.GetRetry(ctx, start, end, lastId, 100, enum.NotifyType_Payment)
+		records, err := c.svc.NotifyRepo.GetRetry(ctx, start, end, after, lastId, 100, enum.NotifyType_Payment)
 		if err != nil || len(records) == 0 {
 			break
 		}
@@ -102,6 +105,7 @@ func (c *Handler) CronPaymentPushNotifyHandler(ctx context.Context) error {
 				l.Error("发送支付回调失败", zap.Error(err), zap.String("order_no", record.OutNo))
 			}
 		}
+		after = records[len(records)-1].LastNotifyTime
 		lastId = records[len(records)-1].ID
 		if len(records) < 100 {
 			break
@@ -126,8 +130,9 @@ func (c *Handler) CronRefundPushNotifyHandler(ctx context.Context) error {
 		return nil
 	}
 	var lastId int64
+	after := start
 	for {
-		records, err := c.svc.NotifyRepo.GetRetry(ctx, start, end, lastId, 100, enum.NotifyType_Refund)
+		records, err := c.svc.NotifyRepo.GetRetry(ctx, start, end, after, lastId, 100, enum.NotifyType_Refund)
 		if err != nil || len(records) == 0 {
 			break
 		}
@@ -144,6 +149,7 @@ func (c *Handler) CronRefundPushNotifyHandler(ctx context.Context) error {
 				l.Error("发送退款回调失败", zap.Error(err), zap.String("refund_no", record.OutNo))
 			}
 		}
+		after = records[len(records)-1].LastNotifyTime
 		lastId = records[len(records)-1].ID
 		if len(records) < 100 {
 			break
@@ -180,8 +186,9 @@ func (c *Handler) PaymentExpireRecordJob(ctx context.Context) error {
 	start := now.Add(-time.Hour)
 	end := now
 	var lastId int64
+	after := start
 	for {
-		records, err := c.svc.PaymentOrderRepo.GetPaymentExpireRecord(ctx, start, end, 100, lastId)
+		records, err := c.svc.PaymentOrderRepo.GetPaymentExpireRecord(ctx, start, end, 100, after, lastId)
 		if err != nil || len(records) == 0 {
 			break
 		}
@@ -195,13 +202,17 @@ func (c *Handler) PaymentExpireRecordJob(ctx context.Context) error {
 			if err != nil {
 				continue
 			}
+			if !payOrder.IsConfirmed() && !payOrder.IsTimeout() {
+				continue
+			}
 			if payOrder.IsTimeout() {
 				err := c.svc.PaymentOrderRepo.UpdateStatus(ctx, payOrder, payOrder.Status, map[string]interface{}{
-					"status":      "timeout",
+					"status":      payment.Status_TimeOut,
 					"status_from": "cronExpire",
 				})
 				if err != nil {
 					l.Error("更新订单为关闭状态失败", zap.Error(err), zap.String("order_no", record.OrderNo))
+					continue
 				}
 			}
 			deleteIds = append(deleteIds, record.ID)
@@ -209,6 +220,7 @@ func (c *Handler) PaymentExpireRecordJob(ctx context.Context) error {
 		if len(deleteIds) > 0 {
 			_ = c.svc.PaymentOrderRepo.DeletePaymentExpireRecordByIDs(ctx, deleteIds)
 		}
+		after = records[len(records)-1].ExpireTime
 		lastId = records[len(records)-1].ID
 		if len(records) < 100 {
 			break
@@ -246,4 +258,9 @@ func (c *Handler) DeleteExpireRouterRecord(ctx context.Context) error {
 		return err
 	}
 	return nil
+}
+
+func (c *Handler) DispatchOrders(ctx context.Context) error {
+	t := c.svc.Config.Topic
+	return repo.Dispatch(ctx, c.svc.DB, c.svc.Publisher, t.PaymentStatus, t.RefundStatus)
 }

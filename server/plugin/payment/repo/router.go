@@ -16,6 +16,7 @@ import (
 )
 
 type RouterRepo interface {
+	SaveEvent(context.Context, *model.RouterAccountStatistic, string, string) error
 	GetAppRouterStatisticFromCache(ctx context.Context, appNo string, t time.Time) ([]*model.RouterAccountStatistic, error)
 	Save(ctx context.Context, statics *model.RouterAccountStatistic) error
 	DeleteByDate(ctx context.Context, t time.Time) error
@@ -108,6 +109,25 @@ func (r *routerRepoImpl) GetAppRouterStatisticFromCache(ctx context.Context, app
 
 func (r *routerRepoImpl) getCacheKey(appNo string, t time.Time) string {
 	return fmt.Sprintf(enum.RouterStatisticCacheKeys, appNo, t.Format("2006-01-02"))
+}
+
+func (r *routerRepoImpl) SaveEvent(ctx context.Context, stats *model.RouterAccountStatistic, id, kind string) error {
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		record := model.EventProcessRecord{EventID: id, EventType: kind, Consumer: "routerStatistics", ProcessedAt: time.Now().Unix()}
+		if err := tx.Create(&record).Error; err != nil {
+			if IsOrderConflict(err) {
+				return nil
+			}
+			return err
+		}
+		scoped := *r
+		scoped.db = tx
+		return scoped.Save(ctx, stats)
+	})
+	if err == nil {
+		r.rdb.Del(ctx, r.getCacheKey(stats.AppNo, stats.StatisticDate))
+	}
+	return err
 }
 
 func (r *routerRepoImpl) Save(ctx context.Context, statics *model.RouterAccountStatistic) error {

@@ -59,15 +59,18 @@ type PaymentAccountQueryRequest struct {
 }
 
 type SearchRequest struct {
-	OrderNo   string         `json:"order_no" form:"order_no"`
-	TradeNo   string         `json:"trade_no" form:"trade_no"`
-	AppNo     string         `json:"app_no" form:"app_no"`
-	MchNo     string         `json:"mch_no" form:"mch_no"`
-	StartTime time.Time      `json:"start_time" form:"start_time"`
-	EndTime   time.Time      `json:"end_time" form:"end_time"`
-	Status    payment.Status `form:"status"`
-	Page      int            `json:"page" form:"page"`
-	PageSize  int            `json:"page_size" form:"page_size"`
+	UseCursor  bool
+	BeforeID   int64
+	BeforeTime time.Time
+	OrderNo    string         `json:"order_no" form:"order_no"`
+	TradeNo    string         `json:"trade_no" form:"trade_no"`
+	AppNo      string         `json:"app_no" form:"app_no"`
+	MchNo      string         `json:"mch_no" form:"mch_no"`
+	StartTime  time.Time      `json:"start_time" form:"start_time"`
+	EndTime    time.Time      `json:"end_time" form:"end_time"`
+	Status     payment.Status `form:"status"`
+	Page       int            `json:"page" form:"page"`
+	PageSize   int            `json:"page_size" form:"page_size"`
 }
 
 func (q *SearchRequest) Validate() error {

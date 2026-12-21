@@ -48,6 +48,7 @@ func (t *tradeOrderService) Search(ctx context.Context, req *dto.TradeSearchRequ
 		return nil, err
 	}
 	models, err := t.paymentOrderRepo.SearchModel(ctx, &dto.SearchRequest{
+		UseCursor: req.UseCursor, BeforeID: req.BeforeID, BeforeTime: req.BeforeTime,
 		OrderNo:   req.OrderNo,
 		TradeNo:   req.TradeNo,
 		AppNo:     req.AppNo,
@@ -78,7 +79,7 @@ func (t *tradeOrderService) EntityToParamResponse(ctx context.Context, req []*mo
 		if paymentAccount[v.PaymentAccountNo] != nil {
 			accountName = paymentAccount[v.PaymentAccountNo].Name
 		}
-		tmp := &dto.TradeSearchResponse{
+		tmp := &dto.TradeSearchResponse{ID: v.ID,
 			MchNo:          v.MchNo,
 			MchName:        mch[v.MchNo].MchName,
 			AppNo:          v.AppNo,

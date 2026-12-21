@@ -8,18 +8,24 @@ import (
 )
 
 type TradeSearchRequest struct {
-	MchNo     string         `json:"mch_no" form:"mch_no"`         // 商户号
-	AppNo     string         `json:"app_no" form:"app_no"`         // 应用编号
-	TradeNo   string         `json:"trade_no" form:"trade_no"`     // 交易号
-	OrderNo   string         `json:"order_no" form:"order_no"`     // 订单号
-	StartTime time.Time      `json:"start_time" form:"start_time"` // 开始时间
-	EndTime   time.Time      `json:"end_time" form:"end_time"`     // 结束时间
-	Status    payment.Status `json:"status" form:"status"`         // 状态
-	Page      int            `json:"page" form:"page"`             // 页码
-	PageSize  int            `json:"page_size" form:"page_size"`   // 每页大小
+	UseCursor  bool           `json:"use_cursor" form:"use_cursor"`
+	BeforeID   int64          `json:"before_id" form:"before_id"`
+	BeforeTime time.Time      `json:"before_time" form:"before_time"`
+	MchNo      string         `json:"mch_no" form:"mch_no"`         // 商户号
+	AppNo      string         `json:"app_no" form:"app_no"`         // 应用编号
+	TradeNo    string         `json:"trade_no" form:"trade_no"`     // 交易号
+	OrderNo    string         `json:"order_no" form:"order_no"`     // 订单号
+	StartTime  time.Time      `json:"start_time" form:"start_time"` // 开始时间
+	EndTime    time.Time      `json:"end_time" form:"end_time"`     // 结束时间
+	Status     payment.Status `json:"status" form:"status"`         // 状态
+	Page       int            `json:"page" form:"page"`             // 页码
+	PageSize   int            `json:"page_size" form:"page_size"`   // 每页大小
 }
 
 func (t *TradeSearchRequest) Validate() error {
+	if t.UseCursor && (t.BeforeID < 0 || (t.BeforeID == 0) != t.BeforeTime.IsZero()) {
+		return errors.New("游标需同时提供 before_id 和 before_time")
+	}
 	if t.StartTime.IsZero() {
 		return errors.New("开始时间不能为空")
 	}
@@ -43,6 +49,7 @@ func (t *TradeSearchRequest) Validate() error {
 }
 
 type TradeSearchResponse struct {
+	ID             int64          `json:"id,string"`
 	MchNo          string         `json:"mch_no,omitempty"`          // 商户号
 	MchName        string         `json:"mch_name,omitempty"`        // 商户名称
 	AppNo          string         `json:"app_no,omitempty"`          // 应用编号

@@ -4,9 +4,9 @@ import (
 	"context"
 	errors2 "errors"
 	"fmt"
-	"github.com/lihongsheng/pay-gateway/global"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/domain/entity"
-	"github.com/lihongsheng/pay-gateway/plugin/payment/domain/event"
+	"github.com/lihongsheng/pay-gateway/plugin/payment/repo"
+
 	"github.com/lihongsheng/pay-gateway/plugin/payment/dto/public"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/enum"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/errors"
@@ -85,7 +85,7 @@ func (s *refundService) Callback(ctx context.Context, req *http.Request, refundT
 	}
 	l := log.WithCtx(ctx)
 	if int64(resp.Status) != m.Status {
-		eventInfo := event.GetRefundOrderStatusEvent(m, resp.Status)
+
 		m.Status = int64(refund.Status(resp.Status))
 		if resp.TradeRefundNo != "" {
 			m.OutMchTradeNo = resp.TradeRefundNo
@@ -96,18 +96,15 @@ func (s *refundService) Callback(ctx context.Context, req *http.Request, refundT
 			m.SuccessTime = time.Now()
 		}
 		m.StatusFrom = "callback"
-		m.RefundAmount = resp.Amount.Total
+		if resp.Amount.Total != 0 && resp.Amount.Total != m.RefundAmount {
+			return nil, nil, errors.NewError(errors.ErrRefundAmountErr, "退款回调金额不符")
+		}
 		if err := s.svc.RefundRepo.Save(ctx, m); err != nil {
 			return nil, nil, errors.WrapError(errors.ErrCodeSysError, "系统异常，请稍后再试", err)
 		}
-		if eventInfo != nil {
-			l.Info("发布退款状态", zap.Error(err), zap.Any("event", eventInfo))
-			if err := s.svc.Event.Publish(ctx, eventInfo, s.svc.Config.Topic.RefundStatus); err != nil {
-				l.Error("发布退款状态失败", zap.Error(err), zap.Any("event", eventInfo))
-			}
-		}
+
 	}
-	if m.Status == int64(refund.Status(resp.Status)) && payOrder.Status == payment.Status_Success {
+	if m.Status == int64(refund.Status_Success) && payOrder.Status == payment.Status_Success {
 		updatePaymentErr := s.svc.PaymentOrderRepo.UpdateStatus(ctx, payOrder, payOrder.Status, map[string]interface{}{
 			"status":      payment.Status_Refund,
 			"status_from": "refundCallback",
@@ -121,14 +118,6 @@ func (s *refundService) Callback(ctx context.Context, req *http.Request, refundT
 func (s *refundService) Refund(ctx context.Context, req *public.RefundRequest, appInfo *model.Application) (m *model.RefundOrder, err error) {
 	if err := req.Validate(); err != nil {
 		return nil, err
-	}
-	l := log.WithCtx(ctx)
-	lock, err := global.Redis.SetNX(ctx, s.getRefundLockKey(req.OrderNo, req.AppNo), time.Now().Unix(), enum.PaymentLockExpire).Result()
-	defer func() {
-		global.Redis.Del(ctx, s.getRefundLockKey(req.OrderNo, req.AppNo))
-	}()
-	if !lock && err == nil {
-		return nil, errors.NewError(errors.ErrRefundPending, "有退款处理中, 请稍后再试")
 	}
 	payOrder, err := s.svc.PaymentOrderRepo.GetOrderWithCache(ctx, public.QueryPaymentRequest{
 		OrderNo: req.OrderNo,
@@ -152,65 +141,30 @@ func (s *refundService) Refund(ctx context.Context, req *public.RefundRequest, a
 	if err != nil {
 		return nil, errors.WrapError(errors.ErrCodeSysError, "系统异常，请稍后再试", err)
 	}
-	m, err = s.svc.RefundRepo.GetFromCache(ctx, public.RefundQueryRequest{
-		RefundTradeNo: "",
-		RefundNo:      req.RefundNo,
-		AppNo:         req.AppNo,
-		MchNo:         req.MchNo,
-	})
-	if err != nil {
-		if !errors2.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.WrapError(errors.ErrCodeSysError, "系统异常，请稍后再试", err)
-		}
+	if req.Amount.Currency == "" {
+		req.Amount.Currency = payOrder.Currency
 	}
-	if m == nil {
-		m = s.buildRefundModel(req, payOrder)
-	} else {
-		if m.RefundAmount != req.Amount.Total {
-			return nil, errors.NewError(errors.ErrRefundAmountErr, "退款金额不一致")
-		}
-		m.Resaon = req.Reason
-		m.UpdatedAt = time.Now()
-	}
-	if m.Status == int64(refund.Status_Success) {
-		return m, nil
-	}
-	refundAmount, err := s.svc.RefundRepo.CountAmount(ctx, req.MchNo, req.AppNo, req.OrderNo, []refund.Status{refund.Status_Success})
-	if err != nil {
-		return nil, errors.WrapError(errors.ErrCodeSysError, "系统异常，请稍后再试", err)
-	}
-	if refundAmount+req.Amount.Total > payOrder.PaymentAmount {
+	m = s.buildRefundModel(req, payOrder)
+	created, err := s.svc.RefundRepo.Reserve(ctx, m)
+	if errors2.Is(err, repo.ErrRefundLimit) {
 		return nil, errors.NewError(errors.ErrRefundAmountErr, "退款总金额大于支付金额")
 	}
-	// 6. 异步保存订单（优化：独立ctx防止主ctx超时
-	defer func() {
-		c, cancel := context.WithTimeout(context.Background(), enum.SaveOrderTimeout)
-		if err := s.svc.RefundRepo.Save(c, m); err != nil {
-			l.Error("创建退款订单失败", zap.Error(err), zap.Any("refundOrder", m))
-		}
-		cancel()
-	}()
-	refundResult, err := s.invokeChannelPayment(ctx, m, payOrder, appInfo, account)
-	oldStatus := m.Status
 	if err != nil {
-		m.Status = int64(refund.Status_Failed)
-		m.ThirdMsg = err.Error()
-		l.Error("退款失败", zap.Error(err), zap.Any("refundOrder", m))
+		return nil, errors.WrapError(errors.ErrCodeSysError, "退款占额失败", err)
 	}
-	if refundResult != nil {
-		m.Status = int64(refundResult.Status)
-		//m.RefundAmount = refundResult.Amount.Total
-		if refundResult.TradeRefundNo != "" {
-			m.OutMchTradeNo = refundResult.TradeRefundNo
-		}
+	if !created {
+		return m, nil
 	}
-	if oldStatus != m.Status {
-		eventInfo := event.GetRefundOrderStatusEvent(m, refund.Status(m.Status))
-		if eventInfo != nil {
-			if err := s.svc.Event.Publish(ctx, eventInfo, s.svc.Config.Topic.RefundStatus); err != nil {
-				log.WithCtx(ctx).Error("发布订单状态失败", zap.Error(err), zap.Any("event", eventInfo))
-			}
-		}
+	refundResult, err := s.invokeChannelPayment(ctx, m, payOrder, appInfo, account)
+	if err != nil || refundResult == nil {
+		return nil, errors.NewError(errors.ErrRefundPending, "退款结果未确认，请查单")
+	}
+	m.Status = int64(refundResult.Status)
+	m.OutMchTradeNo = refundResult.TradeRefundNo
+	c, cancel := context.WithTimeout(context.WithoutCancel(ctx), enum.SaveOrderTimeout)
+	defer cancel()
+	if err := s.svc.RefundRepo.Save(c, m); err != nil {
+		return nil, errors.WrapError(errors.ErrRefundPending, "退款状态已变化，请查单", err)
 	}
 	return m, nil
 }
@@ -334,26 +288,22 @@ func (s *refundService) Query(ctx context.Context, req *public.RefundQueryReques
 		return nil, err
 	}
 	resp, err := payDri.Query(ctx, dto.RefundQuery{
-		RefundNo: m.RefundNo,
-		OrderNo:  "",
-		TradeNo:  m.RefundTradeNo,
+		RefundNo: m.RefundTradeNo,
+		OrderNo:  m.TradeNo,
+		TradeNo:  m.OutMchTradeNo,
 	})
 	if err != nil {
 		return nil, errors.WrapError(errors.ErrCodeSysError, "查询失败，请稍后再试", err)
 	}
 	if int64(resp.Status) != int64(m.Status) {
-		eventInfo := event.GetRefundOrderStatusEvent(m, resp.Status)
+
 		m.Status = int64(resp.Status)
 		m.OutMchTradeNo = resp.TradeRefundNo
 		err := s.svc.RefundRepo.Save(ctx, m)
 		if err != nil {
 			return nil, errors.WrapError(errors.ErrCodeSysError, "更新订单状态失败", err)
 		}
-		if eventInfo != nil {
-			if err := s.svc.Event.Publish(ctx, eventInfo, s.svc.Config.Topic.RefundStatus); err != nil {
-				log.WithCtx(ctx).Error("发布订单状态失败", zap.Error(err), zap.Any("event", eventInfo))
-			}
-		}
+
 	}
 	return m, nil
 }

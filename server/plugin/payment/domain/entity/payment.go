@@ -120,10 +120,7 @@ func (p *PaymentOrder) IsConfirmed() bool {
 }
 
 func (p *PaymentOrder) IsRetry() bool {
-	if p.Status == payment.Status_Success || p.Status == payment.Status_Refund {
-		return false
-	}
-	return true
+	return p.Status == payment.Status_Created || p.Status == payment.Status_TempFailed
 }
 
 func (p *PaymentOrder) SetStatus(status payment.Status) {
