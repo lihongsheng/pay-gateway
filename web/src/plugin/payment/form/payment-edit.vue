@@ -28,16 +28,9 @@
 
       <!-- 动态渲染支付配置表单（基于 channel_option 的 schema） -->
       <el-form-item label="支付配置" prop="channel_config" class="full-width-config">
-        <div class="config-form-wrapper" v-if="configSchema" style="min-width: 100%;">
-          <el-form label-width="150px" class="config-sub-form">
-            <schema-node
-                :schema="configSchema"
-                :path="[]"
-                :root="channelConfigForm"
-                :errors="dynamicErrors"
-                :on-update="updateConfigField"
-            />
-          </el-form>
+        <div v-if="configSchema" class="config-form-wrapper">
+          <SchemaForm v-model="channelConfigForm" :schema="configSchema"
+            :errors="dynamicErrors" :disabled="submitLoading || invalidConfig" />
         </div>
       </el-form-item>
 
@@ -65,157 +58,10 @@
 import { reactive, ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { accountSave } from '@/plugin/payment/api/payment'
-import SchemaNode from './SchemaNode.vue'
+import SchemaForm from '../components/schema-form/SchemaForm.vue'
+import { compile, defaults } from '../components/schema-form/core'
 
 const emit = defineEmits(['saveSuccess', 'cancel'])
-
-// ============================================================
-// 工具函数（schema 操作）
-// ============================================================
-
-function getByPath(root, path) {
-  return path.reduce((obj, key) => (obj == null ? obj : obj[key]), root)
-}
-
-function setByPath(root, path, value) {
-  let obj = root
-  for (let i = 0; i < path.length - 1; i++) {
-    const key = path[i]
-    if (obj[key] === undefined || obj[key] === null || typeof obj[key] !== 'object') {
-      const nextKey = path[i + 1]
-      obj[key] = typeof nextKey === 'number' ? [] : {}
-    }
-    obj = obj[key]
-  }
-  obj[path[path.length - 1]] = value
-}
-
-function orderedEntries(schema) {
-  if (!schema || !schema.properties) return []
-  const properties = schema.properties
-  const order = schema['x-order'] || Object.keys(properties)
-  const names = [...order, ...Object.keys(properties).filter(k => !order.includes(k))]
-  return names.filter(k => properties[k]).map(k => ({ key: k, schema: properties[k] }))
-}
-
-function defaultValueFor(schema) {
-  if (!schema) return ''
-  if (schema.default !== undefined) return JSON.parse(JSON.stringify(schema.default))
-  if (schema.type === 'object') return {}
-  if (schema.type === 'array') return []
-  if (schema.type === 'boolean') return false
-  if (schema.type === 'integer' || schema.type === 'number') return undefined
-  return ''
-}
-
-function initDefaults(schema, root, path = []) {
-  if (!schema) return
-  if (schema.type === 'object') {
-    if (path.length > 0) {
-      const cur = getByPath(root, path)
-      if (cur === undefined || cur === null || typeof cur !== 'object' || Array.isArray(cur))
-        setByPath(root, path, {})
-    }
-    for (const item of orderedEntries(schema)) initDefaults(item.schema, root, [...path, item.key])
-    return
-  }
-  if (schema.type === 'array') {
-    const cur = getByPath(root, path)
-    if (!Array.isArray(cur)) setByPath(root, path, Array.isArray(schema.default) ? [...schema.default] : [])
-    return
-  }
-  setByPath(root, path, defaultValueFor(schema))
-}
-
-function clearObject(obj) {
-  if (obj && typeof obj === 'object') Object.keys(obj).forEach(k => delete obj[k])
-}
-
-// ============================================================
-// Schema 兼容函数（legacy Options → 自动生成 schema）
-// ============================================================
-
-function legacyType(t) {
-  if (t === 'Int') return 'integer'
-  if (t === 'Bool') return 'boolean'
-  if (t === 'Array') return 'array'
-  if (t === 'Object') return 'object'
-  return 'string'
-}
-
-function castDefault(type, value) {
-  if (value === undefined || value === null || value === '') return undefined
-  if (type === 'Int') return Number(value)
-  if (type === 'Bool') return value === true || value === 'true'
-  if (type === 'Array') return Array.isArray(value) ? value : []
-  return value
-}
-
-function castValue(type, value) {
-  if (type === 'Int') return Number(value)
-  if (type === 'Bool') return value === true || value === 'true'
-  return value
-}
-
-function legacyOptionToNode(option) {
-  if (Array.isArray(option.children) && option.children.length > 0) {
-    const obj = buildLegacyObject(option.children)
-    obj.title = option.label
-    obj.description = option.description || undefined
-    return obj
-  }
-  if (option.type === 'Array' && Array.isArray(option.item_options) && option.item_options.length > 0) {
-    const itemSchema = buildLegacyObject(option.item_options)
-    itemSchema.title = option.item_label || `${option.label}项`
-    return {
-      type: 'array',
-      title: option.label,
-      description: option.description || undefined,
-      items: itemSchema,
-    }
-  }
-  const node = {
-    type: legacyType(option.type),
-    title: option.label,
-    description: option.description || undefined,
-    pattern: option.validate_reg || undefined,
-    default: castDefault(option.type, option.default),
-    'x-ui': { input_type: option.input_type, validate_type: option.validate_type },
-  }
-  if (Array.isArray(option.values) && option.values.length > 0) {
-    node.oneOf = option.values.map(v => ({ const: castValue(v.type, v.value), title: v.label }))
-  }
-  if (node.type === 'array') node.items = { type: 'string' }
-  return node
-}
-
-function buildLegacyObject(options) {
-  const properties = {}
-  const required = []
-  const order = []
-  for (const o of options) {
-    if (!o.name) continue
-    order.push(o.name)
-    if (o.require) required.push(o.name)
-    properties[o.name] = legacyOptionToNode(o)
-  }
-  return { type: 'object', properties, required, 'x-order': order }
-}
-
-function legacyOptionsToSchema(options) {
-  const schema = { type: 'object', title: '支付配置', properties: {}, required: [], 'x-order': [] }
-  for (const option of options || []) {
-    if (!option.name) continue
-    schema['x-order'].push(option.name)
-    if (option.require) schema.required.push(option.name)
-    schema.properties[option.name] = legacyOptionToNode(option)
-  }
-  return schema
-}
-
-// ============================================================
-// 表单状态
-// ============================================================
 
 const formRef = ref(null)
 const submitLoading = ref(false)
@@ -233,95 +79,19 @@ const formData = reactive({
   max_limit: 0,
 })
 
-const channelConfigForm = reactive({})
-const dynamicErrors = reactive({})
+const channelConfigForm = ref({})
+const invalidConfig = ref(false)
+const dynamicErrors = ref({})
 const configSchema = ref(null)
 
 const paymentMethodConfig = ref([])
 const selectedPaymentMethods = ref([])
-const channelOption = ref({})
+const validateConfig = computed(() => configSchema.value && compile(configSchema.value))
 
 const formRules = reactive({
   name: [{ required: true, message: '请输入通道名称', trigger: 'blur' }],
   status: [{ required: true, message: '请选择状态', trigger: 'change' }],
 })
-
-// ============================================================
-// 校验
-// ============================================================
-
-function validateSchemaNode(schema, root, path = [], parentRequired = []) {
-  const name = path[path.length - 1]
-  const value = path.length === 0 ? root : getByPath(root, path)
-  const required = parentRequired.includes(name)
-
-  if (schema.type === 'object') {
-    const errs = {}
-    for (const item of orderedEntries(schema)) {
-      const ce = validateSchemaNode(item.schema, root, [...path, item.key], schema.required || [])
-      if (ce && (typeof ce === 'string' || Object.keys(ce).length > 0)) errs[item.key] = ce
-    }
-    return errs
-  }
-
-  if (schema.type === 'array') {
-    const errs = {}
-    const arr = Array.isArray(value) ? value : []
-    if (required && arr.length === 0) return `${schema.title || name}至少要有一项`
-    if (schema.items) {
-      arr.forEach((_, idx) => {
-        const ce = validateSchemaNode(schema.items, root, [...path, idx], [])
-        if (ce && (typeof ce === 'string' || Object.keys(ce).length > 0)) errs[idx] = ce
-      })
-    }
-    return errs
-  }
-
-  const label = schema.title || name
-  if (required && (value === undefined || value === null || value === '')) return `${label}是必填项`
-  if (value === undefined || value === null || value === '') return {}
-  if (schema.type === 'integer' && !Number.isInteger(Number(value))) return `${label}必须是整数`
-  if (schema.type === 'number' && Number.isNaN(Number(value))) return `${label}必须是数字`
-  if (schema.pattern && !new RegExp(schema.pattern).test(String(value))) return `${label}格式不正确`
-
-  const vt = schema['x-ui']?.validate_type || schema.format
-  if (vt === 'Email' && !/^\S+@\S+\.\S+$/.test(String(value))) return `${label}格式不正确`
-  if (vt === 'Phone' && !/^1[3-9]\d{9}$/.test(String(value))) return `${label}必须是11位手机号码`
-  if (vt === 'Domain' && !/^(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$/.test(String(value))) return `${label}格式不正确`
-  if ((vt === 'Url' || schema.format === 'url') && !/^https?:\/\/.+/.test(String(value))) return `${label}格式不正确`
-  if (vt === 'RsaPrivate' && (!String(value).includes('-----BEGIN') || !String(value).includes('PRIVATE KEY-----'))) return `${label}格式不正确，必须是有效的RSA私钥`
-  if (vt === 'RsaPublic' && (!String(value).includes('-----BEGIN') || !String(value).includes('PUBLIC KEY-----'))) return `${label}格式不正确，必须是有效的RSA公钥`
-  if (vt === 'RsaCert' && (!String(value).includes('-----BEGIN CERTIFICATE-----') || !String(value).includes('-----END CERTIFICATE-----'))) return `${label}格式不正确，必须是有效的证书`
-  return {}
-}
-
-function flattenErrors(errors, prefix = '') {
-  return Object.entries(errors).flatMap(([k, v]) => {
-    const p = prefix ? `${prefix}.${k}` : k
-    if (typeof v === 'string') return [[p, v]]
-    if (v && typeof v === 'object') return flattenErrors(v, p)
-    return []
-  })
-}
-
-// ============================================================
-// 业务函数
-// ============================================================
-
-function updateConfigField(path, value) {
-  if (path.length === 0) {
-    clearObject(channelConfigForm)
-    if (value && typeof value === 'object') Object.assign(channelConfigForm, value)
-    return
-  }
-  if (path.length === 1) {
-    channelConfigForm[path[0]] = value
-    return
-  }
-  setByPath(channelConfigForm, path, value)
-  // 触发顶层依赖刷新
-  channelConfigForm[path[0]] = channelConfigForm[path[0]]
-}
 
 function handlePaymentMethodChange() {
   formData.payment_method = selectedPaymentMethods.value
@@ -330,17 +100,6 @@ function handlePaymentMethodChange() {
         const [method, product] = item.split('_')
         return { method, product }
       })
-}
-
-function deepMerge(target, source) {
-  for (const k of Object.keys(source)) {
-    if (source[k] !== null && typeof source[k] === 'object' && !Array.isArray(source[k])) {
-      if (!target[k] || typeof target[k] !== 'object') target[k] = {}
-      deepMerge(target[k], source[k])
-    } else {
-      target[k] = source[k]
-    }
-  }
 }
 
 function resetFormData() {
@@ -356,12 +115,12 @@ function resetFormData() {
     payment_method: [],
     max_limit: 0,
   })
-  clearObject(channelConfigForm)
-  clearObject(dynamicErrors)
+  channelConfigForm.value = {}
+  invalidConfig.value = false
+  dynamicErrors.value = {}
   configSchema.value = null
   paymentMethodConfig.value = []
   selectedPaymentMethods.value = []
-  channelOption.value = {}
 }
 
 function initForm(data) {
@@ -378,22 +137,15 @@ function initForm(data) {
   formData.payment_method = Array.isArray(data.payment_method) ? data.payment_method : []
   formData.max_limit = Number(data.max_limit) || 0
 
-  channelOption.value = data.channel_option || {}
-
-  // 基于 channel_option.schema 渲染
-  const nextSchema = channelOption.value?.schema || null
-  configSchema.value = nextSchema
-
-  clearObject(channelConfigForm)
-  if (nextSchema) initDefaults(nextSchema, channelConfigForm)
-
-  if (data.channel_config) {
-    try {
-      const cfg = typeof data.channel_config === 'string' ? JSON.parse(data.channel_config) : data.channel_config
-      if (cfg && typeof cfg === 'object') deepMerge(channelConfigForm, cfg)
-    } catch (e) {
-      console.error('解析 channel_config 失败:', e)
-    }
+  configSchema.value = data.channel_option?.schema ?? null
+  try {
+    const saved = data.channel_config || {}
+    const value = typeof saved === 'string' ? JSON.parse(saved) : saved
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error()
+    channelConfigForm.value = configSchema.value ? defaults(configSchema.value, value) : value
+  } catch {
+    invalidConfig.value = true
+    ElMessage.error('无法解析原渠道配置，已禁止覆盖')
   }
 
   paymentMethodConfig.value = Array.isArray(data.payment_method_config) ? data.payment_method_config : []
@@ -411,17 +163,16 @@ async function handleSubmit() {
   try {
     await formRef.value.validate()
 
-    clearObject(dynamicErrors)
-    const errs = configSchema.value ? validateSchemaNode(configSchema.value, channelConfigForm) : {}
-    Object.assign(dynamicErrors, errs)
-    const flat = flattenErrors(dynamicErrors)
-    if (flat.length > 0) {
-      ElMessage.error(flat[0][1])
+    if (invalidConfig.value) return ElMessage.error('原渠道配置无效，请先修复配置')
+    dynamicErrors.value = validateConfig.value?.(channelConfigForm.value) ?? {}
+    const first = Object.entries(dynamicErrors.value)[0]
+    if (first) {
+      ElMessage.error([first[0], first[1]].join(' '))
       return
     }
 
     submitLoading.value = true
-    formData.channel_config = JSON.stringify({ ...channelConfigForm })
+    formData.channel_config = JSON.stringify(channelConfigForm.value)
     handlePaymentMethodChange()
 
     const submitData = {
@@ -469,13 +220,12 @@ defineExpose({ initForm, handleSubmit, submitLoading })
   border-radius: 8px;
 }
 .config-form-wrapper {
+  width: 100%;
+  box-sizing: border-box;
   margin-top: 10px;
   padding: 10px;
   background: var(--soft);
   border-radius: 4px;
-}
-.config-sub-form {
-  margin-top: 10px;
 }
 .method-card {
   margin-bottom: 15px;

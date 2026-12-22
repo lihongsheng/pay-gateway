@@ -71,6 +71,11 @@ func (s *paymentService) Callback(ctx context.Context, req *http.Request, appInf
 	if err != nil {
 		return nil, nil, nil, errors.WrapError(errors.ErrPayChannelNotSupport, "回调处理失败", err)
 	}
+	if account.Channel == channel.Channel_Citic.String() || account.Channel == channel.Channel_Chengxinfu.String() {
+		if detail.OrderNo != payOrder.TradeNo || (detail.Status == payment.Status_Success && (detail.PayAmount.Total != payOrder.PaymentAmount || detail.PayAmount.Currency != payOrder.Currency)) {
+			return nil, nil, nil, errors.NewError(errors.ErrPayAmountErr, "渠道回调订单号、金额或币种不匹配")
+		}
+	}
 	if payOrder.IsPending() {
 		updates := make(map[string]interface{})
 		updates["out_mch_trade_no"] = detail.TradeNo

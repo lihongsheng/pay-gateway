@@ -69,6 +69,10 @@ func (s *paymentAccountService) Save(ctx context.Context, app *dto.PaymentAccoun
 	if err := app.Validate(); err != nil {
 		return err
 	}
+	id := channel.Channel(channel.Channel_value[app.Channel])
+	if err := paySdk.ValidateConfig(id, app.ChannelConfig); err != nil {
+		return errors2.NewError(errors2.ErrCodeInvalidParam, err.Error())
+	}
 	application, err := s.appRepo.GetByAppNo(ctx, app.AppNo)
 	if err != nil {
 		fmt.Println("-------------------------------------------------------1")
@@ -221,26 +225,7 @@ func BuildPaymentMethod(payDri []iface.PaymentMethod, have []entity.PaymentMetho
 }
 
 func (s *paymentAccountService) GetApplicationChannelConfig(ctx context.Context, appNo string) ([]*iface.ChannelOption, error) {
-	var result = []*iface.ChannelOption{}
-	wechat, err := paySdk.GetPaymentDriver(channel.Channel_Wechat)
-	if err != nil {
-		return nil, err
-	}
-	wechatOptions := wechat.GetConfigOptions()
-	result = append(result, wechatOptions)
-	alipay, err := paySdk.GetPaymentDriver(channel.Channel_Alipay)
-	if err != nil {
-		return nil, err
-	}
-	aliOptions := alipay.GetConfigOptions()
-	result = append(result, aliOptions)
-	fuiou, err := paySdk.GetPaymentDriver(channel.Channel_Fuiou)
-	if err != nil {
-		return nil, err
-	}
-	fuiouOptions := fuiou.GetConfigOptions()
-	result = append(result, fuiouOptions)
-	return result, nil
+	return paySdk.ChannelOptions(), nil
 }
 
 func (s *paymentAccountService) GetPaymentProduct(channelCode string) ([]dto.PaymentMethodConfig, error) {

@@ -29,14 +29,19 @@ import (
 	"gorm.io/gorm"
 )
 
+type CallbackReply struct {
+	Body    string
+	Headers http.Header
+}
+
 // PaymentService 支付服务
 
 type PaymentService interface {
 	Payment(ctx context.Context, req *public.PaymentOrder, requestID string) (*public.PaymentOrderResponse, error)
 	Query(ctx context.Context, req *public.QueryPaymentRequest) (*public.PaymentOrderDetail, error)
 	Close(ctx context.Context, req *public.QueryPaymentRequest) error
-	Callback(ctx context.Context, req *http.Request, appNo string, orderNo string, isTest bool) (response string, err error)
-	PublishCallback(ctx context.Context, req *http.Request, channel string, mchNo string, appNo string, orderNo string, isTest bool) (response string, err error)
+	Callback(ctx context.Context, req *http.Request, appNo string, orderNo string, isTest bool) (response CallbackReply, err error)
+	PublishCallback(ctx context.Context, req *http.Request, channel string, mchNo string, appNo string, orderNo string, isTest bool) (response CallbackReply, err error)
 	// GenNotifyHandler 回调其他系统
 	GenNotifyHandler(ctx context.Context, req event.PaymentOrderStatusEvent) error
 	//	CronPushNotifyHandler(ctx context.Context, start time.Time, end time.Time) error
@@ -238,39 +243,37 @@ func (s *paymentService) buildNotifyRecord(req event.PaymentOrderStatusEvent, pa
 	}
 }
 
-func (s *paymentService) PublishCallback(ctx context.Context, req *http.Request, channel string, mchNo string, appNo string, orderNo string, isTest bool) (response string, err error) {
+func (s *paymentService) PublishCallback(ctx context.Context, req *http.Request, channel string, mchNo string, appNo string, orderNo string, isTest bool) (response CallbackReply, err error) {
 	l := log.WithCtx(ctx)
+	// 中信需在验签、核对订单和落库之后返回动态签名头与加密报文。
+	if channel == channel2.Channel_Citic.String() || channel == channel2.Channel_Chengxinfu.String() {
+		return s.Callback(ctx, req, appNo, orderNo, isTest)
+	}
 	eventInfo := event.NewPaymentCallbackEvent(req, mchNo, appNo, channel, orderNo, isTest)
 	payDri, err := paySdk.GetPaymentDriver(channel2.Channel(channel2.Channel_value[channel]))
 	if err != nil {
-		return "", err
+		return CallbackReply{}, err
 	}
 	err = s.event.Publish(ctx, eventInfo, s.config.Topic.PaymentCallback)
 	if err != nil {
 		l.Error("支付回调处理失败", zap.Error(err), zap.String("trade_no", orderNo), zap.String("app_no", appNo), zap.String("mch_no", mchNo))
-		return "", err
+		return CallbackReply{}, err
 	}
-	return payDri.CallbackResponse(), nil
+	return CallbackReply{Body: payDri.CallbackResponse()}, nil
 }
 
-func (s *paymentService) Callback(ctx context.Context, req *http.Request, appNo string, orderNo string, isTest bool) (response string, err error) {
+func (s *paymentService) Callback(ctx context.Context, req *http.Request, appNo string, orderNo string, isTest bool) (response CallbackReply, err error) {
 	l := log.WithCtx(ctx)
 	appInfo, err := s.appRepo.GetByAppNoFormCache(ctx, appNo)
 	if err != nil {
-		return "", errors.WrapError(errors.ErrAppNotExist, "应用不存在", err)
-	}
-	body, _ := utils.GetRequestBody(req)
-	l.Info("回调处理开始", zap.String("orderNo", orderNo), zap.String("body", string(body)), zap.String("mch_no", appInfo.MchNo))
-	if err != nil {
-		l.Error("回调处理失败", zap.Error(err), zap.String("trade_no", orderNo), zap.String("app_no", appNo), zap.String("mch_no", appInfo.MchNo))
-		return "", errors.WrapError(errors.ErrAppNotExist, "应用不存在", err)
+		return CallbackReply{}, errors.WrapError(errors.ErrAppNotExist, "应用不存在", err)
 	}
 	detail, payOrder, account, err := s.domain.PaymentService.Callback(ctx, req, appInfo, orderNo)
 	if err != nil {
 		l.Error("回调处理失败", zap.Error(err), zap.String("orderNo", orderNo), zap.String("app_no", appNo), zap.String("mch_no", appInfo.MchNo))
-		return "", err
+		return CallbackReply{}, err
 	}
-	l.Info("回调处理成功", zap.Any("detail", detail), zap.String("orderNo", orderNo))
+	l.Info("回调处理成功", zap.String("orderNo", orderNo))
 	if isTest && detail != nil && detail.Status == payment.Status_Success {
 		// 测试环境回调处理
 		gErr := s.paymentAccountRepo.SetPayValidateSuccess(ctx, account.AccountNo)
@@ -278,13 +281,13 @@ func (s *paymentService) Callback(ctx context.Context, req *http.Request, appNo 
 			l.Error("回调处理失败PaymentAccountRepo", zap.Error(err), zap.String("orderNo", orderNo), zap.String("app_no", appNo), zap.String("mch_no", appInfo.MchNo))
 		}
 	}
-	response = detail.Response
+	response = CallbackReply{Body: detail.Response, Headers: detail.ResponseHeaders}
 	// 支付宝使用的支付时候的回调地址
 	if detail.EventAction == enum.Event_REFUND && detail.EventRefund != nil {
 		_, _, err := s.domain.RefundService.Callback(ctx, req, detail.EventRefund.RefundNo, appInfo, payOrder, account)
 		if err != nil {
 			l.Error("回调处理失败", zap.Error(err), zap.String("orderNo", orderNo), zap.String("app_no", appNo), zap.String("mch_no", appInfo.MchNo))
-			return "", err
+			return CallbackReply{}, err
 		}
 	}
 	return response, nil

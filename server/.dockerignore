@@ -3,3 +3,5 @@ logs
 uploads
 *.db
 *.exe
+go.work
+go.work.sum

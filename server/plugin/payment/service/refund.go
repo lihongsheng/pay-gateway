@@ -193,6 +193,12 @@ func (s *refundService) buildNotifyRecord(req event.RefundOrderStatusEvent, refu
 
 func (s *refundService) PublishCallback(ctx context.Context, req *http.Request, channel string, mchNo string, appNo string, refundTradeNo string) (response string, err error) {
 	l := log.WithCtx(ctx)
+	if channel == channel2.Channel_Chengxinfu.String() {
+		return s.Callback(ctx, req, appNo, refundTradeNo)
+	}
+	if channel == channel2.Channel_Citic.String() {
+		return "", errors.NewError(errors.ErrPayChannelNotSupport, "中信退款结果请通过查询确认")
+	}
 	eventInfo := event.NewRefundCallbackEvent(req, mchNo, appNo, channel, refundTradeNo)
 	payDri, err := paySdk.GetRefundDriver(channel2.Channel(channel2.Channel_value[channel]))
 	if err != nil {

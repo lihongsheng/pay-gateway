@@ -72,7 +72,10 @@ func PaymentCallback(c *gin.Context) {
 		return
 	}
 
-	c.String(http.StatusOK, resp)
+	for k, values := range resp.Headers {
+		c.Writer.Header()[k] = values
+	}
+	c.String(http.StatusOK, "%s", resp.Body)
 	return
 }
 
@@ -91,6 +94,9 @@ func PaymentTestCallback(c *gin.Context) {
 		return
 	}
 
-	c.String(http.StatusOK, resp)
+	for k, values := range resp.Headers {
+		c.Writer.Header()[k] = values
+	}
+	c.String(http.StatusOK, "%s", resp.Body)
 	return
 }

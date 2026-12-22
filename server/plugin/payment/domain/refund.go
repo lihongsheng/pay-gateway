@@ -84,6 +84,9 @@ func (s *refundService) Callback(ctx context.Context, req *http.Request, refundT
 		return nil, nil, errors.WrapError(errors.ErrPayChannelNotSupport, "回调处理失败", err)
 	}
 	l := log.WithCtx(ctx)
+	if account.Channel == channel.Channel_Chengxinfu.String() && (resp.RefundNo != m.RefundTradeNo || (resp.TradeNo != "" && resp.TradeNo != payOrder.OutMchTradeNo)) {
+		return nil, nil, errors.NewError(errors.ErrCodeInvalidParam, "渠道退款单号或原支付流水号不匹配")
+	}
 	if int64(resp.Status) != m.Status {
 
 		m.Status = int64(refund.Status(resp.Status))
