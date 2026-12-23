@@ -844,28 +844,12 @@ definitions:
       schema:
         $ref: '#/definitions/params.Schema'
     type: object
-  params.InputType:
-    enum:
-    - select
-    - radio
-    - checkbox
-    - text
-    - number
-    - password
-    - textarea
-    - switch
-    type: string
-    x-enum-varnames:
-    - InputSelect
-    - InputRadio
-    - InputCheckbox
-    - InputText
-    - InputNumber
-    - InputPassword
-    - InputTextarea
-    - InputSwitch
   params.Schema:
     properties:
+      $id:
+        type: string
+      $schema:
+        type: string
       default: {}
       description:
         type: string
@@ -879,16 +863,18 @@ definitions:
       format:
         type: string
       items:
-        $ref: '#/definitions/params.Schema'
+        $ref: '#/definitions/schemaform.Schema'
+      minLength:
+        type: integer
       oneOf:
         items:
-          $ref: '#/definitions/params.SchemaEnum'
+          $ref: '#/definitions/schemaform.SchemaEnum'
         type: array
       pattern:
         type: string
       properties:
         additionalProperties:
-          $ref: '#/definitions/params.Schema'
+          $ref: '#/definitions/schemaform.Schema'
         type: object
       required:
         items:
@@ -897,72 +883,17 @@ definitions:
       title:
         type: string
       type:
-        $ref: '#/definitions/params.SchemaType'
+        $ref: '#/definitions/schemaform.SchemaType'
+      writeOnly:
+        type: boolean
       x-order:
         description: Order 控制对象内字段的展示顺序（properties 是 map，无序）。
         items:
           type: string
         type: array
       x-ui:
-        $ref: '#/definitions/params.UISchema'
+        $ref: '#/definitions/schemaform.UISchema'
     type: object
-  params.SchemaEnum:
-    properties:
-      const: {}
-      title:
-        type: string
-    type: object
-  params.SchemaType:
-    enum:
-    - string
-    - integer
-    - number
-    - boolean
-    - array
-    - object
-    type: string
-    x-enum-varnames:
-    - SchemaString
-    - SchemaInteger
-    - SchemaNumber
-    - SchemaBoolean
-    - SchemaArray
-    - SchemaObject
-  params.UISchema:
-    properties:
-      input_type:
-        $ref: '#/definitions/params.InputType'
-      placeholder:
-        type: string
-      rows:
-        type: integer
-      validate_type:
-        $ref: '#/definitions/params.ValidateType'
-    type: object
-  params.ValidateType:
-    enum:
-    - String
-    - Int
-    - Email
-    - Phone
-    - Domain
-    - Url
-    - Reg
-    - RsaPublic
-    - RsaPrivate
-    - RsaCert
-    type: string
-    x-enum-varnames:
-    - ValidateString
-    - ValidateInt
-    - ValidateEmail
-    - ValidatePhone
-    - ValidateDomain
-    - ValidateUrl
-    - ValidateReg
-    - ValidateRsaPublic
-    - ValidateRsaPrivate
-    - ValidateRsaCert
   payment.Status:
     enum:
     - 0
@@ -992,6 +923,133 @@ definitions:
     - Status_WaitPay
     - Status_TimeOut
     - Status_TempFailed
+  schemaform.InputType:
+    enum:
+    - select
+    - radio
+    - checkbox
+    - text
+    - number
+    - password
+    - textarea
+    - switch
+    type: string
+    x-enum-varnames:
+    - InputSelect
+    - InputRadio
+    - InputCheckbox
+    - InputText
+    - InputNumber
+    - InputPassword
+    - InputTextarea
+    - InputSwitch
+  schemaform.Schema:
+    properties:
+      $id:
+        type: string
+      $schema:
+        type: string
+      default: {}
+      description:
+        type: string
+      enum:
+        items: {}
+        type: array
+      examples:
+        description: Examples 标准 JSON Schema 示例值数组；前端取第一项作为 placeholder。
+        items: {}
+        type: array
+      format:
+        type: string
+      items:
+        $ref: '#/definitions/schemaform.Schema'
+      minLength:
+        type: integer
+      oneOf:
+        items:
+          $ref: '#/definitions/schemaform.SchemaEnum'
+        type: array
+      pattern:
+        type: string
+      properties:
+        additionalProperties:
+          $ref: '#/definitions/schemaform.Schema'
+        type: object
+      required:
+        items:
+          type: string
+        type: array
+      title:
+        type: string
+      type:
+        $ref: '#/definitions/schemaform.SchemaType'
+      writeOnly:
+        type: boolean
+      x-order:
+        description: Order 控制对象内字段的展示顺序（properties 是 map，无序）。
+        items:
+          type: string
+        type: array
+      x-ui:
+        $ref: '#/definitions/schemaform.UISchema'
+    type: object
+  schemaform.SchemaEnum:
+    properties:
+      const: {}
+      title:
+        type: string
+    type: object
+  schemaform.SchemaType:
+    enum:
+    - string
+    - integer
+    - number
+    - boolean
+    - array
+    - object
+    type: string
+    x-enum-varnames:
+    - SchemaString
+    - SchemaInteger
+    - SchemaNumber
+    - SchemaBoolean
+    - SchemaArray
+    - SchemaObject
+  schemaform.UISchema:
+    properties:
+      input_type:
+        $ref: '#/definitions/schemaform.InputType'
+      placeholder:
+        type: string
+      rows:
+        type: integer
+      validate_type:
+        $ref: '#/definitions/schemaform.ValidateType'
+    type: object
+  schemaform.ValidateType:
+    enum:
+    - String
+    - Int
+    - Email
+    - Phone
+    - Domain
+    - Url
+    - Reg
+    - RsaPublic
+    - RsaPrivate
+    - RsaCert
+    type: string
+    x-enum-varnames:
+    - ValidateString
+    - ValidateInt
+    - ValidateEmail
+    - ValidatePhone
+    - ValidateDomain
+    - ValidateUrl
+    - ValidateReg
+    - ValidateRsaPublic
+    - ValidateRsaPrivate
+    - ValidateRsaCert
 host: localhost:8989
 info:
   contact: {}
@@ -2073,6 +2131,14 @@ paths:
   /private/v1/plugin/routing/rule/available-accounts:
     get:
       parameters:
+      - description: 商户编号
+        in: query
+        name: mchNo
+        type: string
+      - description: 应用编号
+        in: query
+        name: appNo
+        type: string
       - description: 规则ID（排除已绑定的账号）
         in: query
         name: ruleId

@@ -2,8 +2,7 @@ package cron
 
 import (
 	"context"
-	"fmt"
-	"github.com/lihongsheng/pay-gateway/plugin/payment/repo"
+
 	"github.com/lihongsheng/pay-gateway/plugin/payment/svc"
 	"github.com/lihongsheng/payment-sdk/enum/payment"
 	"time"
@@ -27,12 +26,12 @@ func NewJob() *Handler {
 
 // DeleteEventRecord 删除事件处理记录
 func (c *Handler) DeleteEventRecord(ctx context.Context) error {
-	r, err := c.svc.Redis.SetNX(ctx, "deleteEventRecordJob", fmt.Sprintf("%d", time.Now().Unix()), 2*time.Minute).Result()
-	if !r {
-		return nil
+	release, ok, lockErr := c.svc.Locks.Acquire(ctx, "deleteEventRecordJob", 2*time.Minute)
+	if lockErr != nil || !ok {
+		return lockErr
 	}
-	defer c.svc.Redis.Del(ctx, "deleteEventRecordJob")
-	err = c.svc.EventRecordRepo.Delete(ctx, time.Now().Add(-time.Hour*24*3))
+	defer release()
+	err := c.svc.EventRecordRepo.Delete(ctx, time.Now().Add(-time.Hour*24*3))
 	if err != nil {
 		log.WithCtx(ctx).Error("DeleteEventRecord", zap.Error(err))
 		return err
@@ -42,11 +41,11 @@ func (c *Handler) DeleteEventRecord(ctx context.Context) error {
 
 // DeletePaymentRequestLog 删除支付请求日志
 func (c *Handler) DeletePaymentRequestLog(ctx context.Context) error {
-	r, _ := c.svc.Redis.SetNX(ctx, "deletePaymentLogJob", fmt.Sprintf("%d", time.Now().Unix()), 2*time.Minute).Result()
-	if !r {
-		return nil
+	release, ok, lockErr := c.svc.Locks.Acquire(ctx, "deletePaymentLogJob", 2*time.Minute)
+	if lockErr != nil || !ok {
+		return lockErr
 	}
-	defer c.svc.Redis.Del(ctx, "deletePaymentLogJob")
+	defer release()
 	err := c.svc.PaymentOrderRepo.DeletePaymentRequestLog(ctx, time.Now().Add(-time.Hour*24*7))
 	if err != nil {
 		log.WithCtx(ctx).Error("DeletePaymentRequestLog", zap.Error(err))
@@ -57,11 +56,11 @@ func (c *Handler) DeletePaymentRequestLog(ctx context.Context) error {
 
 // DeleteNotifyRecord 删除通知记录
 func (c *Handler) DeleteNotifyRecord(ctx context.Context) error {
-	r, _ := c.svc.Redis.SetNX(ctx, "deleteNotifyLogJob", fmt.Sprintf("%d", time.Now().Unix()), 2*time.Minute).Result()
-	if !r {
-		return nil
+	release, ok, lockErr := c.svc.Locks.Acquire(ctx, "deleteNotifyLogJob", 2*time.Minute)
+	if lockErr != nil || !ok {
+		return lockErr
 	}
-	defer c.svc.Redis.Del(ctx, "deleteNotifyLogJob")
+	defer release()
 	err := c.svc.NotifyRepo.Delete(ctx, time.Now().Add(-time.Hour*24))
 	if err != nil {
 		log.WithCtx(ctx).Error("DeleteNotifyRecord", zap.Error(err))
@@ -72,11 +71,11 @@ func (c *Handler) DeleteNotifyRecord(ctx context.Context) error {
 
 // CronPaymentPushNotifyHandler 支付通知重试
 func (c *Handler) CronPaymentPushNotifyHandler(ctx context.Context) error {
-	r, _ := c.svc.Redis.SetNX(ctx, "CronPaymentPushNotifyHandler", fmt.Sprintf("%d", time.Now().Unix()), time.Hour).Result()
-	if !r {
-		return nil
+	release, ok, lockErr := c.svc.Locks.Acquire(ctx, "CronPaymentPushNotifyHandler", time.Hour)
+	if lockErr != nil || !ok {
+		return lockErr
 	}
-	defer c.svc.Redis.Del(ctx, "CronPaymentPushNotifyHandler")
+	defer release()
 	l := log.WithCtx(ctx)
 	now := time.Now()
 	start := now.Add(-24 * time.Hour)
@@ -116,11 +115,11 @@ func (c *Handler) CronPaymentPushNotifyHandler(ctx context.Context) error {
 
 // CronRefundPushNotifyHandler 退款通知重试
 func (c *Handler) CronRefundPushNotifyHandler(ctx context.Context) error {
-	r, _ := c.svc.Redis.SetNX(ctx, "CronRefundPushNotifyHandler", fmt.Sprintf("%d", time.Now().Unix()), time.Hour).Result()
-	if !r {
-		return nil
+	release, ok, lockErr := c.svc.Locks.Acquire(ctx, "CronRefundPushNotifyHandler", time.Hour)
+	if lockErr != nil || !ok {
+		return lockErr
 	}
-	defer c.svc.Redis.Del(ctx, "CronRefundPushNotifyHandler")
+	defer release()
 	l := log.WithCtx(ctx)
 	now := time.Now()
 	start := now.Add(-24 * time.Hour)
@@ -160,11 +159,11 @@ func (c *Handler) CronRefundPushNotifyHandler(ctx context.Context) error {
 
 // DeleteExpireNotifyRecord 删除过期通知
 func (c *Handler) DeleteExpireNotifyRecord(ctx context.Context) error {
-	r, _ := c.svc.Redis.SetNX(ctx, "DeleteNotifyRecord", fmt.Sprintf("%d", time.Now().Unix()), time.Hour).Result()
-	if !r {
-		return nil
+	release, ok, lockErr := c.svc.Locks.Acquire(ctx, "DeleteNotifyRecord", time.Hour)
+	if lockErr != nil || !ok {
+		return lockErr
 	}
-	defer c.svc.Redis.Del(ctx, "DeleteNotifyRecord")
+	defer release()
 	err := c.svc.NotifyRepo.Delete(ctx, time.Now().Add(-time.Hour*24))
 	if err != nil {
 		log.WithCtx(ctx).Error("DeleteExpireNotifyRecord", zap.Error(err))
@@ -176,11 +175,11 @@ func (c *Handler) DeleteExpireNotifyRecord(ctx context.Context) error {
 
 // PaymentExpireRecordJob 处理支付过期订单
 func (c *Handler) PaymentExpireRecordJob(ctx context.Context) error {
-	r, _ := c.svc.Redis.SetNX(ctx, "PaymentExpireRecordJob", fmt.Sprintf("%d", time.Now().Unix()), time.Hour).Result()
-	if !r {
-		return nil
+	release, ok, lockErr := c.svc.Locks.Acquire(ctx, "PaymentExpireRecordJob", time.Hour)
+	if lockErr != nil || !ok {
+		return lockErr
 	}
-	defer c.svc.Redis.Del(ctx, "PaymentExpireRecordJob")
+	defer release()
 	l := log.WithCtx(ctx)
 	now := time.Now()
 	start := now.Add(-time.Hour)
@@ -231,11 +230,11 @@ func (c *Handler) PaymentExpireRecordJob(ctx context.Context) error {
 
 // DeleteExpireRecord 删除过期支付记录
 func (c *Handler) DeleteExpireRecord(ctx context.Context) error {
-	r, _ := c.svc.Redis.SetNX(ctx, "DeleteExpireRecord", fmt.Sprintf("%d", time.Now().Unix()), time.Hour).Result()
-	if !r {
-		return nil
+	release, ok, lockErr := c.svc.Locks.Acquire(ctx, "DeleteExpireRecord", time.Hour)
+	if lockErr != nil || !ok {
+		return lockErr
 	}
-	defer c.svc.Redis.Del(ctx, "DeleteExpireRecord")
+	defer release()
 	err := c.svc.PaymentOrderRepo.DeletePaymentExpireRecord(ctx, time.Now().Add(-time.Minute*30))
 	if err != nil {
 		log.WithCtx(ctx).Error("DeleteExpireRecord", zap.Error(err))
@@ -247,11 +246,11 @@ func (c *Handler) DeleteExpireRecord(ctx context.Context) error {
 
 // DeleteExpireRouterRecord 删除过期路由记录
 func (c *Handler) DeleteExpireRouterRecord(ctx context.Context) error {
-	r, _ := c.svc.Redis.SetNX(ctx, "DeleteExpireRouterRecord", fmt.Sprintf("%d", time.Now().Unix()), time.Hour).Result()
-	if !r {
-		return nil
+	release, ok, lockErr := c.svc.Locks.Acquire(ctx, "DeleteExpireRouterRecord", time.Hour)
+	if lockErr != nil || !ok {
+		return lockErr
 	}
-	defer c.svc.Redis.Del(ctx, "DeleteExpireRouterRecord")
+	defer release()
 	err := c.svc.RouterRepo.DeleteByDate(ctx, time.Now().Add(-time.Hour*24*30))
 	if err != nil {
 		log.WithCtx(ctx).Error("DeleteExpireRouterRecord", zap.Error(err))
@@ -262,5 +261,5 @@ func (c *Handler) DeleteExpireRouterRecord(ctx context.Context) error {
 
 func (c *Handler) DispatchOrders(ctx context.Context) error {
 	t := c.svc.Config.Topic
-	return repo.Dispatch(ctx, c.svc.DB, c.svc.Publisher, t.PaymentStatus, t.RefundStatus)
+	return c.svc.Dispatch(ctx, t.PaymentStatus, t.RefundStatus)
 }

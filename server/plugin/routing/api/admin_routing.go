@@ -1,14 +1,13 @@
 package api
 
 import (
-	"fmt"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"github.com/lihongsheng/pay-gateway/enum"
+	service "github.com/lihongsheng/pay-gateway/plugin/routing/application"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/domain"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/dto"
-	"github.com/lihongsheng/pay-gateway/plugin/routing/service"
 	serviceSys "github.com/lihongsheng/pay-gateway/service/system"
 	"github.com/lihongsheng/pay-gateway/utils/jwt"
 	"github.com/lihongsheng/pay-gateway/utils/response"
@@ -22,25 +21,23 @@ var (
 	schemaService *domain.RuleSchemaService
 )
 
-// getRoutingUserInfo 从 JWT 获取当前用户信息，返回 (systemType, mchNo)
-// 对于商户用户，将 MchID（数据库主键）转换为 mch_no（业务编号）
-func getRoutingUserInfo(c *gin.Context) (systemType enum.SystemType, mchNo string) {
-	user, err := jwt.GetUser(c.Request.Context())
-	if err != nil {
-		return
-	}
-	systemType = user.SystemType
-	if user.MchID > 0 {
-		// 通过 MchService 将 MchID 转为 MchNo
-		mch, err := serviceSys.DefaultMch.Get(c.Request.Context(), user.MchID)
-		if err == nil && mch != nil {
-			mchNo = mch.MchNo
-		} else {
-			// 降级：使用数字 ID 作为兜底
-			mchNo = fmt.Sprintf("%d", user.MchID)
+// merchantScope 只有平台身份可以不指定商户。
+func merchantScope(c *gin.Context) (string, bool) {
+	ctx := c.Request.Context()
+	user, err := jwt.GetUser(ctx)
+	if err == nil {
+		if user.SystemType == enum.SystemTypePlatform {
+			return "", true
+		}
+		if user.SystemType == enum.SystemTypeMch && user.MchID > 0 {
+			mch, e := serviceSys.DefaultMch.Get(ctx, user.MchID)
+			if e == nil && mch != nil && mch.MchNo != "" {
+				return mch.MchNo, true
+			}
 		}
 	}
-	return
+	response.Fail(c, "无权访问")
+	return "", false
 }
 
 // InitAPI 初始化 API 层依赖
@@ -79,8 +76,11 @@ func PageRoutingRules(c *gin.Context) {
 	}
 
 	// 商户用户只能查询自己的规则
-	systemType, mchNo := getRoutingUserInfo(c)
-	if systemType == enum.SystemTypeMch && mchNo != "" {
+	mchNo, ok := merchantScope(c)
+	if !ok {
+		return
+	}
+	if mchNo != "" {
 		req.MchNo = mchNo
 	}
 
@@ -114,7 +114,11 @@ func GetRoutingRule(c *gin.Context) {
 		return
 	}
 
-	result, err := ruleService.GetByID(c.Request.Context(), id)
+	scope, ok := merchantScope(c)
+	if !ok {
+		return
+	}
+	result, err := ruleService.GetByID(c.Request.Context(), id, scope)
 	if err != nil {
 		zap.L().Error("获取路由规则详情失败", zap.Error(err))
 		response.Fail(c, "查询失败")
@@ -141,8 +145,11 @@ func SaveRoutingRule(c *gin.Context) {
 	}
 
 	// 商户用户自动填充 mchNo，不允许修改
-	systemType, mchNo := getRoutingUserInfo(c)
-	if systemType == enum.SystemTypeMch && mchNo != "" {
+	mchNo, ok := merchantScope(c)
+	if !ok {
+		return
+	}
+	if mchNo != "" {
 		req.MchNo = mchNo
 	}
 
@@ -179,7 +186,11 @@ func ToggleRoutingRuleStatus(c *gin.Context) {
 		return
 	}
 
-	if err := ruleService.ToggleStatus(c.Request.Context(), &req); err != nil {
+	scope, ok := merchantScope(c)
+	if !ok {
+		return
+	}
+	if err := ruleService.ToggleStatus(c.Request.Context(), &req, scope); err != nil {
 		zap.L().Error("切换路由规则状态失败", zap.Error(err))
 		response.Fail(c, err.Error())
 		return
@@ -193,6 +204,8 @@ func ToggleRoutingRuleStatus(c *gin.Context) {
 // @Tags      RoutingRule
 // @Security  BearerAuth
 // @Produce   json
+// @Param     mchNo query string false "商户编号"
+// @Param     appNo query string false "应用编号"
 // @Param     ruleId  query  int  false  "规则ID（排除已绑定的账号）"
 // @Success   200  {object}  response.Body{data=[]dto.AvailableAccount}
 // @Router    /private/v1/plugin/routing/rule/available-accounts [get]
@@ -201,12 +214,19 @@ func ListAvailableSingleAccounts(c *gin.Context) {
 	if ruleIdStr := c.Query("ruleId"); ruleIdStr != "" {
 		var err error
 		ruleID, err = strconv.ParseInt(ruleIdStr, 10, 64)
-		if err != nil {
-			ruleID = 0
+		if err != nil || ruleID < 0 {
+			response.Fail(c, "规则ID无效")
+			return
 		}
 	}
-
-	result, err := ruleService.ListAvailableSingleAccounts(c.Request.Context(), ruleID)
+	merchant, ok := merchantScope(c)
+	if !ok {
+		return
+	}
+	if merchant == "" {
+		merchant = c.Query("mchNo")
+	}
+	result, err := ruleService.ListAvailableSingleAccounts(c.Request.Context(), ruleID, merchant, c.Query("appNo"))
 	if err != nil {
 		zap.L().Error("获取可用收单账号失败", zap.Error(err))
 		response.Fail(c, "查询失败")

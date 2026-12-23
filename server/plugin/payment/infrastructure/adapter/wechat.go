@@ -4,14 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/lihongsheng/pay-gateway/global"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/domain/entity"
 	errors2 "github.com/lihongsheng/pay-gateway/plugin/payment/errors"
+	"github.com/lihongsheng/pay-gateway/plugin/payment/repo"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/repo/model"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/utils"
 	wechatConfig "github.com/lihongsheng/payment-sdk/adapter/wxpay/config"
 	"github.com/lihongsheng/payment-sdk/config/proxy"
 	"github.com/lihongsheng/payment-sdk/enum/payment"
+	"github.com/redis/go-redis/v9"
 	"github.com/silenceper/wechat/v2"
 	offConfig "github.com/silenceper/wechat/v2/officialaccount/config"
 	wechatUtil "github.com/silenceper/wechat/v2/util"
@@ -21,10 +22,7 @@ import (
 	"time"
 )
 
-type AggregateUser interface {
-	RedirectUrl(ctx context.Context, callbackUrl string, accountDetail *entity.PaymentAccount, paymentMethod payment.Payment) (string, error)
-	GetUserOpenID(ctx context.Context, authCode string, accountDetail *entity.PaymentAccount, app *model.Application, paymentMethod payment.Payment) (string, error)
-}
+type AggregateUser = repo.AggregateUser
 
 type WechatUser struct {
 	Cache     *CacheWechat
@@ -33,6 +31,7 @@ type WechatUser struct {
 type proxyCtx struct{}
 
 type CacheWechat struct {
+	client *redis.Client
 }
 type Transport struct{}
 
@@ -48,34 +47,34 @@ func (t *Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	return http.DefaultTransport.RoundTrip(req)
 }
-func NewWechatUser() AggregateUser {
+func NewWechatUser(client *redis.Client) AggregateUser {
 	return &WechatUser{
-		Cache: &CacheWechat{},
+		Cache: &CacheWechat{client: client},
 	}
 }
 
 func (a *CacheWechat) Get(key string) interface{} {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
 	defer cancel()
-	return global.Redis.Get(ctx, key).String()
+	return a.client.Get(ctx, key).String()
 }
 
 func (a *CacheWechat) Set(key string, val interface{}, timeout time.Duration) error {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
 	defer cancel()
-	return global.Redis.Set(ctx, key, val, timeout).Err()
+	return a.client.Set(ctx, key, val, timeout).Err()
 }
 
 func (a *CacheWechat) IsExist(key string) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
 	defer cancel()
-	return global.Redis.Exists(ctx, key).Val() > 0
+	return a.client.Exists(ctx, key).Val() > 0
 }
 
 func (a *CacheWechat) Delete(key string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
 	defer cancel()
-	return global.Redis.Del(ctx, key).Err()
+	return a.client.Del(ctx, key).Err()
 }
 
 func (a *WechatUser) GetUserOpenID(ctx context.Context, authCode string, accountDetail *entity.PaymentAccount, app *model.Application, paymentMethod payment.Payment) (string, error) {

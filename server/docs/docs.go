@@ -1765,6 +1765,18 @@ const docTemplate = `{
                 "summary": "获取可用单商户收单账号",
                 "parameters": [
                     {
+                        "type": "string",
+                        "description": "商户编号",
+                        "name": "mchNo",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "应用编号",
+                        "name": "appNo",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "description": "规则ID（排除已绑定的账号）",
                         "name": "ruleId",
@@ -4163,32 +4175,15 @@ const docTemplate = `{
                 }
             }
         },
-        "params.InputType": {
-            "type": "string",
-            "enum": [
-                "select",
-                "radio",
-                "checkbox",
-                "text",
-                "number",
-                "password",
-                "textarea",
-                "switch"
-            ],
-            "x-enum-varnames": [
-                "InputSelect",
-                "InputRadio",
-                "InputCheckbox",
-                "InputText",
-                "InputNumber",
-                "InputPassword",
-                "InputTextarea",
-                "InputSwitch"
-            ]
-        },
         "params.Schema": {
             "type": "object",
             "properties": {
+                "$id": {
+                    "type": "string"
+                },
+                "$schema": {
+                    "type": "string"
+                },
                 "default": {},
                 "description": {
                     "type": "string"
@@ -4206,12 +4201,15 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "items": {
-                    "$ref": "#/definitions/params.Schema"
+                    "$ref": "#/definitions/schemaform.Schema"
+                },
+                "minLength": {
+                    "type": "integer"
                 },
                 "oneOf": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/params.SchemaEnum"
+                        "$ref": "#/definitions/schemaform.SchemaEnum"
                     }
                 },
                 "pattern": {
@@ -4220,7 +4218,7 @@ const docTemplate = `{
                 "properties": {
                     "type": "object",
                     "additionalProperties": {
-                        "$ref": "#/definitions/params.Schema"
+                        "$ref": "#/definitions/schemaform.Schema"
                     }
                 },
                 "required": {
@@ -4233,7 +4231,10 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "type": {
-                    "$ref": "#/definitions/params.SchemaType"
+                    "$ref": "#/definitions/schemaform.SchemaType"
+                },
+                "writeOnly": {
+                    "type": "boolean"
                 },
                 "x-order": {
                     "description": "Order 控制对象内字段的展示顺序（properties 是 map，无序）。",
@@ -4243,81 +4244,9 @@ const docTemplate = `{
                     }
                 },
                 "x-ui": {
-                    "$ref": "#/definitions/params.UISchema"
+                    "$ref": "#/definitions/schemaform.UISchema"
                 }
             }
-        },
-        "params.SchemaEnum": {
-            "type": "object",
-            "properties": {
-                "const": {},
-                "title": {
-                    "type": "string"
-                }
-            }
-        },
-        "params.SchemaType": {
-            "type": "string",
-            "enum": [
-                "string",
-                "integer",
-                "number",
-                "boolean",
-                "array",
-                "object"
-            ],
-            "x-enum-varnames": [
-                "SchemaString",
-                "SchemaInteger",
-                "SchemaNumber",
-                "SchemaBoolean",
-                "SchemaArray",
-                "SchemaObject"
-            ]
-        },
-        "params.UISchema": {
-            "type": "object",
-            "properties": {
-                "input_type": {
-                    "$ref": "#/definitions/params.InputType"
-                },
-                "placeholder": {
-                    "type": "string"
-                },
-                "rows": {
-                    "type": "integer"
-                },
-                "validate_type": {
-                    "$ref": "#/definitions/params.ValidateType"
-                }
-            }
-        },
-        "params.ValidateType": {
-            "type": "string",
-            "enum": [
-                "String",
-                "Int",
-                "Email",
-                "Phone",
-                "Domain",
-                "Url",
-                "Reg",
-                "RsaPublic",
-                "RsaPrivate",
-                "RsaCert"
-            ],
-            "x-enum-varnames": [
-                "ValidateString",
-                "ValidateInt",
-                "ValidateEmail",
-                "ValidatePhone",
-                "ValidateDomain",
-                "ValidateUrl",
-                "ValidateReg",
-                "ValidateRsaPublic",
-                "ValidateRsaPrivate",
-                "ValidateRsaCert"
-            ]
         },
         "payment.Status": {
             "type": "integer",
@@ -4349,6 +4278,174 @@ const docTemplate = `{
                 "Status_WaitPay",
                 "Status_TimeOut",
                 "Status_TempFailed"
+            ]
+        },
+        "schemaform.InputType": {
+            "type": "string",
+            "enum": [
+                "select",
+                "radio",
+                "checkbox",
+                "text",
+                "number",
+                "password",
+                "textarea",
+                "switch"
+            ],
+            "x-enum-varnames": [
+                "InputSelect",
+                "InputRadio",
+                "InputCheckbox",
+                "InputText",
+                "InputNumber",
+                "InputPassword",
+                "InputTextarea",
+                "InputSwitch"
+            ]
+        },
+        "schemaform.Schema": {
+            "type": "object",
+            "properties": {
+                "$id": {
+                    "type": "string"
+                },
+                "$schema": {
+                    "type": "string"
+                },
+                "default": {},
+                "description": {
+                    "type": "string"
+                },
+                "enum": {
+                    "type": "array",
+                    "items": {}
+                },
+                "examples": {
+                    "description": "Examples 标准 JSON Schema 示例值数组；前端取第一项作为 placeholder。",
+                    "type": "array",
+                    "items": {}
+                },
+                "format": {
+                    "type": "string"
+                },
+                "items": {
+                    "$ref": "#/definitions/schemaform.Schema"
+                },
+                "minLength": {
+                    "type": "integer"
+                },
+                "oneOf": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schemaform.SchemaEnum"
+                    }
+                },
+                "pattern": {
+                    "type": "string"
+                },
+                "properties": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/schemaform.Schema"
+                    }
+                },
+                "required": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "title": {
+                    "type": "string"
+                },
+                "type": {
+                    "$ref": "#/definitions/schemaform.SchemaType"
+                },
+                "writeOnly": {
+                    "type": "boolean"
+                },
+                "x-order": {
+                    "description": "Order 控制对象内字段的展示顺序（properties 是 map，无序）。",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "x-ui": {
+                    "$ref": "#/definitions/schemaform.UISchema"
+                }
+            }
+        },
+        "schemaform.SchemaEnum": {
+            "type": "object",
+            "properties": {
+                "const": {},
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "schemaform.SchemaType": {
+            "type": "string",
+            "enum": [
+                "string",
+                "integer",
+                "number",
+                "boolean",
+                "array",
+                "object"
+            ],
+            "x-enum-varnames": [
+                "SchemaString",
+                "SchemaInteger",
+                "SchemaNumber",
+                "SchemaBoolean",
+                "SchemaArray",
+                "SchemaObject"
+            ]
+        },
+        "schemaform.UISchema": {
+            "type": "object",
+            "properties": {
+                "input_type": {
+                    "$ref": "#/definitions/schemaform.InputType"
+                },
+                "placeholder": {
+                    "type": "string"
+                },
+                "rows": {
+                    "type": "integer"
+                },
+                "validate_type": {
+                    "$ref": "#/definitions/schemaform.ValidateType"
+                }
+            }
+        },
+        "schemaform.ValidateType": {
+            "type": "string",
+            "enum": [
+                "String",
+                "Int",
+                "Email",
+                "Phone",
+                "Domain",
+                "Url",
+                "Reg",
+                "RsaPublic",
+                "RsaPrivate",
+                "RsaCert"
+            ],
+            "x-enum-varnames": [
+                "ValidateString",
+                "ValidateInt",
+                "ValidateEmail",
+                "ValidatePhone",
+                "ValidateDomain",
+                "ValidateUrl",
+                "ValidateReg",
+                "ValidateRsaPublic",
+                "ValidateRsaPrivate",
+                "ValidateRsaCert"
             ]
         }
     },

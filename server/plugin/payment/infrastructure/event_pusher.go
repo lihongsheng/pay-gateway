@@ -4,16 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/lihongsheng/pay-gateway/plugin/payment/repo"
 	"time"
 
 	"github.com/lihongsheng/pay-gateway/plugin/payment/domain/event"
 	"github.com/lihongsheng/pay-gateway/queue"
 )
 
-type Event interface {
-	Publish(context.Context, event.Event, string) error
-	PublishAfter(context.Context, event.Event, string, time.Duration) error
-}
+type Event = repo.Event
 
 type eventImpl struct{ producer queue.Publisher }
 

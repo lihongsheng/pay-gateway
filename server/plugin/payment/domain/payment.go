@@ -4,7 +4,6 @@ import (
 	"context"
 	errors2 "errors"
 	"fmt"
-	"github.com/lihongsheng/pay-gateway/config"
 	config3 "github.com/lihongsheng/pay-gateway/plugin/payment/config"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/domain/entity"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/dto/public"
@@ -13,8 +12,6 @@ import (
 	"github.com/lihongsheng/pay-gateway/plugin/payment/log"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/repo"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/repo/model"
-	"github.com/lihongsheng/pay-gateway/plugin/payment/svc"
-	paySdk "github.com/lihongsheng/payment-sdk"
 	config2 "github.com/lihongsheng/payment-sdk/config"
 	"github.com/lihongsheng/payment-sdk/config/proxy"
 	"github.com/lihongsheng/payment-sdk/driver/dto"
@@ -22,9 +19,7 @@ import (
 	"github.com/lihongsheng/payment-sdk/enum/channel"
 	"github.com/lihongsheng/payment-sdk/enum/payment"
 	errors3 "github.com/lihongsheng/payment-sdk/errors"
-	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
-	"gorm.io/gorm"
 	"net/http"
 	"net/url"
 	"time"
@@ -36,19 +31,9 @@ type PaymentService interface {
 	Close(ctx context.Context, req public.QueryPaymentRequest, appInfo *model.Application) error
 	Callback(ctx context.Context, req *http.Request, appInfo *model.Application, orderNO string) (detail *dto.CallbackPayDetail, payOrder *entity.PaymentOrder, account *entity.PaymentAccount, err error)
 }
-type paymentService struct {
-	svc   *svc.ServiceContext
-	redis *redis.Client
-	cfg   config.Config
-}
+type paymentService struct{ svc Dependencies }
 
-func NewPaymentService(svc *svc.ServiceContext, redis *redis.Client, cfg config.Config) PaymentService {
-	return &paymentService{
-		svc:   svc,
-		redis: redis,
-		cfg:   cfg,
-	}
-}
+func NewPaymentService(d Dependencies) PaymentService { return &paymentService{svc: d} }
 func (s *paymentService) Callback(ctx context.Context, req *http.Request, appInfo *model.Application, orderNO string) (detail *dto.CallbackPayDetail, payOrder *entity.PaymentOrder, account *entity.PaymentAccount, err error) {
 	payOrder, err = s.svc.PaymentOrderRepo.GetOrderWithCache(ctx, public.QueryPaymentRequest{
 		OrderNo: orderNO,
@@ -94,7 +79,7 @@ func (s *paymentService) Callback(ctx context.Context, req *http.Request, appInf
 func (s *paymentService) Close(ctx context.Context, req public.QueryPaymentRequest, appInfo *model.Application) error {
 	payOrder, err := s.svc.PaymentOrderRepo.GetOrderWithCache(ctx, req)
 	if err != nil {
-		if !errors2.Is(err, gorm.ErrRecordNotFound) {
+		if !errors2.Is(err, repo.ErrNotFound) {
 			return errors.WrapError(errors.ErrCodeSysError, "系统异常，请稍后再试", err)
 		}
 		return errors.NewError(errors.ErrPayOrderNotExist, "订单不存在")
@@ -187,7 +172,7 @@ func (s *paymentService) Payment(ctx context.Context, payOrder *entity.PaymentOr
 			AppNo:   req.AppNo,
 			MchNo:   req.MchNo,
 		})
-		if err != nil && !errors2.Is(err, gorm.ErrRecordNotFound) {
+		if err != nil && !errors2.Is(err, repo.ErrNotFound) {
 			return nil, nil, errors.WrapError(errors.ErrCodeSysError, "系统异常扫后再试", err)
 		}
 	}
@@ -213,7 +198,7 @@ func (s *paymentService) Payment(ctx context.Context, payOrder *entity.PaymentOr
 	}
 	l := log.WithCtx(ctx)
 	if err := s.svc.PaymentOrderRepo.Reserve(ctx, m); err != nil {
-		if !repo.IsOrderConflict(err) {
+		if !errors2.Is(err, repo.ErrOrderChanged) {
 			return nil, nil, errors.WrapError(errors.ErrCodeSysError, "支付占单失败", err)
 		}
 		existing, lookupErr := s.svc.PaymentOrderRepo.GetModel(ctx, public.QueryPaymentRequest{MchNo: m.MchNo, AppNo: m.AppNo, OrderNo: m.OrderNo}, nil)
@@ -273,8 +258,8 @@ func (s *paymentService) Payment(ctx context.Context, payOrder *entity.PaymentOr
 }
 func (s *paymentService) invokeChannelPayment(ctx context.Context, req *public.PaymentOrder, appInfo *model.Application, account *entity.PaymentAccount, tradeNo string, selfCallback string) (*dto.PayResponse, error) {
 	// 测试后删除
-	if s.cfg.Env.IsTest() && account.AccountNo == "P6b5e44d8e7c00" {
-		return nil, errors3.ErrorPaymentLimited("此商家的收款功能已被限制", nil)
+	if s.svc.Test && account.AccountNo == "P6b5e44d8e7c00" {
+		return nil, errors3.ErrorPaymentLimited("此商家的收款功能已被限制")
 	}
 	payDri, err := s.buildPayDri(req.PaymentMethod, req.PaymentProduct, appInfo, account)
 	if err != nil {
@@ -301,7 +286,7 @@ func (s *paymentService) buildPayDri(paymentMethod payment.Payment, paymentProdu
 			Password: appInfo.ProxyPwd,
 		}))
 	}
-	payDri, err := paySdk.Payment(channel.Channel(channel.Channel_value[account.Channel]), opts...)
+	payDri, err := s.svc.Channels.Payment(channel.Channel(channel.Channel_value[account.Channel]), opts...)
 	if err != nil {
 		return nil, errors.WrapError(errors.ErrPayChannelNotSupport, fmt.Sprintf("构建[%s]渠道驱动失败:", account.Channel), err)
 	}

@@ -12,9 +12,7 @@ import (
 	"github.com/lihongsheng/pay-gateway/plugin/payment/errors"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/log"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/repo/model"
-	"github.com/lihongsheng/pay-gateway/plugin/payment/svc"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/utils"
-	paySdk "github.com/lihongsheng/payment-sdk"
 	"github.com/lihongsheng/payment-sdk/config"
 	"github.com/lihongsheng/payment-sdk/config/proxy"
 	"github.com/lihongsheng/payment-sdk/driver/dto"
@@ -23,7 +21,6 @@ import (
 	"github.com/lihongsheng/payment-sdk/enum/payment"
 	"github.com/lihongsheng/payment-sdk/enum/refund"
 	"go.uber.org/zap"
-	"gorm.io/gorm"
 	"net/http"
 	"time"
 )
@@ -34,10 +31,10 @@ type RefundService interface {
 	Callback(ctx context.Context, req *http.Request, refundTradeNo string, appInfo *model.Application, payOrder *entity.PaymentOrder, account *entity.PaymentAccount) (*dto.CallbackRefundDetail, *model.RefundOrder, error)
 }
 type refundService struct {
-	svc *svc.ServiceContext
+	svc Dependencies
 }
 
-func NewRefundService(svc *svc.ServiceContext) RefundService {
+func NewRefundService(svc Dependencies) RefundService {
 	return &refundService{
 		svc: svc,
 	}
@@ -50,7 +47,7 @@ func (s *refundService) Callback(ctx context.Context, req *http.Request, refundT
 		MchNo:         appInfo.MchNo,
 	})
 	if err != nil {
-		if !errors2.Is(err, gorm.ErrRecordNotFound) {
+		if !errors2.Is(err, repo.ErrNotFound) {
 			return nil, nil, errors.WrapError(errors.ErrCodeSysError, "系统异常，请稍后再试", err)
 		}
 		return nil, nil, errors.NewError(errors.ErrPayOrderNotExist, "订单不存在")
@@ -63,7 +60,7 @@ func (s *refundService) Callback(ctx context.Context, req *http.Request, refundT
 			MchNo:   m.MchNo,
 		})
 		if err != nil {
-			if !errors2.Is(err, gorm.ErrRecordNotFound) {
+			if !errors2.Is(err, repo.ErrNotFound) {
 				return nil, nil, errors.WrapError(errors.ErrCodeSysError, "系统异常，请稍后再试", err)
 			}
 			return nil, nil, errors.NewError(errors.ErrPayOrderNotExist, "订单不存在")
@@ -129,7 +126,7 @@ func (s *refundService) Refund(ctx context.Context, req *public.RefundRequest, a
 		MchNo:   req.MchNo,
 	})
 	if err != nil {
-		if !errors2.Is(err, gorm.ErrRecordNotFound) {
+		if !errors2.Is(err, repo.ErrNotFound) {
 			return nil, errors.WrapError(errors.ErrCodeSysError, "系统异常，请稍后再试", err)
 		}
 		return nil, errors.NewError(errors.ErrPayOrderNotExist, "订单不存在")
@@ -221,7 +218,7 @@ func (s *refundService) buildPayDri(paymentMethod payment.Payment, paymentProduc
 			Password: appInfo.ProxyPwd,
 		}))
 	}
-	payDri, err := paySdk.Refund(channel.Channel(channel.Channel_value[account.Channel]), opts...)
+	payDri, err := s.svc.Channels.Refund(channel.Channel(channel.Channel_value[account.Channel]), opts...)
 	if err != nil {
 		return nil, errors.WrapError(errors.ErrPayChannelNotSupport, fmt.Sprintf("构建[%s]渠道驱动失败:", account.Channel), err)
 	}
@@ -262,7 +259,7 @@ func (s *refundService) Query(ctx context.Context, req *public.RefundQueryReques
 		MchNo:         appInfo.MchNo,
 	})
 	if err != nil {
-		if !errors2.Is(err, gorm.ErrRecordNotFound) {
+		if !errors2.Is(err, repo.ErrNotFound) {
 			return nil, errors.WrapError(errors.ErrCodeSysError, "系统异常，请稍后再试", err)
 		}
 		return nil, errors.NewError(errors.ErrPayOrderNotExist, "订单不存在")
@@ -277,7 +274,7 @@ func (s *refundService) Query(ctx context.Context, req *public.RefundQueryReques
 		MchNo:   m.MchNo,
 	})
 	if err != nil {
-		if !errors2.Is(err, gorm.ErrRecordNotFound) {
+		if !errors2.Is(err, repo.ErrNotFound) {
 			return nil, errors.WrapError(errors.ErrCodeSysError, "系统异常，请稍后再试", err)
 		}
 		return nil, errors.NewError(errors.ErrPayOrderNotExist, "订单不存在")

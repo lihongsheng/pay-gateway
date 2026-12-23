@@ -6,11 +6,11 @@
 
 ### 第一阶段上线说明
 
-- 安装及已安装服务启动时，支付插件在 AutoMigrate 后调用 [EnsureOrderIndexes](../server/plugin/payment/repo/migrate.go)，按 [001_order_indexes.sql](../server/plugin/payment/repo/001_order_indexes.sql) 补齐索引。以代码为准，实际退款号采用 `uk_ro_refund` 唯一索引，另为消费记录建立 `uk_payment_event(event_id,event_type,consumer)`。MySQL 8.0.16 及以上支持本次使用的 CHECK 约束。建议使用已验证的 8.0.46。
+- 安装及已安装服务启动时，支付插件在 AutoMigrate 后调用 [EnsureOrderIndexes](../server/plugin/payment/infrastructure/persistence/migrate.go)，按 [001_order_indexes.sql](../server/plugin/payment/infrastructure/persistence/001_order_indexes.sql) 补齐索引。以代码为准，实际退款号采用 `uk_ro_refund` 唯一索引，另为消费记录建立 `uk_payment_event(event_id,event_type,consumer)`。MySQL 8.0.16 及以上支持本次使用的 CHECK 约束。建议使用已验证的 8.0.46。
 - 升级前核查支付和退款业务键、消费记录三列组合的重复值及空业务键。生产大表先在副本演练，预建同名同定义索引与约束，单实例先升级，禁止旧版写路径与新版并行下单。冲突会阻止启动，MySQL 已完成的 DDL 会保留；人工核对后重启即可续跑。不要直接删除冲突订单。
 - 订单列表保留原页码模式。需要按时间倒序游标翻页时，首屏传 `use_cursor=true`，后续保持原筛选范围，并将上页最后一条的 `created_at` 和字符串 `id` 分别传给 `before_time`、`before_id`。兼容原接口的结束时间闭区间。
 - 先占单，再调用渠道。未知支付或退款结果保留在途记录，使用原单号主动查单；禁止改号盲重发。退款占额包含成功和在途金额。支付和退款状态事件写入 `payment_order_outbox`，任务每秒最多取 100 条，领取租约一分钟，队列确认后删除。监控积压数量、最早创建时间和队列失败消息。回退旧版前停写并确认事件投递完毕，保留唯一约束及未投递事件。
-- 隔离测试见 [TestOrderPhase1](../server/plugin/payment/repo/order_phase1_test.go)。仅在一次性 MySQL 容器的 `rehearsal` 库使用，加载六张业务表的空结构后设置 `PAYMENT_REHEARSAL=1`。覆盖重复迁移、并发支付与退款、跨商户明细、状态冲突、事件重发及同秒游标。生产容量与真实渠道对账仍需单独验收。
+- 隔离测试见 [TestOrderPhase1](../server/plugin/payment/infrastructure/persistence/order_phase1_test.go)。仅在一次性 MySQL 容器的 `rehearsal` 库使用，加载六张业务表的空结构后设置 `PAYMENT_REHEARSAL=1`。覆盖重复迁移、并发支付与退款、跨商户明细、状态冲突、事件重发及同秒游标。生产容量与真实渠道对账仍需单独验收。
 
 | 阶段 | 解决的问题 | 进入条件 | 暂缓条件 |
 | --- | --- | --- | --- |
@@ -32,7 +32,7 @@
 | `payment_expire_record` | 按过期时间扫描，现有 ID 游标与时间排序不一致 | 使用过期时间和 ID 双列游标 |
 | `notify_record` | 支付和退款延迟推送、逾期补偿、按 ID 领取 | 保留领取条件和尝试次数，分片后按商户领取 |
 
-主要代码入口为 [支付仓储](../server/plugin/payment/repo/payment_order.go)、[支付领域逻辑](../server/plugin/payment/domain/payment.go)、[退款仓储](../server/plugin/payment/repo/refund.go)、[通知仓储](../server/plugin/payment/repo/notify.go)、[补偿任务](../server/plugin/payment/cron/cron.go) 和 [插件启动迁移](../server/plugin/plugin.go)。生成模型中的 `orderNoIndex` 等标记不能代替实际索引清单。用版本化 SQL 管理上线变更，先演练安装、升级和重启，避免 AutoMigrate 改回主键或重建约束。
+主要代码入口为 [支付仓储](../server/plugin/payment/infrastructure/persistence/payment_order.go)、[支付领域逻辑](../server/plugin/payment/domain/payment.go)、[退款仓储](../server/plugin/payment/infrastructure/persistence/refund.go)、[通知仓储](../server/plugin/payment/infrastructure/persistence/notify.go)、[补偿任务](../server/plugin/payment/cron/cron.go) 和 [插件启动迁移](../server/plugin/plugin.go)。生成模型中的 `orderNoIndex` 等标记不能代替实际索引清单。用版本化 SQL 管理上线变更，先演练安装、升级和重启，避免 AutoMigrate 改回主键或重建约束。
 
 ### 基线与上线门槛
 

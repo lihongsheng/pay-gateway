@@ -6,11 +6,12 @@ import (
 	"github.com/lihongsheng/pay-gateway/enum"
 	"github.com/lihongsheng/pay-gateway/model/system"
 	"github.com/lihongsheng/pay-gateway/plugin"
+	"github.com/lihongsheng/pay-gateway/plugin/payment/contract"
 	routingApi "github.com/lihongsheng/pay-gateway/plugin/routing/api"
+	service "github.com/lihongsheng/pay-gateway/plugin/routing/application"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/domain"
-	routingRepo "github.com/lihongsheng/pay-gateway/plugin/routing/repo"
-	routingModel "github.com/lihongsheng/pay-gateway/plugin/routing/repo/model"
-	"github.com/lihongsheng/pay-gateway/plugin/routing/service"
+	routingRepo "github.com/lihongsheng/pay-gateway/plugin/routing/infrastructure/persistence"
+	routingModel "github.com/lihongsheng/pay-gateway/plugin/routing/infrastructure/persistence/model"
 	"gorm.io/gorm"
 )
 
@@ -85,8 +86,8 @@ func (p) InitServices(ctx plugin.InitContext) error {
 	// 创建 repo 层
 	ruleRepo := routingRepo.NewRoutingRuleRepo(ctx.DB)
 
-	// 创建 service 层
-	ruleService := service.NewRoutingRuleService(ruleRepo, ruleEngine, schemaService)
+	directory, _ := plugin.Resolve[contract.Accounts](ctx)
+	ruleService := service.NewRoutingRuleService(routingRepo.Accounts{DB: ctx.DB, Directory: directory}, ruleRepo, ruleEngine, schemaService)
 
 	// 初始化 API 层
 	routingApi.InitAPI(ruleService, schemaService)

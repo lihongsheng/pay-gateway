@@ -163,7 +163,7 @@
                   <el-option
                     v-for="account in availableAccounts"
                     :key="account.accountNo"
-                    :label="`${account.accountNo} / ${account.accountEmail}`"
+                    :label="`${account.accountNo} / ${account.accountName || account.accountEmail || account.accountNo}`"
                     :value="account.accountNo"
                   />
                 </el-select>
@@ -337,17 +337,26 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
     }
   });
 
-  const loadAvailableAccounts = () => {
-    listAvailableSingleAccounts({ ruleId: form.id })
-      .then((data) => {
-        if (unmounted) return;
-        availableAccounts.value = data ?? [];
-      })
-      .catch((e) => {
-        if (unmounted) return;
-        ElMessage.error(e.message);
+  let accountRequest = 0;
+  const loadAvailableAccounts = async () => {
+    const request = ++accountRequest;
+    availableAccounts.value = [];
+    if (!form.appNo || form.ruleAttribute !== 'single_merchant') return;
+    try {
+      const data = await listAvailableSingleAccounts({
+        ruleId: form.id, mchNo: form.mchNo, appNo: form.appNo
       });
+      if (unmounted || request !== accountRequest) return;
+      availableAccounts.value = data ?? [];
+      const selected = form.actions?.[0];
+      if (selected && !availableAccounts.value.some(a => a.accountNo === selected.paypalAccountNo)) {
+        selected.paypalAccountNo = '';
+      }
+    } catch (e) {
+      if (!unmounted && request === accountRequest) ElMessage.error(e.message);
+    }
   };
+  watch(() => [form.appNo, form.mchNo], loadAvailableAccounts);
 
   /**
    * 旧操作符名 → 新操作符名映射

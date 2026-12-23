@@ -10,6 +10,12 @@
 
 - 支付管理和路由策略分别使用 `/private/v1/plugin/payment/` 和 `/private/v1/plugin/routing/`。支付插件通过 `RegisterPublicRoutes` 保留 `/public/v1/` 下的收银台、支付回调和签名接口，保持原有验签逻辑。
 
+## 后端插件分层
+
+- 支付、路由及后续业务插件遵循 [插件开发规范](docs/plugin-ddd.md)。先列出用例、数据归属、依赖和验收场景，再实施。新增插件加入 server/plugin/architecture_test.go 的边界检查。
+- application 编排用例，domain/entity 维护业务约束，dto 承载请求响应，repo 声明接口，infrastructure 实现数据访问和外部调用。核心层禁止直接操作全局客户端或依赖具体适配器。
+- 跨插件只在装配和适配层引用对方的 contract，禁止访问对方内部表、仓储实现和全局服务。显式传递商户与应用范围，校验身份失败时拒绝访问。
+
 ## UI 与交互
 
 系统页面与插件页面遵循 [界面规范](docs/UI.md)，共用 `web/src/styles/ui.css` 的主题变量、排版、表格和按钮样式。改动后检查浅色、暗色和窄屏布局。

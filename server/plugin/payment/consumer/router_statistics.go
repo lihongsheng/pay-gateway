@@ -5,9 +5,9 @@ package consumer
 import (
 	"context"
 	"encoding/json"
+	"github.com/lihongsheng/pay-gateway/plugin/payment/bootstrap"
 	event2 "github.com/lihongsheng/pay-gateway/plugin/payment/domain/event"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/log"
-	"github.com/lihongsheng/pay-gateway/plugin/payment/service/enter"
 	"go.uber.org/zap"
 )
 

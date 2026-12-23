@@ -1,7 +1,7 @@
 package api
 
 import (
-	"github.com/lihongsheng/pay-gateway/plugin/payment/service/enter"
+	"github.com/lihongsheng/pay-gateway/plugin/payment/bootstrap"
 	"strconv"
 
 	"github.com/gin-gonic/gin"

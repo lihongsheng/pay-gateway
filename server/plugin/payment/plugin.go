@@ -7,11 +7,12 @@ import (
 	"github.com/lihongsheng/pay-gateway/model/system"
 	"github.com/lihongsheng/pay-gateway/plugin"
 	payApi "github.com/lihongsheng/pay-gateway/plugin/payment/api"
+	"github.com/lihongsheng/pay-gateway/plugin/payment/bootstrap"
+	"github.com/lihongsheng/pay-gateway/plugin/payment/contract"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/domain"
+	repo "github.com/lihongsheng/pay-gateway/plugin/payment/infrastructure/persistence"
 	payMiddleware "github.com/lihongsheng/pay-gateway/plugin/payment/middleware"
-	"github.com/lihongsheng/pay-gateway/plugin/payment/repo"
 	payModel "github.com/lihongsheng/pay-gateway/plugin/payment/repo/model"
-	"github.com/lihongsheng/pay-gateway/plugin/payment/service/enter"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/svc"
 	"gorm.io/gorm"
 )
@@ -250,8 +251,8 @@ func (p) InitServices(ctx plugin.InitContext) error {
 		return err
 	}
 	svcApp := svc.NewServiceContext(ctx.DB, ctx.Redis, ctx.Publisher, ctx.Config.Plugin.PaymentConfig)
-	domainService := domain.NewServiceGroup(svcApp, ctx.Redis, ctx.Config)
-	enter.Init(svcApp, ctx.DB, domainService, ctx.Redis, ctx.Config)
+	domainService := domain.NewServiceGroup(domain.Dependencies{PaymentOrderRepo: svcApp.PaymentOrderRepo, PaymentAccountRepo: svcApp.PaymentAccountRepo, RefundRepo: svcApp.RefundRepo, RouterRepo: svcApp.RouterRepo, Channels: svcApp.Channels, Config: svcApp.Config, Test: ctx.Config.Env.IsTest()})
+	enter.Init(svcApp, domainService, ctx.Config)
 	return nil
 }
 
@@ -260,3 +261,7 @@ func (p) SeedTable(db *gorm.DB) error {
 }
 
 func init() { plugin.Register(p{}) }
+
+func (p) Provide(ctx plugin.InitContext) error {
+	return plugin.Provide[contract.Accounts](ctx, repo.Accounts{DB: ctx.DB})
+}

@@ -2,7 +2,7 @@ package api
 
 import (
 	"github.com/gin-gonic/gin"
-	"github.com/lihongsheng/pay-gateway/plugin/payment/service/enter"
+	"github.com/lihongsheng/pay-gateway/plugin/payment/bootstrap"
 	"go.uber.org/zap"
 
 	"github.com/lihongsheng/pay-gateway/plugin/payment/dto"

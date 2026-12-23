@@ -17,6 +17,8 @@
 package plugin
 
 import (
+	"reflect"
+
 	"encoding/json"
 	"fmt"
 	"github.com/lihongsheng/pay-gateway/config"
@@ -36,6 +38,7 @@ import (
 
 // InitContext 插件初始化上下文，包含插件可能需要的所有依赖
 type InitContext struct {
+	contracts *contracts
 	DB        *gorm.DB      // 数据库连接
 	Redis     *redis.Client // Redis 客户端
 	Config    config.Config // 全局配置
@@ -244,7 +247,17 @@ func seedIfEmpty(db *gorm.DB, p Plugin) error {
 // InitPlugins 在 SyncOnBoot 之后调用，初始化所有插件的服务层
 // 依赖 DB/Redis/Config 已就绪，插件可在此初始化自身服务对象
 func InitPlugins(ctx InitContext) error {
-	for _, p := range All() {
+	ctx.contracts = &contracts{values: make(map[reflect.Type]any)}
+	plugins := All()
+	for _, p := range plugins {
+		if provider, ok := p.(Provider); ok {
+			if err := provider.Provide(ctx); err != nil {
+				return fmt.Errorf("plugin %s provide: %w", p.Name(), err)
+			}
+		}
+	}
+	ctx.contracts.sealed = true
+	for _, p := range plugins {
 		if err := p.InitServices(ctx); err != nil {
 			return fmt.Errorf("plugin %s InitServices failed: %w", p.Name(), err)
 		}

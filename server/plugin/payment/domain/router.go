@@ -10,7 +10,6 @@ import (
 	"github.com/lihongsheng/pay-gateway/plugin/payment/log"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/repo"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/repo/model"
-	paySdk "github.com/lihongsheng/payment-sdk"
 	enum2 "github.com/lihongsheng/payment-sdk/enum"
 	"github.com/lihongsheng/payment-sdk/enum/channel"
 	"github.com/lihongsheng/payment-sdk/enum/payment"
@@ -25,13 +24,14 @@ type Router interface {
 	Rand(req []*entity.PaymentAccount) (*entity.PaymentAccount, error)
 }
 type routerService struct {
+	channels           repo.Channels
 	paymentAccountRepo repo.PaymentAccountRepo
 	routerRepo         repo.RouterRepo
 	RuleEngine         RuleEngine
 }
 
-func NewRouterService(paymentAccountRepo repo.PaymentAccountRepo, routerRepo repo.RouterRepo) Router {
-	return &routerService{
+func NewRouterService(paymentAccountRepo repo.PaymentAccountRepo, routerRepo repo.RouterRepo, channels repo.Channels) Router {
+	return &routerService{channels: channels,
 		paymentAccountRepo: paymentAccountRepo,
 		routerRepo:         routerRepo,
 		RuleEngine:         NewRuleEngineService(),
@@ -165,7 +165,7 @@ func (s *routerService) getPaymentAccountByDevice(ctx context.Context, apps []*e
 		if item.Status.Disable() {
 			continue
 		}
-		drivePay, err := paySdk.GetPaymentDriver(channel.Channel(channel.Channel_value[item.Channel]))
+		drivePay, err := s.channels.GetPaymentDriver(channel.Channel(channel.Channel_value[item.Channel]))
 		if err != nil {
 			return nil, errors.WrapError(errors.ErrPayChannelNotSupport, "未找到支持的支付渠道", err)
 		}
