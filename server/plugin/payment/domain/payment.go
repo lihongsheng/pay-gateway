@@ -12,6 +12,7 @@ import (
 	"github.com/lihongsheng/pay-gateway/plugin/payment/log"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/repo"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/repo/model"
+	"github.com/lihongsheng/pay-gateway/shared/rules"
 	config2 "github.com/lihongsheng/payment-sdk/config"
 	"github.com/lihongsheng/payment-sdk/config/proxy"
 	"github.com/lihongsheng/payment-sdk/driver/dto"
@@ -26,14 +27,19 @@ import (
 )
 
 type PaymentService interface {
-	Payment(ctx context.Context, payOrder *entity.PaymentOrder, req *public.PaymentOrder, appInfo *model.Application, account *entity.PaymentAccount, selfCallback string) (*public.PaymentOrderResponse, *entity.PaymentOrder, error)
+	Payment(ctx context.Context, payOrder *entity.PaymentOrder, req *public.PaymentOrder, appInfo *model.Application, callback func(*entity.PaymentAccount) (string, error)) (*public.PaymentOrderResponse, *entity.PaymentOrder, error)
 	Query(ctx context.Context, req *public.QueryPaymentRequest, appInfo *model.Application) (*entity.PaymentOrder, error)
 	Close(ctx context.Context, req public.QueryPaymentRequest, appInfo *model.Application) error
 	Callback(ctx context.Context, req *http.Request, appInfo *model.Application, orderNO string) (detail *dto.CallbackPayDetail, payOrder *entity.PaymentOrder, account *entity.PaymentAccount, err error)
 }
-type paymentService struct{ svc Dependencies }
+type paymentService struct {
+	svc    Dependencies
+	router Router
+}
 
-func NewPaymentService(d Dependencies) PaymentService { return &paymentService{svc: d} }
+func NewPaymentService(d Dependencies, router Router) PaymentService {
+	return &paymentService{svc: d, router: router}
+}
 func (s *paymentService) Callback(ctx context.Context, req *http.Request, appInfo *model.Application, orderNO string) (detail *dto.CallbackPayDetail, payOrder *entity.PaymentOrder, account *entity.PaymentAccount, err error) {
 	payOrder, err = s.svc.PaymentOrderRepo.GetOrderWithCache(ctx, public.QueryPaymentRequest{
 		OrderNo: orderNO,
@@ -159,9 +165,9 @@ func (s *paymentService) Query(ctx context.Context, req *public.QueryPaymentRequ
 	}
 	return payOrder, nil
 }
-func (s *paymentService) Payment(ctx context.Context, payOrder *entity.PaymentOrder, req *public.PaymentOrder, appInfo *model.Application, account *entity.PaymentAccount, selfCallback string) (*public.PaymentOrderResponse, *entity.PaymentOrder, error) {
+func (s *paymentService) Payment(ctx context.Context, payOrder *entity.PaymentOrder, req *public.PaymentOrder, appInfo *model.Application, callback func(*entity.PaymentAccount) (string, error)) (*public.PaymentOrderResponse, *entity.PaymentOrder, error) {
 	var err error
-	if account == nil || account.AppNo != appInfo.AppNo || account.MchNo != appInfo.MchNo || req.AppNo != appInfo.AppNo || req.MchNo != appInfo.MchNo {
+	if req.AppNo != appInfo.AppNo || req.MchNo != appInfo.MchNo {
 		return nil, nil, errors.NewError(errors.ErrCodeInvalidParam, "商户与应用不匹配")
 	}
 	if payOrder == nil {
@@ -184,6 +190,19 @@ func (s *paymentService) Payment(ctx context.Context, payOrder *entity.PaymentOr
 		if !payOrder.IsRetry() || payOrder.IsTimeout() {
 			return existingPayment(payOrder), payOrder, nil
 		}
+	}
+	if err := s.checkRisk(ctx, req); err != nil {
+		return nil, nil, err
+	}
+	account, err := s.router.Select(ctx, appInfo, public.QueryCheckoutPaymentMethod{PaymentMethod: req.PaymentMethod, PaymentProduct: req.PaymentProduct}, req.AccountNo, nil, &req.Order.Amount)
+	if err != nil {
+		return nil, nil, err
+	}
+	selfCallback, err := callback(account)
+	if err != nil {
+		return nil, nil, err
+	}
+	if payOrder != nil {
 		m = payOrder
 		m.PaymentProduct = req.PaymentProduct
 		m.PaymentMethod = req.PaymentMethod
@@ -428,4 +447,28 @@ func getNotifyUrl(appInfo *model.Application, cfg config3.Config) (*url.URL, err
 
 func existingPayment(o *entity.PaymentOrder) *public.PaymentOrderResponse {
 	return &public.PaymentOrderResponse{OrderNo: o.OrderNo, TradeNo: o.TradeNo, OutTradeNo: o.OutMchTradeNo, Amount: public.Amount{Total: o.PaymentAmount, Currency: o.Currency}, Status: o.Status, RedirectURL: o.RedirectURL}
+}
+
+func (s *paymentService) checkRisk(ctx context.Context, req *public.PaymentOrder) error {
+	if s.svc.Risk == nil {
+		return errors.NewError(errors.ErrCodeSysError, "风控服务不可用")
+	}
+	decision, err := s.svc.Risk.Check(ctx, rules.RiskRequest{Merchant: req.MchNo, App: req.AppNo, OrderNo: req.Order.OrderNo, AmountMinor: req.Order.Amount.Total, Currency: req.Order.Amount.Currency, At: time.Now()})
+	if err != nil || decision.Status == rules.Unknown || decision.Status == rules.Failed {
+		return errors.NewError(errors.ErrCodeSysError, "风控检查未完成，请稍后重试")
+	}
+	if decision.Status == rules.Miss && decision.Action == nil {
+		return nil
+	}
+	if decision.Status == rules.Hit && decision.Action != nil {
+		switch decision.Action.Type {
+		case "approved":
+			return nil
+		case "review":
+			return errors.NewError(errors.ErrPayFail, "订单待人工复核，请稍后重试")
+		case "deny":
+			return errors.NewError(errors.ErrPayFail, "交易未通过风控检查")
+		}
+	}
+	return errors.NewError(errors.ErrCodeSysError, "风控决策无效")
 }

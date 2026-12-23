@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/domain/entity"
-	"github.com/lihongsheng/pay-gateway/plugin/routing/repo"
+
 	"time"
 
 	"github.com/lihongsheng/pay-gateway/plugin/routing/dto"
@@ -18,7 +18,7 @@ type routingRuleRepoImpl struct {
 }
 
 // NewRoutingRuleRepo 创建路由规则仓储
-func NewRoutingRuleRepo(db *gorm.DB) repo.RoutingRuleRepo {
+func NewRoutingRuleRepo(db *gorm.DB) *routingRuleRepoImpl {
 	return &routingRuleRepoImpl{db: db}
 }
 
@@ -181,7 +181,7 @@ func (r *routingRuleRepoImpl) buildQuery(ctx context.Context, req *dto.RoutingRu
 }
 
 func toRow(v *entity.Rule) *model.PayRoutingRule {
-	return &model.PayRoutingRule{ID: v.ID,
+	return &model.PayRoutingRule{ID: v.ID, Engine: v.Engine, EngineVersion: v.EngineVersion, SchemaVersion: v.SchemaVersion,
 		RuleNo:             v.RuleNo,
 		RuleName:           v.RuleName,
 		RuleDesc:           v.RuleDesc,
@@ -201,7 +201,7 @@ func toRow(v *entity.Rule) *model.PayRoutingRule {
 		DeletedAt:          v.DeletedAt}
 }
 func toEntity(v *model.PayRoutingRule) *entity.Rule {
-	return &entity.Rule{ID: v.ID,
+	return &entity.Rule{ID: v.ID, Engine: v.Engine, EngineVersion: v.EngineVersion, SchemaVersion: v.SchemaVersion,
 		RuleNo:             v.RuleNo,
 		RuleName:           v.RuleName,
 		RuleDesc:           v.RuleDesc,
@@ -219,4 +219,17 @@ func toEntity(v *model.PayRoutingRule) *entity.Rule {
 		CreatedAt:          v.CreatedAt,
 		UpdatedAt:          v.UpdatedAt,
 		DeletedAt:          v.DeletedAt}
+}
+
+func (r *routingRuleRepoImpl) Active(ctx context.Context, merchant, app string) ([]*entity.Rule, error) {
+	var rows []*model.PayRoutingRule
+	err := r.db.WithContext(ctx).Where("mch_no = ? AND app_no = ? AND deleted_at IS NULL AND rule_status = ? AND engine <> ?", merchant, app, enum.RuleStatusActive, "legacy").Order("priority DESC,rule_no ASC").Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	result := make([]*entity.Rule, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, toEntity(row))
+	}
+	return result, nil
 }

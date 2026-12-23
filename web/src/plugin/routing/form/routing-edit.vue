@@ -123,6 +123,17 @@
             </div>
           </div>
           <div class="card-body rule-builder-section">
+            <el-form-item label="执行引擎">
+              <el-select v-model="form.engine" :disabled="!isPlatform" style="max-width: 260px">
+                <el-option v-if="form.engine === 'legacy'" label="旧规则（未接入选路）" value="legacy" disabled />
+                <el-option v-for="engine in schema?.engines || []" :key="engine.value"
+                  :label="engine.label" :value="engine.value" />
+              </el-select>
+            </el-form-item>
+            <el-alert v-if="form.engine === 'legacy'" type="warning" :closable="false"
+              title="请由平台选择新引擎并核对条件。旧金额字段不会自动换算，保存后需重新启用。" />
+            <el-alert v-else type="info" :closable="false"
+              title="按优先级从高到低采用首条匹配规则。人民币 100 元填 10000 分，成功率 95% 填 9500 基点。无请求时成功率未知。" />
             <div class="builder-block">
               <div class="builder-title">
                 <span>匹配条件</span>
@@ -130,7 +141,7 @@
               </div>
               <RuleBuilder
                 v-model="form.rules"
-                :external-schema="schema"
+                :external-schema="builderSchema"
                 :disabled="false"
               />
             </div>
@@ -248,6 +259,7 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
   });
 
   const form = reactive({
+    engine: 'builtin',
     id: void 0,
     mchNo: '',
     appNo: '',
@@ -380,6 +392,7 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
 
   const assignData = (data) => {
     form.id = data.id;
+    form.engine = data.engine || 'legacy';
     form.mchNo = data.mchNo ?? '';
     form.appNo = data.appNo ?? '';
     form.ruleName = data.ruleName ?? '';
@@ -462,7 +475,19 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
     }
   };
 
+  const builderSchema = computed(() => {
+    if (!schema.value || form.engine === 'legacy') return schema.value;
+    return { ...schema.value, fields: schema.value.runtimeFields };
+  });
+
   const validateConfig = () => {
+    if (form.engine === 'legacy') return '请先由平台选择执行引擎';
+    const checkFields = (group) => group.rules.every((node) =>
+      node.condition ? checkFields(node) : builderSchema.value?.fields?.some((field) =>
+        field.id === node.id && field.operators.includes(node.operator)
+      )
+    );
+    if (!checkFields(form.rules)) return '请重新选择当前引擎支持的字段和操作符';
     const errors = validateRuleJson(form.rules);
     if (errors.length > 0) {
       return errors[0];
@@ -489,6 +514,9 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
       }
       loading.value = true;
       const payload = {
+        engine: form.engine,
+        engineVersion: schema.value.engineVersion,
+        schemaVersion: schema.value.schemaVersion,
         mchNo: form.mchNo,
         appNo: form.appNo,
         ruleName: form.ruleName,

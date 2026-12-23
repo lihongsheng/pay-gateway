@@ -1,6 +1,6 @@
 import RuleBuilder from './index.vue';
-import RuleGroup from './RuleGroup.vue';
-import RuleRow from './RuleRow.vue';
+import RuleGroup from '@/components/RuleBuilder/RuleGroup.vue';
+import RuleRow from '@/components/RuleBuilder/RuleRow.vue';
 import { useRuleSchema } from './useRuleSchema';
 import {
   createLeafRule,
@@ -14,7 +14,7 @@ import {
   getFieldDef,
   operatorNeedsValue,
   operatorAcceptsArray
-} from './rule-utils';
+} from '@/components/RuleBuilder/rule-utils';
 
 export {
   RuleBuilder,

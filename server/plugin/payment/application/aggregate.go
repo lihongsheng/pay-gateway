@@ -39,6 +39,7 @@ type Aggregate interface {
 }
 
 type aggregateService struct {
+	orders             repo.PaymentOrderRepo
 	appRepo            repo.ApplicationRepo
 	paymentAccountRepo repo.PaymentAccountRepo
 	aggregateAdapter   map[channel.Channel]repo.AggregateUser
@@ -50,6 +51,7 @@ type aggregateService struct {
 
 func NewAggregateService(
 	appRepo repo.ApplicationRepo,
+	orders repo.PaymentOrderRepo,
 	paymentAccountRepo repo.PaymentAccountRepo,
 	aggregateAdapter map[channel.Channel]repo.AggregateUser,
 	eventPublisher repo.Event,
@@ -58,6 +60,7 @@ func NewAggregateService(
 	config config.Config,
 ) Aggregate {
 	return &aggregateService{
+		orders:             orders,
 		appRepo:            appRepo,
 		paymentAccountRepo: paymentAccountRepo,
 		aggregateAdapter:   aggregateAdapter,
@@ -126,7 +129,7 @@ func (a *aggregateService) GenQrCode(ctx context.Context, appNo string) (string,
 func (a *aggregateService) GetApplication(ctx context.Context, token string) (*model.Application, error) {
 	l := log.WithCtx(ctx)
 	aggregateToken, err := getAggregateToken(token, a.config.Plugin.PaymentConfig)
-	if err != nil {
+	if err != nil || aggregateToken.OrderNo != "" {
 		return nil, errors2.NewError(errors2.ErrCodeInvalidParam, "token无效")
 	}
 	app, err := a.appRepo.GetByAppNoFormCache(ctx, aggregateToken.AppNo)
@@ -156,7 +159,7 @@ func (a *aggregateService) GetUserOpenID(ctx context.Context, req public.Aggrega
 	}
 	app, err := a.appRepo.GetByAppNoFormCache(ctx, accountDetail.AppNo)
 	if err != nil {
-		l.Error("GetApplication", zap.Error(err), zap.String("app_no", accountDetail.AppNo), zap.Any("req", req))
+		l.Error("GetApplication", zap.Error(err), zap.String("app_no", accountDetail.AppNo))
 		return "", errors2.NewError(errors2.ErrCodeInvalidParam, "无效应用")
 	}
 	agg, ok := a.aggregateAdapter[channel.Channel(channel.Channel_value[accountDetail.Channel])]
@@ -171,10 +174,10 @@ func (a *aggregateService) GetUserOpenID(ctx context.Context, req public.Aggrega
 					CreateAt:  time.Now(),
 				}, a.config.Plugin.PaymentConfig.Topic.UserLimit)
 				if e != nil {
-					l.Error("GetUserOpenIDPublish", zap.Error(e), zap.String("app_no", app.AppNo), zap.Any("req", req))
+					l.Error("GetUserOpenIDPublish", zap.Error(e), zap.String("app_no", app.AppNo))
 				}
 			}
-			l.Error("GetUserOpenID", zap.Error(err), zap.Any("req", req))
+			l.Error("GetUserOpenID", zap.Error(err))
 			return "", err
 		}
 		return openid, nil
@@ -184,7 +187,7 @@ func (a *aggregateService) GetUserOpenID(ctx context.Context, req public.Aggrega
 
 func (a *aggregateService) GetRedirectUrl(ctx context.Context, req *public.AggregateRedirectUrlRequest, basePath string) (string, error) {
 	l := log.WithCtx(ctx)
-	l.Info("GetRedirectUrl", zap.Any("req", req))
+
 	if err := req.Validate(); err != nil {
 		return "", err
 	}
@@ -194,15 +197,26 @@ func (a *aggregateService) GetRedirectUrl(ctx context.Context, req *public.Aggre
 	if a.config.Env.IsTest() && req.FilterAccountNo == "" && req.OrderNo == "T17721599111" {
 		req.FilterAccountNo = "P4966c7e946c00"
 	}
-	aggregateToken, err := getAggregateToken(req.Token, a.config.Plugin.PaymentConfig)
-	if err != nil {
-		return "", errors2.NewError(errors2.ErrCodeInvalidParam, "token无效")
+	var appInfo *model.Application
+	var amount *public.Amount
+	var err error
+	if basePath == enum.CashierPayment {
+		var order *entity.PaymentOrder
+		appInfo, order, err = loadCashierOrder(ctx, req.Token, req.OrderNo, a.config.Plugin.PaymentConfig, a.appRepo, a.orders)
+		if err != nil {
+			return "", err
+		}
+		if !order.IsRetry() || order.TimeExpire <= time.Now().Unix() {
+			return "", errors2.NewError(errors2.ErrCodeInvalidParam, "订单不可支付")
+		}
+		amount = &public.Amount{Total: order.PaymentAmount, Currency: order.Currency}
+	} else {
+		appInfo, err = a.GetApplication(ctx, req.Token)
+		if err != nil {
+			return "", err
+		}
 	}
-	appInfo, err := a.appRepo.GetByAppNoFormCache(ctx, aggregateToken.AppNo)
-	if err != nil {
-		return "", errors2.NewError(errors2.ErrCodeInvalidParam, "token无效")
-	}
-	account, err := a.getAccount(ctx, req, appInfo, l)
+	account, err := a.getAccount(ctx, req, appInfo, amount)
 	if err != nil {
 		return "", err
 	}
@@ -214,44 +228,16 @@ func (a *aggregateService) GetRedirectUrl(ctx context.Context, req *public.Aggre
 	return u, nil
 }
 
-func (a *aggregateService) getAccount(ctx context.Context, req *public.AggregateRedirectUrlRequest, app *model.Application, l *zap.Logger) (*entity.PaymentAccount, error) {
-	if req.AccountNo != "" {
-		account, err := a.paymentAccountRepo.GetByAccountNoFormCache(ctx, req.AccountNo)
-		if err != nil {
-			return nil, errors2.NewError(errors2.ErrCodeInvalidParam, "无效支付账号")
-		}
-		if account.AppNo != app.AppNo {
-			return nil, errors2.NewError(errors2.ErrCodeInvalidParam, "无效应用")
-		}
-		return account, nil
-	}
-	available, err := a.domainRouter.GetAvailablePayment(ctx, &public.QueryCheckoutPaymentMethod{
-		PaymentMethod:  req.PaymentMethod,
-		PaymentProduct: req.PaymentProduct,
-		AppNo:          app.AppNo,
-	}, app)
-	if err != nil {
-		l.Error("GetRedirectUrl", zap.Error(err), zap.String("app_no", app.AppNo))
-		return nil, errors2.WrapError(errors2.ErrPayChannelNotSupport, "未找到支持的支付渠道", err)
-	}
-	var filterAccountNo []string
+func (a *aggregateService) getAccount(ctx context.Context, req *public.AggregateRedirectUrlRequest, app *model.Application, amount *public.Amount) (*entity.PaymentAccount, error) {
+	var excluded []string
 	if req.FilterAccountNo != "" {
-		filterAccountNo = strings.Split(req.FilterAccountNo, ",")
+		excluded = strings.Split(req.FilterAccountNo, ",")
 	}
-	var lastAvailable *entity.PaymentAccount
-	available, lastAvailable, err = a.domainRouter.
-		Router(ctx, available, app, filterAccountNo)
-	if err != nil {
-		l.Error("GetRedirectUrlRouter", zap.Error(err), zap.String("app_no", app.AppNo), zap.Any("req", req))
-		// 兜底，保障使用最早的一个。GetByAccountNoFormCache 是倒序。
-		if lastAvailable == nil {
-			return nil, err
-		}
-		available = []*entity.PaymentAccount{available[len(available)-1]}
+	q := public.QueryCheckoutPaymentMethod{AppNo: app.AppNo, PaymentMethod: req.PaymentMethod, PaymentProduct: req.PaymentProduct, Device: req.Device}
+	if amount != nil {
+		return cashierAccount(ctx, a.domainRouter, a.aggregateAdapter, app, q, req.AccountNo, excluded, amount)
 	}
-	account, _ := a.domainRouter.Rand(available)
-	l.Info("GetRedirectUrl", zap.String("app_no", app.AppNo), zap.Any("account", account), zap.Any("available", available))
-	return account, nil
+	return a.domainRouter.Select(ctx, app, q, req.AccountNo, excluded, nil)
 }
 
 func (a *aggregateService) buildRedirectUrl(ctx context.Context, req *public.AggregateRedirectUrlRequest, app *model.Application, accountDetail *entity.PaymentAccount, basePath string) (string, error) {
@@ -283,13 +269,12 @@ func (a *aggregateService) buildRedirectUrl(ctx context.Context, req *public.Agg
 
 func (a *aggregateService) Payment(ctx context.Context, req *public.AggregateOrder, notify string) (*public.PaymentOrderResponse, error) {
 	l := log.WithCtx(ctx)
-	l.Info("AggregatePayment", zap.Any("req", req))
+
 	if err := req.Validate(); err != nil {
 		return nil, err
 	}
 	aggregateToken, err := getAggregateToken(req.Token, a.config.Plugin.PaymentConfig)
-	if err != nil {
-		l.Error("AggregatePayment", zap.Error(err), zap.Any("token", req))
+	if err != nil || aggregateToken.OrderNo != "" {
 		return nil, errors2.NewError(errors2.ErrCodeInvalidParam, "token无效")
 	}
 	appInfo, err := a.appRepo.GetByAppNoFormCache(ctx, aggregateToken.AppNo)
@@ -297,20 +282,16 @@ func (a *aggregateService) Payment(ctx context.Context, req *public.AggregateOrd
 		l.Error("AggregatePayment", zap.Error(err), zap.String("aggregateToken.AppNo", aggregateToken.AppNo))
 		return nil, errors2.NewError(errors2.ErrCodeInvalidParam, "token无效")
 	}
-	account, err := a.paymentAccountRepo.GetByAccountNoFormCache(ctx, req.AccountNo)
-	if err != nil {
-		l.Error("AggregatePayment", zap.Error(err), zap.String("req.AccountNo", req.AccountNo))
-		return nil, errors2.NewError(errors2.ErrCodeInvalidParam, "无效支付账号")
-	}
 	order, err := a.buildPayment(appInfo, req)
 	if err != nil {
-		l.Error("AggregatePayment", zap.Error(err), zap.Any("req", req))
+		l.Error("AggregatePayment", zap.Error(err))
 		return nil, err
 	}
-	callbackUrl, err := getSelfCallbackUrl(appInfo, account, order.Order.OrderNo, notify, a.config.Plugin.PaymentConfig)
-	r, _, err := a.domainPayment.Payment(ctx, nil, order, appInfo, account, callbackUrl)
+	r, _, err := a.domainPayment.Payment(ctx, nil, order, appInfo, func(account *entity.PaymentAccount) (string, error) {
+		return getSelfCallbackUrl(appInfo, account, order.Order.OrderNo, notify, a.config.Plugin.PaymentConfig)
+	})
 	if err != nil {
-		l.Error("AggregatePayment", zap.Error(err), zap.Any("req", req))
+		l.Error("AggregatePayment", zap.Error(err))
 		return nil, err
 	}
 	return r, nil
@@ -360,8 +341,7 @@ func (a *aggregateService) buildPayment(app *model.Application, req *public.Aggr
 func (a *aggregateService) Query(ctx context.Context, token string, orderNo string) (*public.PaymentOrderDetail, error) {
 	l := log.WithCtx(ctx)
 	aggregateToken, err := getAggregateToken(token, a.config.Plugin.PaymentConfig)
-	if err != nil {
-		l.Error("AggregatePaymentQuery", zap.Error(err), zap.Any("token", token), zap.String("orderNo", orderNo))
+	if err != nil || (aggregateToken.OrderNo != "" && aggregateToken.OrderNo != orderNo) {
 		return nil, errors2.NewError(errors2.ErrCodeInvalidParam, "token无效")
 	}
 	appInfo, err := a.appRepo.GetByAppNoFormCache(ctx, aggregateToken.AppNo)

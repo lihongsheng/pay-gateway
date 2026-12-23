@@ -280,3 +280,17 @@ type NotifyRefundRequest struct {
 	OutTradeNo    string        `json:"out_trade_no" form:"out_trade_no"`
 	Status        refund.Status `json:"status" form:"status"`
 }
+
+// CashierSession exposes only the facts needed by the hosted checkout.
+type CashierSession struct {
+	Merchant    string            `json:"merchant"`
+	OrderNo     string            `json:"order_no"`
+	Subject     string            `json:"subject"`
+	Description string            `json:"description"`
+	Amount      Amount            `json:"amount"`
+	Status      payment.Status    `json:"status"`
+	ExpiresAt   int64             `json:"expires_at"`
+	ServerTime  int64             `json:"server_time"`
+	Methods     []payment.Payment `json:"methods"`
+	ReturnURL   string            `json:"return_url,omitempty"`
+}

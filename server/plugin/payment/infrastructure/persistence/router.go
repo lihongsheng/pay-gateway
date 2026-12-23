@@ -50,51 +50,29 @@ func (r *routerRepoImpl) DeleteByDate(ctx context.Context, t time.Time) error {
 func (r *routerRepoImpl) GetAppRouterStatisticFromCache(ctx context.Context, appNo string, t time.Time) ([]*model.RouterAccountStatistic, error) {
 	var app []*model.RouterAccountStatistic
 	key := r.getCacheKey(appNo, t)
-	lockKey := fmt.Sprintf(enum.RouterStatisticLockCacheKeys, appNo, t.Format("2006-01-02"))
 
 	cacheStr, err := r.rdb.Get(ctx, key).Result()
 	if err != nil && err != redis.Nil {
 		log.WithCtx(ctx).Error("GetAppRouterStatisticFromCacheError", zap.Error(err), zap.String("appNO", appNo))
 	}
-	if cacheStr != "" {
-		err := json.Unmarshal([]byte(cacheStr), &app)
-		if err != nil {
-			log.WithCtx(ctx).Error("UnmarshalCacheRouterStatistic", zap.Error(err), zap.String("cacheKey", cacheStr), zap.String("appNO", appNo))
-		}
-		if len(app) > 0 {
-			return app, nil
-		}
+	if cacheStr != "" && json.Unmarshal([]byte(cacheStr), &app) == nil && app != nil {
+		return app, nil
 	}
-	lock, err := r.rdb.SetNX(ctx, lockKey, time.Now(), time.Second*2).Result()
-	if err != nil && err != redis.Nil {
-		log.WithCtx(ctx).Error("GetAppRouterStatisticFromCacheLockError", zap.Error(err), zap.String("appNO", appNo))
-	}
-	defer func() {
-		_ = r.rdb.Del(ctx, lockKey)
-	}()
-	retry := 3
-	if !lock && err == nil {
-		for i := 0; i < retry; i++ {
-			time.Sleep(200 * time.Millisecond)
-			cacheStr, err = r.rdb.Get(ctx, key).Result()
-			if err == nil && len(cacheStr) > 0 {
-				_ = json.Unmarshal([]byte(cacheStr), &app)
-				if len(app) > 0 {
-					return app, nil
-				}
-			}
-		}
-	}
+	app = nil
 	err = r.db.WithContext(ctx).Where("app_no = ? and statistic_date = ?", appNo, t.Format("2006-01-02")).Find(&app).Error
 	if err != nil {
 		return nil, err
 	}
-	if len(app) > 0 {
+	if app != nil {
 		cache, err := json.Marshal(app)
 		if err != nil {
 			log.WithCtx(ctx).Error("MarshalCacheRouterStatistic", zap.Error(err), zap.String("cacheKey", key), zap.String("appNO", appNo))
 		} else {
-			_ = r.rdb.Set(ctx, key, string(cache), enum.RouterStatisticCacheExpire)
+			ttl := enum.RouterStatisticCacheExpire
+			if len(app) == 0 {
+				ttl = time.Second
+			}
+			_ = r.rdb.SetNX(ctx, key, string(cache), ttl)
 		}
 	}
 	return app, nil

@@ -1,0 +1,472 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "决策规则 v1",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/routing"
+    },
+    {
+      "$ref": "#/$defs/risk"
+    }
+  ],
+  "$defs": {
+    "currency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "operator",
+        "value"
+      ],
+      "properties": {
+        "id": {
+          "const": "currency"
+        },
+        "operator": {
+          "type": "string",
+          "enum": [
+            "equal",
+            "not_equal"
+          ]
+        },
+        "value": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        }
+      }
+    },
+    "currencies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "operator",
+        "value"
+      ],
+      "properties": {
+        "id": {
+          "const": "currency"
+        },
+        "operator": {
+          "type": "string",
+          "enum": [
+            "in",
+            "not_in"
+          ]
+        },
+        "value": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true
+        }
+      }
+    },
+    "amount": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "operator",
+        "value"
+      ],
+      "properties": {
+        "id": {
+          "const": "order_amount_minor"
+        },
+        "operator": {
+          "type": "string",
+          "enum": [
+            "equal",
+            "not_equal",
+            "less",
+            "less_or_equal",
+            "greater",
+            "greater_or_equal"
+          ]
+        },
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    },
+    "daily": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "operator",
+        "value"
+      ],
+      "properties": {
+        "id": {
+          "const": "account.[].day_order"
+        },
+        "operator": {
+          "type": "string",
+          "enum": [
+            "equal",
+            "not_equal",
+            "less",
+            "less_or_equal",
+            "greater",
+            "greater_or_equal"
+          ]
+        },
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    },
+    "velocity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "operator",
+        "value"
+      ],
+      "properties": {
+        "id": {
+          "const": "risk.failed_10m"
+        },
+        "operator": {
+          "type": "string",
+          "enum": [
+            "equal",
+            "not_equal",
+            "less",
+            "less_or_equal",
+            "greater",
+            "greater_or_equal"
+          ]
+        },
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    },
+    "rate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fn",
+        "args",
+        "operator",
+        "value"
+      ],
+      "properties": {
+        "fn": {
+          "const": "ratio_bps"
+        },
+        "args": {
+          "const": [
+            "account.[].day_success",
+            "account.[].day_order"
+          ]
+        },
+        "operator": {
+          "type": "string",
+          "enum": [
+            "equal",
+            "not_equal",
+            "less",
+            "less_or_equal",
+            "greater",
+            "greater_or_equal"
+          ]
+        },
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      }
+    },
+    "routingGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "condition",
+        "rules"
+      ],
+      "properties": {
+        "condition": {
+          "type": "string",
+          "enum": [
+            "AND",
+            "OR"
+          ]
+        },
+        "rules": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/routingGroup"
+              },
+              {
+                "$ref": "#/$defs/currency"
+              },
+              {
+                "$ref": "#/$defs/currencies"
+              },
+              {
+                "$ref": "#/$defs/amount"
+              },
+              {
+                "$ref": "#/$defs/daily"
+              },
+              {
+                "$ref": "#/$defs/rate"
+              },
+              {
+                "$ref": "#/$defs/successRate"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "routing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "scene",
+        "engine",
+        "engineVersion",
+        "rules",
+        "action"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "scene": {
+          "const": "routing"
+        },
+        "engine": {
+          "type": "string",
+          "enum": [
+            "builtin",
+            "expr",
+            "grule"
+          ]
+        },
+        "engineVersion": {
+          "const": "v1"
+        },
+        "rules": {
+          "$ref": "#/$defs/routingGroup"
+        },
+        "action": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "accountNo"
+              ],
+              "properties": {
+                "type": {
+                  "const": "prefer"
+                },
+                "accountNo": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "const": "exclude"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "accountNo"
+              ],
+              "properties": {
+                "type": {
+                  "const": "require_account"
+                },
+                "accountNo": {
+                  "$ref": "#/$defs/accountNo"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "const": "select_matches"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "riskGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "condition",
+        "rules"
+      ],
+      "properties": {
+        "condition": {
+          "type": "string",
+          "enum": [
+            "AND",
+            "OR"
+          ]
+        },
+        "rules": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/riskGroup"
+              },
+              {
+                "$ref": "#/$defs/currency"
+              },
+              {
+                "$ref": "#/$defs/currencies"
+              },
+              {
+                "$ref": "#/$defs/amount"
+              },
+              {
+                "$ref": "#/$defs/velocity"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "risk": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "scene",
+        "engine",
+        "engineVersion",
+        "rules",
+        "action"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "scene": {
+          "const": "risk"
+        },
+        "engine": {
+          "type": "string",
+          "enum": [
+            "builtin",
+            "expr",
+            "grule"
+          ]
+        },
+        "engineVersion": {
+          "const": "v1"
+        },
+        "rules": {
+          "$ref": "#/$defs/riskGroup"
+        },
+        "action": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "reason"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "review",
+                "deny"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        }
+      }
+    },
+    "accountNo": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "successRate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "operator",
+        "value"
+      ],
+      "properties": {
+        "id": {
+          "const": "account.[].success_bps"
+        },
+        "operator": {
+          "type": "string",
+          "enum": [
+            "equal",
+            "not_equal",
+            "less",
+            "less_or_equal",
+            "greater",
+            "greater_or_equal"
+          ]
+        },
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      }
+    }
+  }
+}

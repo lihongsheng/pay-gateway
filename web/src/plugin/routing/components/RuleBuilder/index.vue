@@ -17,9 +17,9 @@
 
 <script setup>
   import { computed } from 'vue';
-  import RuleGroup from './RuleGroup.vue';
+  import RuleGroup from '@/components/RuleBuilder/RuleGroup.vue';
   import { useRuleSchema } from './useRuleSchema';
-  import { createGroupRule } from './rule-utils';
+  import { createGroupRule } from '@/components/RuleBuilder/rule-utils';
 
   const props = defineProps({
     modelValue: {

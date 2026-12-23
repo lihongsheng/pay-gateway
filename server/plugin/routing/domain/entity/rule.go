@@ -7,24 +7,26 @@ import (
 )
 
 type Rule struct {
-	ID                 int64
-	RuleNo             string
-	RuleName           string
-	RuleDesc           string
-	RuleStatus         enum.RuleStatus
-	RuleAttribute      string
-	ConditionLogic     string
-	RuleJSON           string
-	RuleAttributeValue string
-	Priority           int
-	CreateBy           int
-	UpdateBy           int
-	Remark             string
-	MchNo              string
-	AppNo              string
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
-	DeletedAt          *time.Time
+	Engine, EngineVersion string
+	SchemaVersion         int
+	ID                    int64
+	RuleNo                string
+	RuleName              string
+	RuleDesc              string
+	RuleStatus            enum.RuleStatus
+	RuleAttribute         string
+	ConditionLogic        string
+	RuleJSON              string
+	RuleAttributeValue    string
+	Priority              int
+	CreateBy              int
+	UpdateBy              int
+	Remark                string
+	MchNo                 string
+	AppNo                 string
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+	DeletedAt             *time.Time
 }
 
 func (r Rule) CheckScope(merchant string) error {

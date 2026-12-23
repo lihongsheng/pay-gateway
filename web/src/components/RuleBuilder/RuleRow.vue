@@ -83,6 +83,17 @@
       </el-radio>
     </el-radio-group>
 
+    <el-input-number
+      v-else-if="needsValue && fieldDef?.type === 'integer' && !isArrayOp"
+      :model-value="rule.value === '' || rule.value == null ? undefined : Number(rule.value)"
+      :min="0"
+      :max="rule.id === 'account.[].success_bps' ? 10000 : Number.MAX_SAFE_INTEGER"
+      :precision="0"
+      :controls="false"
+      :disabled="disabled"
+      class="rule-value-input"
+      @update:model-value="onValueChange"
+    />
     <!-- 文本输入 -->
     <el-input
       v-else-if="needsValue"

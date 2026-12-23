@@ -3,7 +3,10 @@ package application
 import (
 	"context"
 	errors2 "errors"
-	"fmt"
+	"net/url"
+	"strings"
+	"time"
+
 	"github.com/lihongsheng/pay-gateway/plugin/payment/config"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/domain"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/domain/entity"
@@ -11,6 +14,7 @@ import (
 	"github.com/lihongsheng/pay-gateway/plugin/payment/dto/public"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/enum"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/errors"
+	"github.com/lihongsheng/payment-sdk/enum/channel"
 
 	"github.com/lihongsheng/pay-gateway/plugin/payment/log"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/repo"
@@ -18,9 +22,6 @@ import (
 	"github.com/lihongsheng/payment-sdk/enum/payment"
 
 	"go.uber.org/zap"
-
-	"net/url"
-	"time"
 )
 
 // CashierService 收银台支付
@@ -32,34 +33,35 @@ import (
 type CashierService interface {
 	Create(ctx context.Context, req *public.CashierCreateOrder) (*public.CashierCreateOrderResponse, error)
 	Payment(ctx context.Context, req *public.CashierPaymentOrder) (*public.PaymentOrderResponse, error)
+	Session(ctx context.Context, req *public.CashierQueryOrder, statusOnly bool) (*public.CashierSession, error)
 	Query(ctx context.Context, req *public.CashierQueryOrder) (*public.PaymentOrderDetail, error)
 }
 
 type cashierService struct {
-	appRepo            repo.ApplicationRepo
-	paymentAccountRepo repo.PaymentAccountRepo
-	paymentOrderRepo   repo.PaymentOrderRepo
-	eventPublisher     repo.Event
-	domainPayment      domain.PaymentService
+	appRepo          repo.ApplicationRepo
+	router           domain.Router
+	paymentOrderRepo repo.PaymentOrderRepo
+	adapters         map[channel.Channel]repo.AggregateUser
+	domainPayment    domain.PaymentService
 
 	config config.Config
 }
 
 func NewCashierService(
 	appRepo repo.ApplicationRepo,
-	paymentAccountRepo repo.PaymentAccountRepo,
+	router domain.Router,
 	paymentOrderRepo repo.PaymentOrderRepo,
-	eventPublisher repo.Event,
+	adapters map[channel.Channel]repo.AggregateUser,
 	domainPayment domain.PaymentService,
 
 	config config.Config,
 ) CashierService {
 	return &cashierService{
-		appRepo:            appRepo,
-		paymentAccountRepo: paymentAccountRepo,
-		paymentOrderRepo:   paymentOrderRepo,
-		eventPublisher:     eventPublisher,
-		domainPayment:      domainPayment,
+		appRepo:          appRepo,
+		router:           router,
+		paymentOrderRepo: paymentOrderRepo,
+		adapters:         adapters,
+		domainPayment:    domainPayment,
 
 		config: config,
 	}
@@ -69,40 +71,80 @@ func NewCashierService(
 var DefaultCashier CashierService
 
 func (s *cashierService) Query(ctx context.Context, req *public.CashierQueryOrder) (*public.PaymentOrderDetail, error) {
-	l := log.WithCtx(ctx)
-	aggregateToken, err := getAggregateToken(req.Token, s.config)
+	_, payOrder, err := loadCashierOrder(ctx, req.Token, req.OrderNo, s.config, s.appRepo, s.paymentOrderRepo)
 	if err != nil {
-		l.Error("cashierQuery", zap.Error(err), zap.Any("token", req))
 		return nil, err
-	}
-	appInfo, err := s.appRepo.GetByAppNoFormCache(ctx, aggregateToken.AppNo)
-	if err != nil {
-		l.Error("cashierQuery", zap.Error(err), zap.String("aggregateToken.AppNo", aggregateToken.AppNo))
-		return nil, errors.NewError(errors.ErrCodeInvalidParam, "token无效")
-	}
-	// 已有支付成功订单
-	payOrder, err := s.paymentOrderRepo.GetOrderWithCache(ctx, public.QueryPaymentRequest{
-		OrderNo: req.OrderNo,
-		TradeNo: "",
-		AppNo:   appInfo.AppNo,
-		MchNo:   appInfo.MchNo,
-	})
-	if err != nil && !errors2.Is(err, repo.ErrNotFound) {
-		return nil, errors.WrapError(errors.ErrCodeSysError, "系统异常扫后再试", err)
-	}
-	if payOrder == nil {
-		return nil, errors.NewError(errors.ErrPayOrderNotExist, "订单不存在")
 	}
 	return buildPaymentOrderDetail(payOrder), nil
 }
 
-func (s *cashierService) getPaymentLockKey(orderNo, appNo string) string {
-	return fmt.Sprintf(enum.CacheLockCashier, orderNo, appNo)
+func loadCashierOrder(ctx context.Context, token, no string, cfg config.Config, apps repo.ApplicationRepo, orders repo.PaymentOrderRepo) (*model.Application, *entity.PaymentOrder, error) {
+	claims, err := getAggregateToken(token, cfg)
+	if err != nil || no == "" || claims.OrderNo != no {
+		return nil, nil, errors.NewError(errors.ErrCodeInvalidParam, "收银台链接无效")
+	}
+	app, err := apps.GetByAppNoFormCache(ctx, claims.AppNo)
+	if err != nil || app == nil || app.AppNo != claims.AppNo {
+		return nil, nil, errors.NewError(errors.ErrCodeInvalidParam, "应用无效")
+	}
+	order, err := orders.GetOrderWithCache(ctx, public.QueryPaymentRequest{OrderNo: no, AppNo: app.AppNo, MchNo: app.MchNo})
+	if err != nil && !errors2.Is(err, repo.ErrNotFound) {
+		return nil, nil, errors.WrapError(errors.ErrCodeSysError, "查询订单失败", err)
+	}
+	if order == nil || order.OrderNo != no || order.AppNo != app.AppNo || order.MchNo != app.MchNo {
+		return nil, nil, errors.NewError(errors.ErrPayOrderNotExist, "订单不存在")
+	}
+	return app, order, nil
+}
+
+func (s *cashierService) Session(ctx context.Context, req *public.CashierQueryOrder, statusOnly bool) (*public.CashierSession, error) {
+	app, o, err := loadCashierOrder(ctx, req.Token, req.OrderNo, s.config, s.appRepo, s.paymentOrderRepo)
+	if err != nil {
+		return nil, err
+	}
+	result := &public.CashierSession{Merchant: app.AppName, OrderNo: o.OrderNo, Subject: o.OrderSubject, Description: o.OrderDesc,
+		Amount: public.Amount{Total: o.PaymentAmount, Currency: o.Currency}, Status: o.Status, ExpiresAt: o.TimeExpire, ServerTime: time.Now().Unix(), Methods: []payment.Payment{}}
+	if o.Status == payment.Status_Success {
+		if u, e := url.Parse(o.RedirectURL); e == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Hostname() != "" && u.User == nil && !strings.HasSuffix(u.Path, enum.PaymentSuccessPath) {
+			result.ReturnURL = o.RedirectURL
+		}
+	}
+	if statusOnly || !o.IsRetry() || o.TimeExpire <= result.ServerTime {
+		return result, nil
+	}
+	for _, method := range []payment.Payment{payment.Payment_Wechat, payment.Payment_Alipay} {
+		q := public.QueryCheckoutPaymentMethod{AppNo: app.AppNo, PaymentMethod: method, PaymentProduct: payment.PaymentProduct_JSAPI}
+		if account, e := cashierAccount(ctx, s.router, s.adapters, app, q, "", nil, &result.Amount); e == nil && account != nil {
+			result.Methods = append(result.Methods, method)
+		}
+	}
+	return result, nil
+}
+
+func cashierMethod(method payment.Payment, product payment.PaymentProduct) bool {
+	return product == payment.PaymentProduct_JSAPI && (method == payment.Payment_Wechat || method == payment.Payment_Alipay)
+}
+
+// A JSAPI driver also needs an OAuth adapter to resolve the wallet identity.
+func cashierAccount(ctx context.Context, router domain.Router, adapters map[channel.Channel]repo.AggregateUser, app *model.Application, q public.QueryCheckoutPaymentMethod, pinned string, excluded []string, amount *public.Amount) (*entity.PaymentAccount, error) {
+	if !cashierMethod(q.PaymentMethod, q.PaymentProduct) {
+		return nil, errors.NewError(errors.ErrPayChannelNotSupport, "不支持的支付方式")
+	}
+	candidates, err := router.GetAvailablePayment(ctx, &q, app)
+	if err != nil {
+		return nil, err
+	}
+	for _, account := range candidates {
+		if adapters[channel.Channel(channel.Channel_value[account.Channel])] == nil {
+			excluded = append(excluded, account.AccountNo)
+		}
+	}
+	return router.Select(ctx, app, q, pinned, excluded, amount)
 }
 
 func (s *cashierService) Create(ctx context.Context, req *public.CashierCreateOrder) (*public.CashierCreateOrderResponse, error) {
 	l := log.WithCtx(ctx)
-	l.Info("CashierCreate", zap.Any("req", req))
+	l.Info("CashierCreate", zap.String("order_no", req.Order.OrderNo))
 	if err := req.Validate(); err != nil {
 		return nil, err
 	}
@@ -126,7 +168,8 @@ func (s *cashierService) Create(ctx context.Context, req *public.CashierCreateOr
 		return nil, errors.NewError(errors.ErrPayAmountErr, "金额或币种不匹配")
 	}
 	token, err := genAggregateToken(dto.AggregateToken{
-		AppNo: appInfo.AppNo,
+		OrderNo: req.Order.OrderNo,
+		AppNo:   appInfo.AppNo,
 	}, s.config)
 	if err != nil {
 		return nil, errors.NewError(errors.ErrCodeInvalidParam, "token无效")
@@ -249,37 +292,19 @@ func (s *cashierService) buildPaymentOrder(req *public.CashierCreateOrder, app *
 
 func (s *cashierService) Payment(ctx context.Context, req *public.CashierPaymentOrder) (*public.PaymentOrderResponse, error) {
 	l := log.WithCtx(ctx)
-	l.Info("CashierPayment", zap.Any("req", req))
+	l.Info("CashierPayment", zap.String("order_no", req.OrderNo))
 	if err := req.Validate(); err != nil {
 		return nil, err
 	}
-	aggregateToken, err := getAggregateToken(req.Token, s.config)
+	appInfo, payOrder, err := loadCashierOrder(ctx, req.Token, req.OrderNo, s.config, s.appRepo, s.paymentOrderRepo)
 	if err != nil {
-		l.Error("cashierPayment", zap.Error(err), zap.Any("token", req))
-		return nil, errors.NewError(errors.ErrCodeInvalidParam, "token无效")
+		return nil, err
 	}
-	appInfo, err := s.appRepo.GetByAppNoFormCache(ctx, aggregateToken.AppNo)
-	if err != nil {
-		l.Error("cashierPayment", zap.Error(err), zap.String("aggregateToken.AppNo", aggregateToken.AppNo))
-		return nil, errors.NewError(errors.ErrCodeInvalidParam, "token无效")
+	if payOrder.IsRetry() && payOrder.TimeExpire <= time.Now().Unix() {
+		return nil, errors.NewError(errors.ErrCodeInvalidParam, "订单已过期")
 	}
-	account, err := s.paymentAccountRepo.GetByAccountNoFormCache(ctx, req.AccountNo)
-	if err != nil {
-		l.Error("cashierPayment", zap.Error(err), zap.String("req.AccountNo", req.AccountNo))
-		return nil, errors.NewError(errors.ErrCodeInvalidParam, "无效支付账号")
-	}
-	// 已有支付成功订单
-	payOrder, err := s.paymentOrderRepo.GetOrderWithCache(ctx, public.QueryPaymentRequest{
-		OrderNo: req.OrderNo,
-		TradeNo: "",
-		AppNo:   appInfo.AppNo,
-		MchNo:   appInfo.MchNo,
-	})
-	if err != nil && !errors2.Is(err, repo.ErrNotFound) {
-		return nil, errors.WrapError(errors.ErrCodeSysError, "系统异常扫后再试", err)
-	}
-	if payOrder == nil {
-		return nil, errors.NewError(errors.ErrPayOrderNotExist, "订单不存在")
+	if !cashierMethod(req.PaymentMethod, req.PaymentProduct) {
+		return nil, errors.NewError(errors.ErrPayChannelNotSupport, "不支持的支付方式")
 	}
 	if payOrder.IsConfirmed() {
 		return &public.PaymentOrderResponse{
@@ -294,13 +319,14 @@ func (s *cashierService) Payment(ctx context.Context, req *public.CashierPayment
 			RedirectURL: payOrder.RedirectURL,
 		}, nil
 	}
-	callbackUrl, err := getSelfCallbackUrl(appInfo, account, req.OrderNo, enum.PaymentNotify, s.config)
+	result, _, err := s.domainPayment.Payment(ctx, payOrder, s.buildPayment(appInfo, payOrder, req), appInfo, func(account *entity.PaymentAccount) (string, error) {
+		if s.adapters[channel.Channel(channel.Channel_value[account.Channel])] == nil {
+			return "", errors.NewError(errors.ErrPayChannelNotSupport, "不支持的支付渠道")
+		}
+		return getSelfCallbackUrl(appInfo, account, req.OrderNo, enum.PaymentNotify, s.config)
+	})
 	if err != nil {
-		return nil, err
-	}
-	result, _, err := s.domainPayment.Payment(ctx, payOrder, s.buildPayment(appInfo, payOrder, req), appInfo, account, callbackUrl)
-	if err != nil {
-		l.Error("cashierPayment", zap.Error(err), zap.Any("req.AccountNo", req))
+		l.Error("cashierPayment", zap.Error(err), zap.String("order_no", req.OrderNo))
 		return nil, err
 	}
 	return result, nil
@@ -314,8 +340,8 @@ func (s *cashierService) buildPayment(app *model.Application, payOrder *entity.P
 				Total:    payOrder.PaymentAmount,
 				Currency: payOrder.Currency,
 			},
-			Subject:  app.PaymentTitle,
-			Desc:     app.PaymentTitle,
+			Subject:  payOrder.OrderSubject,
+			Desc:     payOrder.OrderDesc,
 			CreateAt: time.Now(),
 		},
 		Payer: public.Payer{

@@ -602,6 +602,82 @@ definitions:
       reason:
         type: string
     type: object
+  github_com_lihongsheng_pay-gateway_plugin_payment_dto_public.Amount:
+    properties:
+      currency:
+        type: string
+      total:
+        description: 分单位，一元为100
+        type: integer
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_payment_dto_public.CashierSession:
+    properties:
+      amount:
+        $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_payment_dto_public.Amount'
+      description:
+        type: string
+      expires_at:
+        type: integer
+      merchant:
+        type: string
+      methods:
+        items:
+          $ref: '#/definitions/payment.Payment'
+        type: array
+      order_no:
+        type: string
+      return_url:
+        type: string
+      server_time:
+        type: integer
+      status:
+        $ref: '#/definitions/payment.Status'
+      subject:
+        type: string
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_risk_domain_entity.Policy:
+    properties:
+      app:
+        type: string
+      definition:
+        type: object
+      enabled:
+        type: boolean
+      id:
+        type: integer
+      merchant:
+        type: string
+      name:
+        type: string
+      version:
+        type: integer
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_risk_dto.Review:
+    properties:
+      id:
+        type: integer
+      status:
+        enum:
+        - approved
+        - rejected
+        type: string
+    required:
+    - id
+    - status
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_risk_dto.Toggle:
+    properties:
+      enabled:
+        type: boolean
+      id:
+        type: integer
+      version:
+        type: integer
+    required:
+    - enabled
+    - id
+    - version
+    type: object
   github_com_lihongsheng_pay-gateway_plugin_routing_dto.AttributeOption:
     properties:
       label:
@@ -679,6 +755,10 @@ definitions:
       appNo:
         description: 应用编号
         type: string
+      engine:
+        type: string
+      engineVersion:
+        type: string
       id:
         description: 编辑时传入
         type: integer
@@ -702,6 +782,8 @@ definitions:
         additionalProperties: {}
         description: QueryBuilder 规则 JSON
         type: object
+      schemaVersion:
+        type: integer
     required:
     - ruleAttribute
     - ruleName
@@ -727,6 +809,10 @@ definitions:
         type: string
       createTime:
         type: string
+      engine:
+        type: string
+      engineVersion:
+        type: string
       id:
         type: integer
       mchNo:
@@ -748,6 +834,8 @@ definitions:
       rules:
         additionalProperties: {}
         type: object
+      schemaVersion:
+        type: integer
       updateTime:
         type: string
     type: object
@@ -801,6 +889,15 @@ definitions:
         items:
           $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.ConditionLogicDefinition'
         type: array
+      definitionSchema:
+        additionalProperties: {}
+        type: object
+      engineVersion:
+        type: string
+      engines:
+        items:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.OptionItem'
+        type: array
       fields:
         items:
           $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.FieldDefinition'
@@ -817,6 +914,12 @@ definitions:
         items:
           $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.StatusOption'
         type: array
+      runtimeFields:
+        items:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.FieldDefinition'
+        type: array
+      schemaVersion:
+        type: integer
     type: object
   github_com_lihongsheng_pay-gateway_plugin_routing_dto.StatusOption:
     properties:
@@ -894,6 +997,17 @@ definitions:
       x-ui:
         $ref: '#/definitions/schemaform.UISchema'
     type: object
+  payment.Payment:
+    enum:
+    - 0
+    - 1
+    - 2
+    format: int32
+    type: integer
+    x-enum-varnames:
+    - Payment_Payment_UNKNOWN
+    - Payment_Alipay
+    - Payment_Wechat
   payment.Status:
     enum:
     - 0
@@ -2076,6 +2190,126 @@ paths:
       summary: 查询订单列表
       tags:
       - 支付管理
+  /private/v1/plugin/risk/case/review:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 操作参数
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_risk_dto.Review'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 处理待复核订单
+      tags:
+      - Risk
+  /private/v1/plugin/risk/case/search:
+    get:
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 订单、商户或应用编号
+        in: query
+        name: keyword
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 查询风控记录
+      tags:
+      - Risk
+  /private/v1/plugin/risk/rule:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 操作参数
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_risk_domain_entity.Policy'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 保存风控规则
+      tags:
+      - Risk
+  /private/v1/plugin/risk/rule/search:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 查询风控规则
+      tags:
+      - Risk
+  /private/v1/plugin/risk/rule/status:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 操作参数
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_risk_dto.Toggle'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 启停风控规则
+      tags:
+      - Risk
+  /private/v1/plugin/risk/schema:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+      security:
+      - BearerAuth: []
+      summary: 查询风控字段及应用
+      tags:
+      - Risk
   /private/v1/plugin/routing/rule:
     get:
       parameters:
@@ -2815,6 +3049,36 @@ paths:
       summary: 用户列表
       tags:
       - 用户管理
+  /public/v1/cashier/session:
+    get:
+      parameters:
+      - description: 订单令牌
+        in: query
+        name: token
+        required: true
+        type: string
+      - description: 商户订单号
+        in: query
+        name: order_no
+        required: true
+        type: string
+      - description: 跳过支付方式筛选
+        in: query
+        name: status_only
+        type: boolean
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_payment_dto_public.CashierSession'
+              type: object
+      summary: 获取收银台订单、可用钱包和支付状态
+      tags:
+      - 收银台
 securityDefinitions:
   BearerAuth:
     in: header

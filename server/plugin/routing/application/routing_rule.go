@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/lihongsheng/pay-gateway/plugin/routing/domain"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/domain/entity"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/dto"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/enum"
@@ -30,18 +29,14 @@ type RoutingRuleService interface {
 }
 
 type routingRuleService struct {
-	accounts      repo.AccountReader
-	ruleRepo      repo.RoutingRuleRepo
-	ruleEngine    *domain.RuleEngine
-	schemaService *domain.RuleSchemaService
+	accounts repo.AccountReader
+	ruleRepo repo.RoutingRuleRepo
 }
 
 // NewRoutingRuleService 创建路由规则服务
-func NewRoutingRuleService(accounts repo.AccountReader, ruleRepo repo.RoutingRuleRepo, ruleEngine *domain.RuleEngine, schemaService *domain.RuleSchemaService) RoutingRuleService {
+func NewRoutingRuleService(accounts repo.AccountReader, ruleRepo repo.RoutingRuleRepo) RoutingRuleService {
 	return &routingRuleService{
 		accounts: accounts, ruleRepo: ruleRepo,
-		ruleEngine:    ruleEngine,
-		schemaService: schemaService,
 	}
 }
 
@@ -117,6 +112,7 @@ func (s *routingRuleService) Create(ctx context.Context, req *dto.RoutingRuleCre
 	}
 
 	rule := &entity.Rule{
+		Engine: req.Engine, EngineVersion: req.EngineVersion, SchemaVersion: req.SchemaVersion,
 		RuleNo:             ruleNo,
 		MchNo:              req.MchNo,
 		AppNo:              req.AppNo,
@@ -169,6 +165,7 @@ func (s *routingRuleService) Update(ctx context.Context, req *dto.RoutingRuleCre
 		return "", errors.New("规则属性值序列化失败")
 	}
 
+	existing.Engine, existing.EngineVersion, existing.SchemaVersion = req.Engine, req.EngineVersion, req.SchemaVersion
 	existing.MchNo = req.MchNo
 	existing.AppNo = req.AppNo
 	existing.RuleName = req.RuleName
@@ -202,6 +199,14 @@ func (s *routingRuleService) ToggleStatus(ctx context.Context, req *dto.RoutingR
 		return nil
 	}
 
+	if targetStatus == enum.RuleStatusActive {
+		if existing.Engine == "legacy" {
+			return errors.New("请先编辑旧规则并选择执行引擎")
+		}
+		if _, err := compileRule(existing); err != nil {
+			return err
+		}
+	}
 	return s.ruleRepo.UpdateStatus(ctx, req.ID, targetStatus)
 }
 
@@ -248,10 +253,17 @@ func (s *routingRuleService) validateRule(ctx context.Context, req *dto.RoutingR
 	}
 
 	// 校验规则 JSON 结构
-	if req.Rules != nil {
-		if err := s.ruleEngine.Validate(req.Rules, 0); err != nil {
-			return fmt.Errorf("规则校验失败: %s", err.Error())
+	if req.Engine == "" {
+		if req.ID > 0 {
+			return errors.New("编辑规则时请明确选择引擎")
 		}
+		req.Engine = "builtin"
+	}
+	if req.Engine == "legacy" {
+		return errors.New("请先选择可用的规则引擎")
+	}
+	if req.Rules == nil {
+		return errors.New("请填写规则条件")
 	}
 
 	// 单商户规则必须指定账号
@@ -265,13 +277,13 @@ func (s *routingRuleService) validateRule(ctx context.Context, req *dto.RoutingR
 		}
 		for _, a := range accounts {
 			if a.AccountNo == req.Actions[0].PaypalAccountNo {
-				return nil
+				return validateEngine(req)
 			}
 		}
 		return errors.New("收单账号不可用")
 	}
 
-	return nil
+	return validateEngine(req)
 }
 
 // buildRuleAttributeValue 从请求构建规则属性值
@@ -295,6 +307,7 @@ func (s *routingRuleService) buildRuleAttributeValue(req *dto.RoutingRuleCreateR
 // toResponse 将数据库模型转换为前端响应格式
 func toResponse(m *entity.Rule) *dto.RoutingRuleResponse {
 	resp := &dto.RoutingRuleResponse{
+		Engine: m.Engine, EngineVersion: m.EngineVersion, SchemaVersion: m.SchemaVersion,
 		ID:            m.ID,
 		RuleNo:        m.RuleNo,
 		MchNo:         m.MchNo,

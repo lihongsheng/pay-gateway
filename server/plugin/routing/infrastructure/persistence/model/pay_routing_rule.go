@@ -9,11 +9,14 @@ const TableNamePayRoutingRule = "pay_routing_rule"
 
 // PayRoutingRule 路由规则
 type PayRoutingRule struct {
+	Engine             string                    `gorm:"size:24;not null;default:legacy"`
+	EngineVersion      string                    `gorm:"size:16;not null;default:v1"`
+	SchemaVersion      int                       `gorm:"not null;default:0"`
 	ID                 int64                     `gorm:"column:id;type:bigint;primaryKey;autoIncrement:true" json:"id"`
 	RuleNo             string                    `gorm:"column:rule_no;type:varchar(32);not null;uniqueIndex;comment:规则编号" json:"rule_no"`                             // 规则编号
 	RuleName           string                    `gorm:"column:rule_name;type:varchar(128);not null;comment:规则名称" json:"rule_name"`                                    // 规则名称
 	RuleDesc           string                    `gorm:"column:rule_desc;type:text;comment:规则描述" json:"rule_desc"`                                                     // 规则描述
-	RuleStatus         enum.RuleStatus           `gorm:"column:rule_status;type:int;not null;default:1;comment:1激活 2未激活" json:"rule_status"`                           // 规则状态
+	RuleStatus         enum.RuleStatus           `gorm:"column:rule_status;type:int;not null;default:1;comment:1未激活 2激活" json:"rule_status"`                           // 规则状态
 	RuleAttribute      string                    `gorm:"column:rule_attribute;type:varchar(32);not null;comment:single_merchant/multi_merchant" json:"rule_attribute"` // 规则属性
 	ConditionLogic     string                    `gorm:"column:condition_logic;type:varchar(16);not null;default:AND;comment:条件逻辑" json:"condition_logic"`             // 条件逻辑
 	RuleJSON           string                    `gorm:"column:rule_json;type:json;comment:嵌套规则JSON（QueryBuilder格式）" json:"rule_json"`                                 // 嵌套规则JSON

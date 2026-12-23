@@ -9,6 +9,10 @@ export default defineConfig(({ mode }) => {
   const proxyTarget = env.VITE_API_TARGET || 'http://127.0.0.1:8989'
   const outDir = "dist"
   const rollupOptions = {
+    input: {
+      admin: path.resolve(__dirname, 'index.html'),
+      cashier: path.resolve(__dirname, 'payment/web/public/cashier.html')
+    },
     output: {
       entryFileNames: 'assets/087AC4D233B64EB0[name].[hash].js',
       chunkFileNames: 'assets/087AC4D233B64EB0[name].[hash].js',
@@ -17,6 +21,11 @@ export default defineConfig(({ mode }) => {
   }
   return {
     plugins: [vue()],
+    experimental: {
+      renderBuiltUrl(filename, { hostId }) {
+        if (hostId.endsWith('cashier.html')) return '../../../' + filename
+      }
+    },
     resolve: {
       alias: { '@': path.resolve(__dirname, 'src') }
     },

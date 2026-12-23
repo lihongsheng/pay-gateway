@@ -32,11 +32,11 @@ func Init(svc *svc.ServiceContext, domain *domain.ServiceGroup, config config.Co
 		PaymentAccount:          service.NewPaymentAccountService(svc.AppRepo, svc.MchRepo, svc.PaymentAccountRepo, svc.Unit, svc.Channels),
 		PaymentService:          service.NewPaymentService(infrastructure.Notify, svc.Locks, svc.Channels, svc.PaymentOrderRepo, svc.PaymentAccountRepo, svc.AppRepo, svc.NotifyRepo, svc.Event, domain, svc.Config),
 		RefundService:           service.NewRefundService(infrastructure.Notify, svc.Locks, svc.Channels, svc.PaymentOrderRepo, svc.RefundRepo, svc.AppRepo, svc.NotifyRepo, svc.Event, domain, svc.Config),
-		Aggregate:               service.NewAggregateService(svc.AppRepo, svc.PaymentAccountRepo, svc.AggregateAdapter, svc.Event, domain.PaymentService, domain.Router, config),
+		Aggregate:               service.NewAggregateService(svc.AppRepo, svc.PaymentOrderRepo, svc.PaymentAccountRepo, svc.AggregateAdapter, svc.Event, domain.PaymentService, domain.Router, config),
 		TradeOrderService:       service.NewTradeOrderService(svc.PaymentOrderRepo, svc.MchRepo, svc.AppRepo, svc.PaymentAccountRepo),
 		TradeRefundService:      service.NewTradeRefundService(svc.PaymentOrderRepo, svc.RefundRepo, svc.AppRepo, svc.MchRepo, svc.PaymentAccountRepo, domain.RefundService),
 		RouterStatisticsService: service.NewRouterStatisticsService(svc.RouterRepo),
 		TradeStatisticsService:  service.NewTradeStatisticsService(svc.Unit, svc.MchRepo, svc.AppRepo, svc.PaymentAccountRepo, svc.PaymentOrderRepo, svc.TradeStatisticsRepo, svc.EventRecordRepo, svc.StatisticsRepo),
-		CashierService:          service.NewCashierService(svc.AppRepo, svc.PaymentAccountRepo, svc.PaymentOrderRepo, svc.Event, domain.PaymentService, svc.Config),
+		CashierService:          service.NewCashierService(svc.AppRepo, domain.Router, svc.PaymentOrderRepo, svc.AggregateAdapter, domain.PaymentService, svc.Config),
 	}
 }

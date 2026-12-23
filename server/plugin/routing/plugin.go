@@ -12,6 +12,7 @@ import (
 	"github.com/lihongsheng/pay-gateway/plugin/routing/domain"
 	routingRepo "github.com/lihongsheng/pay-gateway/plugin/routing/infrastructure/persistence"
 	routingModel "github.com/lihongsheng/pay-gateway/plugin/routing/infrastructure/persistence/model"
+	"github.com/lihongsheng/pay-gateway/shared/rules"
 	"gorm.io/gorm"
 )
 
@@ -81,13 +82,12 @@ func (p) RegisterRoute(private *gin.RouterGroup) {
 func (p) InitServices(ctx plugin.InitContext) error {
 	// 创建 domain 服务
 	schemaService := domain.NewRuleSchemaService()
-	ruleEngine := domain.NewRuleEngine(schemaService)
 
 	// 创建 repo 层
 	ruleRepo := routingRepo.NewRoutingRuleRepo(ctx.DB)
 
 	directory, _ := plugin.Resolve[contract.Accounts](ctx)
-	ruleService := service.NewRoutingRuleService(routingRepo.Accounts{DB: ctx.DB, Directory: directory}, ruleRepo, ruleEngine, schemaService)
+	ruleService := service.NewRoutingRuleService(routingRepo.Accounts{DB: ctx.DB, Directory: directory}, ruleRepo)
 
 	// 初始化 API 层
 	routingApi.InitAPI(ruleService, schemaService)
@@ -101,4 +101,8 @@ func (p) SeedTable(db *gorm.DB) error {
 
 func init() {
 	plugin.Register(p{})
+}
+
+func (p) Provide(ctx plugin.InitContext) error {
+	return plugin.Provide[rules.Router](ctx, &service.Router{Source: routingRepo.NewRoutingRuleRepo(ctx.DB)})
 }

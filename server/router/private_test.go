@@ -12,6 +12,7 @@ import (
 	"github.com/lihongsheng/pay-gateway/model/system"
 	_ "github.com/lihongsheng/pay-gateway/plugin/example"
 	_ "github.com/lihongsheng/pay-gateway/plugin/payment"
+	_ "github.com/lihongsheng/pay-gateway/plugin/risk"
 	_ "github.com/lihongsheng/pay-gateway/plugin/routing"
 	serviceBase "github.com/lihongsheng/pay-gateway/service/base"
 	"github.com/lihongsheng/pay-gateway/utils/casbin"

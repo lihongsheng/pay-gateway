@@ -1,8 +1,10 @@
 package domain
 
 import (
+	"encoding/json"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/dto"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/enum"
+	"github.com/lihongsheng/pay-gateway/shared/rules"
 )
 
 // RuleSchemaService 规则 schema 服务，供前端 QueryBuilder 使用
@@ -15,7 +17,22 @@ func NewRuleSchemaService() *RuleSchemaService {
 
 // GetSchema 返回完整的规则 schema 定义
 func (s *RuleSchemaService) GetSchema() *dto.RuleSchema {
+	var definition map[string]any
+	if err := json.Unmarshal(rules.Schema(), &definition); err != nil {
+		panic(err)
+	}
+	numeric := func(id, label string) dto.FieldDefinition {
+		return dto.FieldDefinition{ID: id, Label: label, Type: "integer", Input: "text", Operators: []string{"equal", "not_equal", "less", "less_or_equal", "greater", "greater_or_equal"}, Validation: &dto.FieldValidation{Min: ptrFloat64(0), Step: ptrFloat64(1)}}
+	}
 	return &dto.RuleSchema{
+		Engines:       []dto.OptionItem{{Label: "内置规则引擎", Value: "builtin"}, {Label: "Expr", Value: "expr"}, {Label: "Grule", Value: "grule"}},
+		SchemaVersion: 1, EngineVersion: "v1", DefinitionSchema: definition,
+		RuntimeFields: []dto.FieldDefinition{
+			{ID: "currency", Label: "支付币种", Type: "string", Input: "select", Operators: []string{"equal", "not_equal", "in", "not_in"}, Values: currencies()},
+			numeric("order_amount_minor", "订单金额（最小货币单位）"),
+			numeric("account.[].day_order", "账户今日请求数"),
+			numeric("account.[].success_bps", "今日成功率（基点）"),
+		},
 		Fields:               s.GetFieldDefinitions(),
 		Operators:            s.GetOperatorDefinitions(),
 		Conditions:           s.GetConditionDefinitions(),

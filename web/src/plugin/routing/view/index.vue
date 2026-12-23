@@ -79,7 +79,14 @@
           </template>
         </el-table-column>
         <el-table-column prop="ruleDesc" label="规则描述" min-width="220" />
-        <el-table-column prop="priority" label="优先级" width="90" align="center" />
+        <el-table-column label="执行引擎" width="142">
+            <template #default="{ row }">
+              <el-tag :type="row.engine === 'legacy' ? 'info' : 'primary'" effect="plain">
+                {{ row.engine === 'legacy' ? '旧规则 · 未执行' : row.engine + ' / ' + row.engineVersion }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="priority" label="优先级" width="90" align="center" />
         <el-table-column prop="createTime" label="创建时间" width="180" align="center" />
         <el-table-column label="操作" width="150" align="center" fixed="right">
           <template #default="{ row }">

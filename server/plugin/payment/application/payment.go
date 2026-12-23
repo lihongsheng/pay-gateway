@@ -368,36 +368,16 @@ func (s *paymentService) Payment(ctx context.Context, req *public.PaymentOrder, 
 	if err != nil {
 		return nil, errors.WrapError(errors.ErrAppNotExist, "应用不存在", err)
 	}
-	var account *entity.PaymentAccount
 	req.MchNo = appInfo.MchNo
 	if req.RequestID == "" {
 		req.RequestID = requestID
 	}
-	if req.AccountNo != "" {
-		account, err = s.paymentAccountRepo.GetByAccountNoFormCache(ctx, req.AccountNo)
-		if err != nil {
-			return nil, errors.WrapError(errors.ErrPayChannelNotSupport, "未找到支持的支付渠道", err)
-		}
-	} else {
-		// 微信或者支付宝 open 和支付渠道 accountNo 对应
-		if appInfo.MultiChannel == enum2.MultiChannel_Enable {
-			return nil, errors.NewError(errors.ErrPayChannelNotSupport, "多渠道模式下请指定支付渠道")
-		}
-		accounts, err := s.domain.Router.GetAvailablePayment(ctx, &public.QueryCheckoutPaymentMethod{
-			PaymentMethod:  req.PaymentMethod,
-			PaymentProduct: req.PaymentProduct,
-			AppNo:          req.AppNo,
-		}, appInfo)
-		if err != nil {
-			return nil, errors.WrapError(errors.ErrPayChannelNotSupport, "未找到支持的支付渠道", err)
-		}
-		account = accounts[0]
+	if req.AccountNo == "" && appInfo.MultiChannel == enum2.MultiChannel_Enable {
+		return nil, errors.NewError(errors.ErrPayChannelNotSupport, "多渠道模式下请指定支付渠道")
 	}
-	callbackUrl, err := getSelfCallbackUrl(appInfo, account, req.Order.OrderNo, enum2.PaymentNotify, s.config)
-	if err != nil {
-		return nil, err
-	}
-	result, _, err := s.domain.PaymentService.Payment(ctx, nil, req, appInfo, account, callbackUrl)
+	result, _, err := s.domain.PaymentService.Payment(ctx, nil, req, appInfo, func(account *entity.PaymentAccount) (string, error) {
+		return getSelfCallbackUrl(appInfo, account, req.Order.OrderNo, enum2.PaymentNotify, s.config)
+	})
 	if err != nil {
 		l.Error("GetUserOpenID", zap.Error(err), zap.Any("req", req))
 		return nil, err

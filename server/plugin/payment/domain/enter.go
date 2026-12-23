@@ -3,9 +3,12 @@ package domain
 import (
 	"github.com/lihongsheng/pay-gateway/plugin/payment/config"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/repo"
+	"github.com/lihongsheng/pay-gateway/shared/rules"
 )
 
 type Dependencies struct {
+	Risk               rules.RiskGate
+	Policy             rules.Router
 	PaymentOrderRepo   repo.PaymentOrderRepo
 	RefundRepo         repo.RefundRepo
 	PaymentAccountRepo repo.PaymentAccountRepo
@@ -21,5 +24,6 @@ type ServiceGroup struct {
 }
 
 func NewServiceGroup(d Dependencies) *ServiceGroup {
-	return &ServiceGroup{PaymentService: NewPaymentService(d), RefundService: NewRefundService(d), Router: NewRouterService(d.PaymentAccountRepo, d.RouterRepo, d.Channels)}
+	router := NewRouterService(d.PaymentAccountRepo, d.RouterRepo, d.Channels, d.Policy)
+	return &ServiceGroup{PaymentService: NewPaymentService(d, router), RefundService: NewRefundService(d), Router: router}
 }

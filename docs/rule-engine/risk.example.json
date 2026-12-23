@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "engine": "grule",
+  "engineVersion": "v1",
+  "scene": "risk",
+  "rules": {
+    "condition": "AND",
+    "rules": [
+      {
+        "id": "risk.failed_10m",
+        "operator": "greater_or_equal",
+        "value": 5
+      }
+    ]
+  },
+  "action": {
+    "type": "review",
+    "reason": "HIGH_FAILURE_COUNT"
+  }
+}

@@ -40,7 +40,7 @@ func (s *routerStatisticsService) HandleUserLimitEvent(ctx context.Context, even
 		UserLimit:     1,
 	}
 	err := s.routerRepo.Save(ctx, statics)
-	if err != nil {
+	if err == nil {
 		cacheErr := s.routerRepo.UpdateCache(ctx, event.AppNo, event.CreateAt)
 		if cacheErr != nil {
 			log.WithCtx(ctx).Error("更新路由统计缓存失败", zap.Error(cacheErr), zap.String("appNO", event.AppNo), zap.String("date", event.CreateAt.Format("2006-01-02")))
@@ -56,14 +56,7 @@ func (s *routerStatisticsService) HandlePaymentEvent(ctx context.Context, event 
 		return nil
 	}
 	statics := s.buildStatistic(event)
-	err := s.routerRepo.SaveEvent(ctx, statics, event.EventId, event.EventType)
-	if err != nil {
-		cacheErr := s.routerRepo.UpdateCache(ctx, event.AppNo, event.CreateAt)
-		if cacheErr != nil {
-			log.WithCtx(ctx).Error("更新路由统计缓存失败", zap.Error(cacheErr), zap.String("appNO", event.AppNo), zap.String("date", event.CreateAt.Format("2006-01-02")))
-		}
-	}
-	return err
+	return s.routerRepo.SaveEvent(ctx, statics, event.EventId, event.EventType)
 }
 
 func (s *routerStatisticsService) buildStatistic(event *event2.PaymentOrderStatusEvent) *model.RouterAccountStatistic {

@@ -1656,6 +1656,206 @@ const docTemplate = `{
                 }
             }
         },
+        "/private/v1/plugin/risk/case/review": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Risk"
+                ],
+                "summary": "处理待复核订单",
+                "parameters": [
+                    {
+                        "description": "操作参数",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_risk_dto.Review"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/private/v1/plugin/risk/case/search": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Risk"
+                ],
+                "summary": "查询风控记录",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "订单、商户或应用编号",
+                        "name": "keyword",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/private/v1/plugin/risk/rule": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Risk"
+                ],
+                "summary": "保存风控规则",
+                "parameters": [
+                    {
+                        "description": "操作参数",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_risk_domain_entity.Policy"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/private/v1/plugin/risk/rule/search": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Risk"
+                ],
+                "summary": "查询风控规则",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/private/v1/plugin/risk/rule/status": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Risk"
+                ],
+                "summary": "启停风控规则",
+                "parameters": [
+                    {
+                        "description": "操作参数",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_risk_dto.Toggle"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/private/v1/plugin/risk/schema": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Risk"
+                ],
+                "summary": "查询风控字段及应用",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body"
+                        }
+                    }
+                }
+            }
+        },
         "/private/v1/plugin/routing/rule": {
             "get": {
                 "security": [
@@ -2923,6 +3123,56 @@ const docTemplate = `{
                     }
                 }
             }
+        },
+        "/public/v1/cashier/session": {
+            "get": {
+                "tags": [
+                    "收银台"
+                ],
+                "summary": "获取收银台订单、可用钱包和支付状态",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "订单令牌",
+                        "name": "token",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "商户订单号",
+                        "name": "order_no",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "跳过支付方式筛选",
+                        "name": "status_only",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_utils_response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_payment_dto_public.CashierSession"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
@@ -3818,6 +4068,120 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_lihongsheng_pay-gateway_plugin_payment_dto_public.Amount": {
+            "type": "object",
+            "properties": {
+                "currency": {
+                    "type": "string"
+                },
+                "total": {
+                    "description": "分单位，一元为100",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_lihongsheng_pay-gateway_plugin_payment_dto_public.CashierSession": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_payment_dto_public.Amount"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "integer"
+                },
+                "merchant": {
+                    "type": "string"
+                },
+                "methods": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/payment.Payment"
+                    }
+                },
+                "order_no": {
+                    "type": "string"
+                },
+                "return_url": {
+                    "type": "string"
+                },
+                "server_time": {
+                    "type": "integer"
+                },
+                "status": {
+                    "$ref": "#/definitions/payment.Status"
+                },
+                "subject": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_lihongsheng_pay-gateway_plugin_risk_domain_entity.Policy": {
+            "type": "object",
+            "properties": {
+                "app": {
+                    "type": "string"
+                },
+                "definition": {
+                    "type": "object"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "merchant": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_lihongsheng_pay-gateway_plugin_risk_dto.Review": {
+            "type": "object",
+            "required": [
+                "id",
+                "status"
+            ],
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "approved",
+                        "rejected"
+                    ]
+                }
+            }
+        },
+        "github_com_lihongsheng_pay-gateway_plugin_risk_dto.Toggle": {
+            "type": "object",
+            "required": [
+                "enabled",
+                "id",
+                "version"
+            ],
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "version": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_lihongsheng_pay-gateway_plugin_routing_dto.AttributeOption": {
             "type": "object",
             "properties": {
@@ -3939,6 +4303,12 @@ const docTemplate = `{
                     "description": "应用编号",
                     "type": "string"
                 },
+                "engine": {
+                    "type": "string"
+                },
+                "engineVersion": {
+                    "type": "string"
+                },
                 "id": {
                     "description": "编辑时传入",
                     "type": "integer"
@@ -3968,6 +4338,9 @@ const docTemplate = `{
                     "description": "QueryBuilder 规则 JSON",
                     "type": "object",
                     "additionalProperties": {}
+                },
+                "schemaVersion": {
+                    "type": "integer"
                 }
             }
         },
@@ -4003,6 +4376,12 @@ const docTemplate = `{
                 "createTime": {
                     "type": "string"
                 },
+                "engine": {
+                    "type": "string"
+                },
+                "engineVersion": {
+                    "type": "string"
+                },
                 "id": {
                     "type": "integer"
                 },
@@ -4032,6 +4411,9 @@ const docTemplate = `{
                 "rules": {
                     "type": "object",
                     "additionalProperties": {}
+                },
+                "schemaVersion": {
+                    "type": "integer"
                 },
                 "updateTime": {
                     "type": "string"
@@ -4109,6 +4491,19 @@ const docTemplate = `{
                         "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.ConditionLogicDefinition"
                     }
                 },
+                "definitionSchema": {
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "engineVersion": {
+                    "type": "string"
+                },
+                "engines": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.OptionItem"
+                    }
+                },
                 "fields": {
                     "type": "array",
                     "items": {
@@ -4132,6 +4527,15 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.StatusOption"
                     }
+                },
+                "runtimeFields": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.FieldDefinition"
+                    }
+                },
+                "schemaVersion": {
+                    "type": "integer"
                 }
             }
         },
@@ -4247,6 +4651,20 @@ const docTemplate = `{
                     "$ref": "#/definitions/schemaform.UISchema"
                 }
             }
+        },
+        "payment.Payment": {
+            "type": "integer",
+            "format": "int32",
+            "enum": [
+                0,
+                1,
+                2
+            ],
+            "x-enum-varnames": [
+                "Payment_Payment_UNKNOWN",
+                "Payment_Alipay",
+                "Payment_Wechat"
+            ]
         },
         "payment.Status": {
             "type": "integer",

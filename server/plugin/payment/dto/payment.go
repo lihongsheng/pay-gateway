@@ -9,7 +9,8 @@ type RouterPaymentMethod struct {
 }
 
 type AggregateToken struct {
+	OrderNo   string `json:"o,omitempty"`
 	AppNo     string `json:"a,omitempty"`
 	CreatedAt int64  `json:"c,omitempty"`
-//	AccountNo string `json:"ao"`
+	// AccountNo string `json:"ao"`
 }

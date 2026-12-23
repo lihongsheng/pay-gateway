@@ -151,8 +151,22 @@ func SaveRoutingRule(c *gin.Context) {
 	}
 	if mchNo != "" {
 		req.MchNo = mchNo
+		// Only platform operators can change the engine of an existing policy.
+		expected := "builtin"
+		if req.ID > 0 {
+			current, err := ruleService.GetByID(c.Request.Context(), req.ID, mchNo)
+			if err != nil {
+				response.Fail(c, "规则不可用")
+				return
+			}
+			expected = current.Engine
+		}
+		if req.Engine != "" && req.Engine != expected {
+			response.Fail(c, "仅平台可切换引擎")
+			return
+		}
+		req.Engine = expected
 	}
-
 	var msg string
 	var err error
 	if req.ID > 0 {

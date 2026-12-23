@@ -28,3 +28,7 @@ type RoutingRuleRepo interface {
 type AccountReader interface {
 	Available(ctx context.Context, mchNo, appNo string, exceptRule int64) ([]dto.AvailableAccount, error)
 }
+
+type ActiveRules interface {
+	Active(ctx context.Context, merchant, app string) ([]*entity.Rule, error)
+}

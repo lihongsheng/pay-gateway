@@ -26,7 +26,7 @@ func (r *readerStub) Available(_ context.Context, m, a string, id int64) ([]dto.
 func TestScopedAccounts(t *testing.T) {
 	ctx := context.Background()
 	reader := &readerStub{}
-	svc := NewRoutingRuleService(reader, rulesStub{}, nil, nil)
+	svc := NewRoutingRuleService(reader, rulesStub{})
 	if _, err := svc.ListAvailableSingleAccounts(ctx, 1, "other", "a"); err == nil {
 		t.Fatal("foreign rule accepted")
 	}

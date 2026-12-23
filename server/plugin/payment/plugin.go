@@ -2,6 +2,7 @@
 package payment
 
 import (
+	"fmt"
 	"github.com/gin-gonic/gin"
 	"github.com/lihongsheng/pay-gateway/enum"
 	"github.com/lihongsheng/pay-gateway/model/system"
@@ -14,6 +15,7 @@ import (
 	payMiddleware "github.com/lihongsheng/pay-gateway/plugin/payment/middleware"
 	payModel "github.com/lihongsheng/pay-gateway/plugin/payment/repo/model"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/svc"
+	"github.com/lihongsheng/pay-gateway/shared/rules"
 	"gorm.io/gorm"
 )
 
@@ -233,6 +235,7 @@ func (p) RegisterPublicRoutes(public *gin.RouterGroup) {
 	public.POST("notify/refund/:channel/:mchNo/:appNo/:tradeNo", payApi.RefundCallback)
 	// 收银台支付
 	public.POST("cashier/payment", payApi.CashierPayment)
+	public.GET("cashier/session", payApi.CashierSession)
 	public.GET("cashier/query", payApi.CashierQuery)
 	public.GET("cashier/redirect", payApi.CashierRedirectUrl)
 	// 需要验签的公共路由
@@ -251,7 +254,12 @@ func (p) InitServices(ctx plugin.InitContext) error {
 		return err
 	}
 	svcApp := svc.NewServiceContext(ctx.DB, ctx.Redis, ctx.Publisher, ctx.Config.Plugin.PaymentConfig)
-	domainService := domain.NewServiceGroup(domain.Dependencies{PaymentOrderRepo: svcApp.PaymentOrderRepo, PaymentAccountRepo: svcApp.PaymentAccountRepo, RefundRepo: svcApp.RefundRepo, RouterRepo: svcApp.RouterRepo, Channels: svcApp.Channels, Config: svcApp.Config, Test: ctx.Config.Env.IsTest()})
+	policy, _ := plugin.Resolve[rules.Router](ctx)
+	risk, ok := plugin.Resolve[rules.RiskGate](ctx)
+	if !ok {
+		return fmt.Errorf("risk gate unavailable")
+	}
+	domainService := domain.NewServiceGroup(domain.Dependencies{Risk: risk, Policy: policy, PaymentOrderRepo: svcApp.PaymentOrderRepo, PaymentAccountRepo: svcApp.PaymentAccountRepo, RefundRepo: svcApp.RefundRepo, RouterRepo: svcApp.RouterRepo, Channels: svcApp.Channels, Config: svcApp.Config, Test: ctx.Config.Env.IsTest()})
 	enter.Init(svcApp, domainService, ctx.Config)
 	return nil
 }
@@ -263,5 +271,8 @@ func (p) SeedTable(db *gorm.DB) error {
 func init() { plugin.Register(p{}) }
 
 func (p) Provide(ctx plugin.InitContext) error {
+	if err := plugin.Provide[rules.RiskData](ctx, repo.RiskData{DB: ctx.DB}); err != nil {
+		return err
+	}
 	return plugin.Provide[contract.Accounts](ctx, repo.Accounts{DB: ctx.DB})
 }

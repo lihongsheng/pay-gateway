@@ -7,20 +7,22 @@ import (
 	"github.com/lihongsheng/pay-gateway/plugin/payment/dto/public"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/enum"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/errors"
-	"github.com/lihongsheng/pay-gateway/plugin/payment/log"
+	"github.com/lihongsheng/pay-gateway/shared/rules"
+	"slices"
+
 	"github.com/lihongsheng/pay-gateway/plugin/payment/repo"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/repo/model"
 	enum2 "github.com/lihongsheng/payment-sdk/enum"
 	"github.com/lihongsheng/payment-sdk/enum/channel"
 	"github.com/lihongsheng/payment-sdk/enum/payment"
-	"go.uber.org/zap"
+
 	"math/rand"
 	"time"
 )
 
 type Router interface {
 	GetAvailablePayment(ctx context.Context, req *public.QueryCheckoutPaymentMethod, appInfo *model.Application) ([]*entity.PaymentAccount, error)
-	Router(ctx context.Context, apps []*entity.PaymentAccount, appInfo *model.Application, filterAccountNo []string) (available []*entity.PaymentAccount, last *entity.PaymentAccount, err error)
+	Select(ctx context.Context, app *model.Application, query public.QueryCheckoutPaymentMethod, pinned string, excluded []string, amount *public.Amount) (*entity.PaymentAccount, error)
 	Rand(req []*entity.PaymentAccount) (*entity.PaymentAccount, error)
 }
 type routerService struct {
@@ -28,10 +30,11 @@ type routerService struct {
 	paymentAccountRepo repo.PaymentAccountRepo
 	routerRepo         repo.RouterRepo
 	RuleEngine         RuleEngine
+	policy             rules.Router
 }
 
-func NewRouterService(paymentAccountRepo repo.PaymentAccountRepo, routerRepo repo.RouterRepo, channels repo.Channels) Router {
-	return &routerService{channels: channels,
+func NewRouterService(paymentAccountRepo repo.PaymentAccountRepo, routerRepo repo.RouterRepo, channels repo.Channels, policy rules.Router) Router {
+	return &routerService{channels: channels, policy: policy,
 		paymentAccountRepo: paymentAccountRepo,
 		routerRepo:         routerRepo,
 		RuleEngine:         NewRuleEngineService(),
@@ -44,97 +47,89 @@ func (s *routerService) Rand(req []*entity.PaymentAccount) (*entity.PaymentAccou
 	// 随机选择一个支付账户
 	return req[rand.Intn(len(req))], nil
 }
-func (s *routerService) Router(ctx context.Context, apps []*entity.PaymentAccount, appInfo *model.Application, filterAccountNo []string) (available []*entity.PaymentAccount, last *entity.PaymentAccount, err error) {
-	var result = make([]*entity.PaymentAccount, 0, len(apps))
-	if len(apps) == 0 {
-		return nil, nil, errors.NewError(errors.ErrPayChannelNotSupport, "请配置支付渠道")
-	}
-	log.WithCtx(ctx).Info("支付渠道路由", zap.Any("appInfo", appInfo))
-	if appInfo.MultiChannel == enum.MultiChannel_Disable {
-		for _, item := range apps {
-			if item.Status.Disable() {
-				continue
-			} else {
-				result = append(result, item)
-			}
-		}
-		if len(result) == 0 {
-			return nil, nil, errors.NewError(errors.ErrPayChannelNotSupport, "未找到可用支付渠道")
-		}
-		return result, apps[len(apps)-1], nil
-	}
-	r, err := s.multiChannelPayment(ctx, apps, appInfo, filterAccountNo)
+
+// Select is shared by redirect previews and final order submission.
+// A policy can narrow the eligible set, never reintroduce a blocked account.
+func (s *routerService) Select(ctx context.Context, app *model.Application, query public.QueryCheckoutPaymentMethod, pinned string, excluded []string, amount *public.Amount) (*entity.PaymentAccount, error) {
+	query.AppNo = app.AppNo
+	candidates, err := s.GetAvailablePayment(ctx, &query, app)
 	if err != nil {
-		log.WithCtx(ctx).Error("支付渠道路由失败", zap.Error(err), zap.Any("apps", apps))
-		return nil, apps[len(apps)-1], err
+		return nil, err
 	}
-	return r, apps[len(apps)-1], nil
-}
-func (s *routerService) multiChannelPayment(ctx context.Context, apps []*entity.PaymentAccount, appInfo *model.Application, filterAccountNo []string) ([]*entity.PaymentAccount, error) {
-	// 可以有多个微信支付宝，需要查验某一个微信或者支付宝支付账户是否被 微信/支付宝 平台 封禁，封禁后，则不能再使用。只返回可以使用的。目前先按照 无多个微信和支付宝一样处理。
-	// 需要当 获取不到微信或者支付宝用户openid , 支付返回非签名，网络等错误的时候，更新某一个微信或者支付宝账户为封禁状态，然后剔除。
-	var result = make([]*entity.PaymentAccount, 0, len(apps))
-	for _, item := range apps {
-		if item.Status.Disable() {
+	now := time.Now()
+	stats, err := s.routerRepo.GetAppRouterStatisticFromCache(ctx, app.AppNo, now)
+	if err != nil {
+		return nil, errors.WrapError(errors.ErrPayChannelNotSupport, "查询账户限制失败", err)
+	}
+	byNumber := map[string]*model.RouterAccountStatistic{}
+	for _, stat := range stats {
+		if stat == nil || stat.AppNo != "" && stat.AppNo != app.AppNo {
+			return nil, errors.NewError(errors.ErrPayChannelNotSupport, "账户统计与应用不匹配")
+		}
+		byNumber[stat.AccountNo] = stat
+	}
+	var checks []*dto.RuleConditions
+	for _, a := range candidates {
+		if a.MchNo != app.MchNo || a.AppNo != app.AppNo || a.Status != enum.Status_Up || a.AccountNo == "" {
 			continue
-		} else {
-			result = append(result, item)
 		}
+		c := &dto.RuleConditions{AccountNO: a.AccountNo, MaxLimit: a.MaxLimit, FilterAccountNO: excluded}
+		if stat := byNumber[a.AccountNo]; stat != nil {
+			c.RequestSuccess = stat.SuccessRequests
+			c.UserLimit = stat.UserLimit > 0
+			c.PaymentLimit = stat.PaymentLimit > 0
+		}
+		checks = append(checks, c)
 	}
-	statics, err := s.routerRepo.GetAppRouterStatisticFromCache(ctx, appInfo.AppNo, time.Now())
-	log.WithCtx(ctx).Info("支付渠道路由统计", zap.Any("statics", statics))
+	allowed, err := s.RuleEngine.Evaluate(ctx, checks)
 	if err != nil {
-		return result, nil
+		return nil, err
 	}
-	var routerConditions = make([]*dto.RuleConditions, 0, len(statics))
-	if len(statics) > 0 {
-		for _, item := range result {
-			tmp := &dto.RuleConditions{
-				AccountNO:       item.AccountNo,
-				RequestSuccess:  0,
-				UserLimit:       false,
-				MaxLimit:        item.MaxLimit,
-				FilterAccountNO: filterAccountNo,
-			}
-			for _, item2 := range statics {
-				if item2.AccountNo == item.AccountNo {
-					userLimit := false
-					if item2.UserLimit > 0 {
-						userLimit = true
-					}
-					tmp.UserLimit = userLimit
-					tmp.RequestSuccess = item2.SuccessRequests
-					paymentLimit := false
-					if item2.PaymentLimit > 0 {
-						paymentLimit = true
-					}
-					tmp.PaymentLimit = paymentLimit
-					break
-				}
-			}
-			routerConditions = append(routerConditions, tmp)
+	q := rules.RouteRequest{Merchant: app.MchNo, App: app.AppNo, At: now, Preview: amount == nil}
+	if amount != nil {
+		q.Order.AmountMinor = rules.Optional[int64]{Value: amount.Total, Known: true}
+		q.Order.Currency = rules.Optional[string]{Value: amount.Currency, Known: amount.Currency != ""}
+	}
+	for _, no := range allowed {
+		fact := rules.Candidate{Number: no}
+		fact.DayOrder.Known = true
+		fact.DaySuccess.Known = true
+		if stat := byNumber[no]; stat != nil {
+			fact.DayOrder.Value = stat.TotalRequests
+			fact.DaySuccess.Value = stat.SuccessRequests
 		}
-		accountNos, err := s.RuleEngine.Evaluate(ctx, routerConditions)
-		log.WithCtx(ctx).Info("支付渠道路由条件", zap.Any("routerConditions", routerConditions), zap.Any("accountNos", accountNos), zap.Error(err))
+		q.Candidates = append(q.Candidates, fact)
+	}
+	if s.policy != nil {
+		decision, err := s.policy.Decide(ctx, q)
 		if err != nil {
-			return nil, err
+			return nil, errors.WrapError(errors.ErrPayChannelNotSupport, "路由决策失败", err)
 		}
-		var tmps = make([]*entity.PaymentAccount, 0, len(accountNos))
-		for _, item := range result {
-			for _, item2 := range accountNos {
-				if item.AccountNo == item2 {
-					tmps = append(tmps, item)
-				}
+		switch decision.Status {
+		case rules.Hit:
+			allowed = slices.DeleteFunc(allowed, func(no string) bool { return !slices.Contains(decision.Accounts, no) })
+		case rules.Miss:
+		case rules.Unknown:
+			if !q.Preview {
+				return nil, errors.NewError(errors.ErrPayChannelNotSupport, "路由数据不完整")
 			}
+		default:
+			return nil, errors.NewError(errors.ErrPayChannelNotSupport, "路由决策异常")
 		}
-		if len(tmps) > 0 {
-			result = tmps
+	}
+	var result []*entity.PaymentAccount
+	for _, a := range candidates {
+		if a.MchNo == app.MchNo && a.AppNo == app.AppNo && a.Status == enum.Status_Up && (pinned == "" || a.AccountNo == pinned) && slices.Contains(allowed, a.AccountNo) {
+			result = append(result, a)
 		}
 	}
 	if len(result) == 0 {
-		return nil, errors.NewError(errors.ErrPayChannelNotSupport, "未找到支持的支付渠道")
+		return nil, errors.NewError(errors.ErrPayChannelNotSupport, "没有可用的支付账号")
 	}
-	return result, nil
+	if q.Preview {
+		return s.Rand(result)
+	}
+	return result[0], nil
 }
 func (s *routerService) GetAvailablePayment(ctx context.Context, req *public.QueryCheckoutPaymentMethod, appInfo *model.Application) ([]*entity.PaymentAccount, error) {
 	if err := req.Validate(); err != nil {
