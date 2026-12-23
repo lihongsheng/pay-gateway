@@ -83,6 +83,15 @@
       </el-radio>
     </el-radio-group>
 
+    <el-input-tag
+      v-else-if="needsValue && fieldDef?.type === 'integer' && isArrayOp"
+      :model-value="Array.isArray(rule.value) ? rule.value.map(String) : []"
+      :max="64"
+      :disabled="disabled"
+      placeholder="输入整数后按回车"
+      class="rule-value-input"
+      @update:model-value="onIntegerList"
+    />
     <el-input-number
       v-else-if="needsValue && fieldDef?.type === 'integer' && !isArrayOp"
       :model-value="rule.value === '' || rule.value == null ? undefined : Number(rule.value)"
@@ -121,6 +130,7 @@
 </template>
 
 <script setup>
+  import { ElMessage } from 'element-plus';
   import { computed } from 'vue';
   import {
     getOperatorsForField,
@@ -178,11 +188,21 @@
     const newRule = { ...props.rule, operator: newOperator };
     // 切换操作符时调整值类型
     if (operatorAcceptsArray(newOperator) && !Array.isArray(newRule.value)) {
-      newRule.value = newRule.value ? [newRule.value] : [];
+      newRule.value = newRule.value != null && newRule.value !== '' ? [newRule.value] : [];
     } else if (!operatorAcceptsArray(newOperator) && Array.isArray(newRule.value)) {
       newRule.value = newRule.value.length > 0 ? newRule.value[0] : '';
     }
     emit('update:rule', newRule);
+  };
+
+  const onIntegerList = (tags = []) => {
+    const max = props.rule.id === 'account.[].success_bps' ? 10000 : Number.MAX_SAFE_INTEGER;
+    const values = tags.map(Number);
+    if (tags.some((tag, i) => !/^\d+$/.test(tag) || values[i] > max)) {
+      ElMessage.warning('请输入 0 至 ' + max + ' 之间的整数');
+      return;
+    }
+    onValueChange([...new Set(values)]);
   };
 
   const onValueChange = (newValue) => {

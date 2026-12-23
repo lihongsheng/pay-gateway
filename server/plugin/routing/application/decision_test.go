@@ -5,6 +5,7 @@ import (
 	"github.com/lihongsheng/pay-gateway/plugin/routing/domain/entity"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/dto"
 	"github.com/lihongsheng/pay-gateway/shared/rules"
+	"strings"
 	"testing"
 )
 
@@ -51,20 +52,53 @@ func TestRuleEditorContract(t *testing.T) {
 	leaf := map[string]any{"id": "order_amount_minor", "operator": "greater_or_equal", "value": float64(10000)}
 	req := &dto.RoutingRuleCreateRequest{MchNo: "m", AppNo: "a", RuleName: "threshold", RuleAttribute: "single_merchant", Actions: []dto.RuleAction{{PaypalAccountNo: "allowed"}}, Rules: map[string]any{"condition": "AND", "rules": []any{leaf}}}
 	ctx := context.Background()
-	if err := svc.validateRule(ctx, req); err != nil || req.Engine != "builtin" || req.SchemaVersion != 1 || req.EngineVersion != "v1" {
+	if _, err := svc.validateRule(ctx, req); err != nil || req.Engine != "builtin" || req.SchemaVersion != 1 || req.EngineVersion != "v1" {
 		t.Fatal(req, err)
 	}
 	req.Engine = "expr"
-	if err := svc.validateRule(ctx, req); err != nil {
+	if _, err := svc.validateRule(ctx, req); err != nil {
 		t.Fatal(err)
 	}
 	leaf["id"] = "order_amount"
-	if err := svc.validateRule(ctx, req); err == nil {
+	if _, err := svc.validateRule(ctx, req); err == nil {
 		t.Fatal("legacy amount silently converted")
 	}
 	leaf["id"] = "order_amount_minor"
 	req.Engine = "lua"
-	if err := svc.validateRule(ctx, req); err == nil {
+	if _, err := svc.validateRule(ctx, req); err == nil {
 		t.Fatal("unregistered engine accepted")
+	}
+}
+
+func TestStoredRouteDSL(t *testing.T) {
+	for _, engine := range []string{"builtin", "expr", "grule"} {
+		req := &dto.RoutingRuleCreateRequest{Engine: engine, RuleAttribute: "multi_merchant", Rules: map[string]any{"condition": "OR", "rules": []any{
+			map[string]any{"id": "currency", "operator": "in", "value": []string{"CNY", "EUR"}},
+			map[string]any{"id": "order_amount_minor", "operator": "not_in", "value": []int{0, 500}},
+		}}}
+		dsl, err := validateEngine(req)
+		if err != nil || dsl == "" {
+			t.Fatalf("%s: %v", engine, err)
+		}
+		if engine != "builtin" && (!strings.Contains(dsl, "Fns.In") || !strings.Contains(dsl, "Fns.NotIn")) {
+			t.Fatal(dsl)
+		}
+		row := &entity.Rule{Engine: engine, EngineVersion: "v1", SchemaVersion: 1, RuleAttribute: "multi_merchant", RuleDSL: dsl, RuleJSON: `{"condition":"OR","rules":[{"id":"currency","operator":"in","value":["CNY","EUR"]},{"id":"order_amount_minor","operator":"not_in","value":[0,500]}]}`}
+		p, err := compileRule(row)
+		if err != nil {
+			t.Fatal(engine, err)
+		}
+		f := rules.Facts{Order: rules.Order{Currency: rules.Optional[string]{Known: true, Value: "USD"}, AmountMinor: rules.Optional[int64]{Known: true, Value: 500}}}
+		for _, want := range []rules.Status{rules.Miss, rules.Hit} {
+			got, err := p.Evaluate(context.Background(), f)
+			if err != nil || got.Status != want {
+				t.Fatalf("%s: %+v %v", engine, got, err)
+			}
+			f.Order.AmountMinor.Value = 501
+		}
+		row.RuleDSL = "true"
+		if _, err = compileRule(row); err == nil {
+			t.Fatal("unexpected DSL accepted")
+		}
 	}
 }

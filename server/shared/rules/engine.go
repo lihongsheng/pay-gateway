@@ -36,13 +36,20 @@ type Predicate func(context.Context, Facts) (Status, []string, error)
 type Engine interface{ Compile(Node) (Predicate, error) }
 type Registry map[EngineKey]Engine
 type Program struct {
+	dsl               string
 	meta              Result
 	action            Action
 	evaluate          Predicate
 	needsFailureCount bool
 }
 
+func (p *Program) DSL() string { return p.dsl }
+
 func (r Registry) Compile(ruleNo string, raw []byte) (*Program, error) {
+	return r.Load(ruleNo, raw, "")
+}
+
+func (r Registry) Load(ruleNo string, raw []byte, stored string) (*Program, error) {
 	if len(raw) > 65536 {
 		return nil, errors.New("规则超过 64 KiB")
 	}
@@ -69,11 +76,17 @@ func (r Registry) Compile(ruleNo string, raw []byte) (*Program, error) {
 	if err = v.Validate(doc); err != nil {
 		return nil, fmt.Errorf("规则不符合 Schema: %w", err)
 	}
-	pred, err := engine.Compile(d.Rules)
+	var pred Predicate
+	var source string
+	if d.Scene == "routing" {
+		source, pred, err = compileRoute(d, stored)
+	} else {
+		pred, err = engine.Compile(d.Rules)
+	}
 	if err != nil {
 		return nil, err
 	}
-	return &Program{Result{RuleNo: ruleNo, Scene: d.Scene, Engine: d.Engine, EngineVersion: d.EngineVersion, SchemaVersion: d.SchemaVersion}, d.Action, pred, requiresCount(d.Rules)}, nil
+	return &Program{source, Result{RuleNo: ruleNo, Scene: d.Scene, Engine: d.Engine, EngineVersion: d.EngineVersion, SchemaVersion: d.SchemaVersion}, d.Action, pred, requiresCount(d.Rules)}, nil
 }
 func (p *Program) NeedsFailureCount() bool { return p.needsFailureCount }
 func requiresCount(n Node) bool {

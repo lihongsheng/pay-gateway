@@ -17,6 +17,7 @@ type Rule struct {
 	RuleAttribute         string
 	ConditionLogic        string
 	RuleJSON              string
+	RuleDSL               string
 	RuleAttributeValue    string
 	Priority              int
 	CreateBy              int

@@ -17,23 +17,9 @@
         "value": 10000
       },
       {
-        "condition": "OR",
-        "rules": [
-          {
-            "id": "account.[].day_order",
-            "operator": "equal",
-            "value": 0
-          },
-          {
-            "fn": "ratio_bps",
-            "args": [
-              "account.[].day_success",
-              "account.[].day_order"
-            ],
-            "operator": "greater_or_equal",
-            "value": 9500
-          }
-        ]
+        "id": "account.[].success_bps",
+        "operator": "greater_or_equal",
+        "value": 9500
       }
     ]
   },

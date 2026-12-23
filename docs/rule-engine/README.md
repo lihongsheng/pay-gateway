@@ -2,7 +2,26 @@
 
 ## 当前实现
 
-本次已在 [shared/rules](../../server/shared/rules) 接入 builtin/v1、expr/v1 和 grule/v1。JSON Schema、强类型事实、函数和三值逻辑共用。builtin 直接比较，Expr 编译白名单比较表达式。引擎只处理谓词，动作由 Go 聚合。Grule 使用与 pay_center 一致的 v1.15.0，固定模板编译为 GRL，按运算符复用蓝图，每次执行独立创建知识库实例和上下文。禁止用户直接输入 GRL。Lua 不在可选引擎和 Schema 中。
+本次已在 [shared/rules](../../server/shared/rules) 接入 builtin/v1、expr/v1 和 grule/v1。JSON Schema、强类型事实、函数和三值逻辑共用。builtin 直接比较，Expr 编译白名单比较表达式。引擎只处理谓词，动作由 Go 聚合。Grule 使用与 pay_center 一致的 v1.15.0，路由按完整规则编译，风控按运算符复用蓝图，每次执行独立创建知识库实例和上下文。禁止用户直接输入 GRL。Lua 不在可选引擎和 Schema 中。
+
+集合运算符 `in` 和 `not_in` 按规则的 `id` 或 `fn` 取当前值。币种使用字符串数组，金额、近十分钟失败数和成功率基点使用整数数组。数组必须包含 1 至 64 个互不重复的同类型值，成功率范围为 0 至 10000。缺失字段或无法计算的成功率对两种运算均返回 `unknown`。Grule 用原生 JSON 的 `call` 调用 `Fns.In` 或 `Fns.NotIn`，与 builtin、Expr 复用 Go 实现。新增字段时在 Schema、字段读取器和页面元数据中声明类型与范围，比较函数不引用业务字段名。
+
+~~~json
+{"id":"order_amount_minor","operator":"in","value":[100,500,1000]}
+~~~
+
+### 路由规则存储和执行
+
+- `pay_routing_rule.rule_json` 保存页面条件树，`rule_dsl` 保存服务端生成的参数化规则。创建、编辑和切换引擎时先校验再同时写入。前端不能提交可执行代码。
+- Grule 保存完整 JSON 规则，Expr 保存表达式，builtin 使用规范化条件树。按深度优先顺序为每条条件绑定当前输入和参数，字段值及商户常量不会拼接进代码。下面是 Grule 的一个条件，序号 0 代表首个条件。
+
+~~~json
+{"call":["Fns.In",{"call":["Input.Current",0]},{"call":["Input.Args",0]}]}
+~~~
+
+- 首次加载按 Schema 校验并比对 DSL，拒绝不一致的内容。编译后的程序按规则完整内容缓存。缺失输入时走共享三值逻辑，保留 AND、OR 的短路语义和缺失字段明细。
+- `InputValue.Type` 和 `InputValue.Value` 表示类型和实际值。增加字段时注册 `fields` 读取器。增加运算函数时在 `Functions` 实现接受当前值和参数数组的布尔方法，在 `operators` 中登记函数名、是否接收列表和 Go 实现，同步 Schema、页面操作符及一致性测试。
+- 升级时通过插件模型迁移增加 `rule_dsl` 列。旧记录为空时在内存生成，重新保存后写入。日请求数已移出公开输入，仅供内部计算成功率。上线前检查旧策略，直接依赖日请求数的条件需要人工调整，成功率请使用 `account.[].success_bps`。零分母返回 `unknown`。
 
 [返回类型](../../server/shared/rules/types.go) 分为两层。Result 记录每次规则与候选账号的执行结果，Decision 返回整次决策的状态、动作、账号列表以及各次 Result。hit 才带动作，miss 表示明确不匹配，unknown 带缺失字段，failed 同时返回 Go error。DurationNS 的单位为纳秒。账号候选仅在路由场景返回。内部结果不直接返回给公开支付 API。
 
@@ -27,7 +46,7 @@
 ### 上线与验证
 
 1. 先备份路由表。启动迁移给 pay_routing_rule 增加 engine、engine_version、schema_version。存量默认 legacy，即使原状态为激活也不执行。平台先停用旧规则，再编辑、核对字段单位、选引擎、保存并重新启用。商户不能切换引擎。新增规则默认 builtin，保存时未激活。
-2. 通过私有 schema 接口获取 runtimeFields、engines 和 definitionSchema。当前可配置币种、最小货币单位订单金额、今日账户请求数与成功率基点。更换引擎后须保存及启用。控制台使用规则属性映射动作，单商户对应 require_account，多商户对应 select_matches。独立示例的 prefer 是返回动作示例，未在控制台开放。
+2. 通过私有 schema 接口获取 runtimeFields、engines 和 definitionSchema。当前可配置币种、最小货币单位订单金额、账户今日成功率基点。更换引擎后须保存及启用。控制台使用规则属性映射动作，单商户对应 require_account，多商户对应 select_matches。独立示例的 prefer 是返回动作示例，未在控制台开放。
 3. 普通支付、聚合支付和收银台在订单幂等判断后、占单前统一选路。聚合跳转无金额时可暂缓判断，实际下单重新校验绑定账号。多渠道普通支付仍要求传入账号。硬限制在所有模式下生效，读取统计失败拒绝选路。仅回收合规候选，禁止空列表兜底。
 4. [决策服务](../../server/plugin/routing/application/decision.go) 按商户及应用读取已启用的非 legacy 规则，优先级降序、编号升序，采用第一条命中结果。无匹配保留合规候选，指定账号与结果不符时拒绝。规则数据缺失且无法确定时，正式下单报错。编译缓存按完整规则内容隔离，上限 512 条。
 5. 上线前在隔离环境对照三种引擎，检查停用账号、跨商户、金额边界、重复下单和拒绝后未调用渠道。回退单条规则时先停用。不可变发布快照、影子执行和原子回滚属于后续规划。

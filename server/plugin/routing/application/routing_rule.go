@@ -88,7 +88,8 @@ func (s *routingRuleService) GetByID(ctx context.Context, id int64, scope string
 
 // Create 新增路由规则
 func (s *routingRuleService) Create(ctx context.Context, req *dto.RoutingRuleCreateRequest) (string, error) {
-	if err := s.validateRule(ctx, req); err != nil {
+	dsl, err := s.validateRule(ctx, req)
+	if err != nil {
 		return "", err
 	}
 
@@ -122,6 +123,7 @@ func (s *routingRuleService) Create(ctx context.Context, req *dto.RoutingRuleCre
 		RuleAttribute:      req.RuleAttribute,
 		ConditionLogic:     "AND",
 		RuleJSON:           string(ruleJSON),
+		RuleDSL:            dsl,
 		RuleAttributeValue: string(attrValJSON),
 		Priority:           req.Priority,
 	}
@@ -148,7 +150,8 @@ func (s *routingRuleService) Update(ctx context.Context, req *dto.RoutingRuleCre
 		return "", err
 	}
 
-	if err := s.validateRule(ctx, req); err != nil {
+	dsl, err := s.validateRule(ctx, req)
+	if err != nil {
 		return "", err
 	}
 
@@ -172,6 +175,7 @@ func (s *routingRuleService) Update(ctx context.Context, req *dto.RoutingRuleCre
 	existing.RuleDesc = req.RuleDesc
 	existing.RuleAttribute = req.RuleAttribute
 	existing.RuleJSON = string(ruleJSON)
+	existing.RuleDSL = dsl
 	existing.RuleAttributeValue = string(attrValJSON)
 	existing.Priority = req.Priority
 
@@ -232,55 +236,55 @@ func (s *routingRuleService) ListAvailableSingleAccounts(ctx context.Context, ru
 }
 
 // validateRule 校验规则
-func (s *routingRuleService) validateRule(ctx context.Context, req *dto.RoutingRuleCreateRequest) error {
+func (s *routingRuleService) validateRule(ctx context.Context, req *dto.RoutingRuleCreateRequest) (string, error) {
 	if req.MchNo == "" {
-		return errors.New("请选择商户")
+		return "", errors.New("请选择商户")
 	}
 	if req.AppNo == "" {
-		return errors.New("请选择应用")
+		return "", errors.New("请选择应用")
 	}
 	if req.RuleName == "" {
-		return errors.New("规则名称不能为空")
+		return "", errors.New("规则名称不能为空")
 	}
 	if req.RuleAttribute == "" {
-		return errors.New("规则属性不能为空")
+		return "", errors.New("规则属性不能为空")
 	}
 	switch req.RuleAttribute {
 	case "single_merchant", "multi_merchant":
 		// valid
 	default:
-		return fmt.Errorf("不支持的规则属性: %s", req.RuleAttribute)
+		return "", fmt.Errorf("不支持的规则属性: %s", req.RuleAttribute)
 	}
 
 	// 校验规则 JSON 结构
 	if req.Engine == "" {
 		if req.ID > 0 {
-			return errors.New("编辑规则时请明确选择引擎")
+			return "", errors.New("编辑规则时请明确选择引擎")
 		}
 		req.Engine = "builtin"
 	}
 	if req.Engine == "legacy" {
-		return errors.New("请先选择可用的规则引擎")
+		return "", errors.New("请先选择可用的规则引擎")
 	}
 	if req.Rules == nil {
-		return errors.New("请填写规则条件")
+		return "", errors.New("请填写规则条件")
 	}
 
 	// 单商户规则必须指定账号
 	if req.RuleAttribute == "single_merchant" {
 		if len(req.Actions) != 1 || req.Actions[0].PaypalAccountNo == "" {
-			return errors.New("单商户规则必须指定一个收单账号")
+			return "", errors.New("单商户规则必须指定一个收单账号")
 		}
 		accounts, err := s.accounts.Available(ctx, req.MchNo, req.AppNo, req.ID)
 		if err != nil {
-			return err
+			return "", err
 		}
 		for _, a := range accounts {
 			if a.AccountNo == req.Actions[0].PaypalAccountNo {
 				return validateEngine(req)
 			}
 		}
-		return errors.New("收单账号不可用")
+		return "", errors.New("收单账号不可用")
 	}
 
 	return validateEngine(req)

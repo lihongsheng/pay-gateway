@@ -78,7 +78,7 @@ export function validateRuleJson(ruleJson) {
         errors.push(`${path}: 请选择条件字段`);
       }
       const noValueOps = ['is_null', 'is_not_null'];
-      if (!noValueOps.includes(node.operator) && (node.value === '' || node.value == null)) {
+      if (!noValueOps.includes(node.operator) && (node.value === '' || node.value == null || (Array.isArray(node.value) && !node.value.length))) {
         errors.push(`${path}: 请输入条件值`);
       }
     } else {

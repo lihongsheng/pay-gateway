@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"slices"
+	"fmt"
 
 	"github.com/expr-lang/expr"
 )
@@ -17,95 +17,115 @@ func Engines() Registry {
 	}
 }
 
-// Only these scalar operands reach the VM. Customer values are never source code.
+// Only registered readers can turn facts into typed inputs.
+type fieldSpec struct {
+	kind ValueType
+	read func(Facts) (InputValue, bool)
+}
+
+func field[T string | int64](read func(Facts) Optional[T]) fieldSpec {
+	var zero T
+	return fieldSpec{input(zero).Type, func(f Facts) (InputValue, bool) {
+		x := read(f)
+		return input(x.Value), x.Known
+	}}
+}
+
+var fields = map[string]fieldSpec{
+	"currency":               field(func(f Facts) Optional[string] { return f.Order.Currency }),
+	"order_amount_minor":     field(func(f Facts) Optional[int64] { return f.Order.AmountMinor }),
+	"risk.failed_10m":        field(func(f Facts) Optional[int64] { return f.Risk.Failed10m }),
+	"account.[].success_bps": field(func(f Facts) Optional[int64] { return Functions{}.RatioBPS(f.Account.DaySuccess, f.Account.DayOrder) }),
+}
+
 type operands struct {
-	X, Y               int64
-	Currency, Expected string
-	Choices            []string
+	Current InputValue
+	Args    []InputValue
+	Fns     *Functions
+}
+
+func fieldID(n Node) string {
+	id := n.ID
+	if n.Fn == "ratio_bps" {
+		id = "account.[].success_bps"
+	}
+	return id
 }
 
 func bind(n Node, compare func(context.Context, operands) (bool, error)) (Predicate, error) {
-	var constants operands
-	var err error
-	if n.ID == "currency" {
-		if n.Operator == "in" || n.Operator == "not_in" {
-			err = json.Unmarshal(n.Value, &constants.Choices)
-		} else {
-			err = json.Unmarshal(n.Value, &constants.Expected)
-		}
-	} else {
-		err = json.Unmarshal(n.Value, &constants.Y)
+	id := fieldID(n)
+	spec, ok := fields[id]
+	if !ok {
+		return nil, errors.New("unsupported field")
 	}
+	op, ok := operators[n.Operator]
+	if !ok {
+		return nil, errors.New("unsupported operator")
+	}
+	args, err := decodeArgs(n.Value, spec.kind, op.list)
 	if err != nil {
 		return nil, err
 	}
-	field := n.ID
-	if n.Fn == "ratio_bps" {
-		field = "account.[].success_bps"
-	}
 	return func(ctx context.Context, f Facts) (Status, []string, error) {
-		env := constants
-		var x Optional[int64]
-		switch field {
-		case "currency":
-			env.Currency = f.Order.Currency.Value
-			x.Known = f.Order.Currency.Known
-		case "order_amount_minor":
-			x = f.Order.AmountMinor
-		case "account.[].day_order":
-			x = f.Account.DayOrder
-		case "account.[].success_bps":
-			x = Functions{}.RatioBPS(f.Account.DaySuccess, f.Account.DayOrder)
-		case "risk.failed_10m":
-			x = f.Risk.Failed10m
-		default:
-			return Failed, nil, errors.New("unsupported field")
+		current, known := spec.read(f)
+		if !known {
+			return Unknown, []string{id}, nil
 		}
-		if !x.Known {
-			return Unknown, []string{field}, nil
-		}
-		env.X = x.Value
-		ok, err := compare(ctx, env)
+		hit, err := compare(ctx, operands{Current: current, Args: args, Fns: &Functions{}})
 		if err != nil {
 			return Failed, nil, err
 		}
-		if ok {
+		if hit {
 			return Hit, nil, nil
 		}
 		return Miss, nil, nil
 	}, nil
 }
-func compileBuiltin(n Node) (Predicate, error) {
-	return bind(n, func(_ context.Context, v operands) (bool, error) {
-		switch n.Operator {
-		case "in":
-			return slices.Contains(v.Choices, v.Currency), nil
-		case "not_in":
-			return !slices.Contains(v.Choices, v.Currency), nil
-		case "equal", "not_equal":
-			equal := v.X == v.Y
-			if n.ID == "currency" {
-				equal = v.Currency == v.Expected
-			}
-			return equal == (n.Operator == "equal"), nil
-		case "less":
-			return v.X < v.Y, nil
-		case "greater":
-			return v.X > v.Y, nil
-		case "less_or_equal":
-			return v.X <= v.Y, nil
-		case "greater_or_equal":
-			return v.X >= v.Y, nil
+
+func decodeArgs(raw json.RawMessage, kind ValueType, list bool) ([]InputValue, error) {
+	items := []json.RawMessage{raw}
+	if list {
+		items = nil
+		if err := json.Unmarshal(raw, &items); err != nil {
+			return nil, err
 		}
-		return false, errors.New("unsupported operator")
-	})
-}
-func compileExpr(n Node) (Predicate, error) {
-	src := map[string]string{"equal": "X == Y", "not_equal": "X != Y", "less": "X < Y", "greater": "X > Y", "less_or_equal": "X <= Y", "greater_or_equal": "X >= Y"}[n.Operator]
-	if n.ID == "currency" {
-		src = map[string]string{"equal": "Currency == Expected", "not_equal": "Currency != Expected", "in": "Currency in Choices", "not_in": "!(Currency in Choices)"}[n.Operator]
+		if len(items) == 0 {
+			return nil, errors.New("empty arguments")
+		}
 	}
-	program, err := expr.Compile(src, expr.Env(operands{}), expr.AsBool())
+	args := make([]InputValue, len(items))
+	for i, item := range items {
+		switch kind {
+		case IntegerValue:
+			var v *int64
+			if json.Unmarshal(item, &v) != nil || v == nil {
+				return nil, errors.New("expected integer")
+			}
+			args[i] = input(*v)
+		case StringValue:
+			var v *string
+			if json.Unmarshal(item, &v) != nil || v == nil {
+				return nil, errors.New("expected string")
+			}
+			args[i] = input(*v)
+		default:
+			return nil, fmt.Errorf("unsupported type %s", kind)
+		}
+	}
+	return args, nil
+}
+
+func compileBuiltin(n Node) (Predicate, error) {
+	op := operators[n.Operator]
+	return bind(n, func(_ context.Context, v operands) (bool, error) { return op.run(v.Current, v.Args), nil })
+}
+
+func compileExpr(n Node) (Predicate, error) {
+	op, ok := operators[n.Operator]
+	if !ok {
+		return nil, errors.New("unsupported operator")
+	}
+	program, err := expr.Compile("Fns."+op.method+"(Current, Args)", expr.Env(operands{}), expr.AsBool())
 	if err != nil {
 		return nil, err
 	}

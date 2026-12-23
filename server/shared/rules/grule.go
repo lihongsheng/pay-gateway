@@ -2,72 +2,90 @@ package rules
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
-	"fmt"
 	"github.com/hyperjumptech/grule-rule-engine/ast"
 	"github.com/hyperjumptech/grule-rule-engine/builder"
 	"github.com/hyperjumptech/grule-rule-engine/engine"
 	"github.com/hyperjumptech/grule-rule-engine/pkg"
-	"slices"
 	"sync"
 )
 
 // Only fixed predicates are compiled. Neither merchant values nor identifiers become GRL.
 type gruleInput struct {
-	X, Y               int64
-	Currency, Expected string
-	Choices            []string
-	Matched            bool
+	operands
+	Matched bool
 }
-
-func (i *gruleInput) ContainsCurrency() bool { return slices.Contains(i.Choices, i.Currency) }
 
 var gruleBlueprints sync.Map
 
 func compileGrule(n Node) (Predicate, error) {
-	condition := map[string]string{"equal": "Input.X == Input.Y", "not_equal": "Input.X != Input.Y", "less": "Input.X < Input.Y", "less_or_equal": "Input.X <= Input.Y", "greater": "Input.X > Input.Y", "greater_or_equal": "Input.X >= Input.Y"}[n.Operator]
-	if n.ID == "currency" {
-		condition = map[string]string{"equal": "Input.Currency == Input.Expected", "not_equal": "Input.Currency != Input.Expected", "in": "Input.ContainsCurrency()", "not_in": "Input.ContainsCurrency() == false"}[n.Operator]
-	}
-	if condition == "" {
+	op, ok := operators[n.Operator]
+	if !ok {
 		return nil, errors.New("unsupported Grule operator")
 	}
-	load, _ := gruleBlueprints.LoadOrStore(condition, sync.OnceValues(func() (lib *ast.KnowledgeLibrary, err error) {
+	load, _ := gruleBlueprints.LoadOrStore(op.method, sync.OnceValues(func() (lib *ast.KnowledgeLibrary, err error) {
 		defer func() {
 			if recover() != nil {
 				lib = nil
 				err = errors.New("Grule compilation failed")
 			}
 		}()
-		lib = ast.NewKnowledgeLibrary()
-		source := fmt.Sprintf(`rule MatchRule "predicate" { when %s then Input.Matched = true; Retract("MatchRule"); }`, condition)
-		err = builder.NewRuleBuilder(lib).BuildRuleFromResource("predicate", "v1", pkg.NewBytesResource([]byte(source)))
-		return
+		source, err := gruleSource(map[string]any{"call": []string{"Fns." + op.method, "Input.Current", "Input.Args"}})
+		if err != nil {
+			return nil, err
+		}
+		return buildGrule(source)
 	}))
 	lib, err := load.(func() (*ast.KnowledgeLibrary, error))()
 	if err != nil {
 		return nil, err
 	}
 	return bind(n, func(ctx context.Context, v operands) (ok bool, err error) {
-		defer func() {
-			if recover() != nil {
-				ok = false
-				err = errors.New("Grule evaluation failed")
-			}
-		}()
-		kb, err := lib.NewKnowledgeBaseInstance("predicate", "v1")
-		if err != nil {
-			return false, err
-		}
-		input := &gruleInput{X: v.X, Y: v.Y, Currency: v.Currency, Expected: v.Expected, Choices: v.Choices}
-		data := ast.NewDataContext()
-		if err = data.Add("Input", input); err != nil {
-			return false, err
-		}
-		runner := engine.GruleEngine{MaxCycle: 2, ReturnErrOnFailedRuleEvaluation: true}
-		if err = runner.ExecuteWithContext(ctx, data, kb); err != nil {
-			return false, err
-		}
-		return input.Matched, nil
+		input := &gruleInput{operands: v}
+		err = runGrule(ctx, lib, input)
+		return input.Matched, err
 	})
+}
+
+func gruleSource(when any) (string, error) {
+	b, err := json.Marshal(map[string]any{
+		"name": "MatchRule", "when": when,
+		"then": []any{
+			map[string]any{"set": []any{"Input.Matched", true}},
+			map[string]any{"call": []any{"Retract", map[string]string{"const": "MatchRule"}}},
+		},
+	})
+	return string(b), err
+}
+
+func buildGrule(source string) (*ast.KnowledgeLibrary, error) {
+	lib := ast.NewKnowledgeLibrary()
+	resource, err := pkg.NewJSONResourceFromResource(pkg.NewBytesResource([]byte(source)))
+	if err != nil {
+		return nil, err
+	}
+	err = builder.NewRuleBuilder(lib).BuildRuleFromResource("predicate", "v1", resource)
+	return lib, err
+}
+
+func runGrule(ctx context.Context, lib *ast.KnowledgeLibrary, input any) (err error) {
+	defer func() {
+		if recover() != nil {
+			err = errors.New("Grule evaluation failed")
+		}
+	}()
+	kb, err := lib.NewKnowledgeBaseInstance("predicate", "v1")
+	if err != nil {
+		return err
+	}
+	data := ast.NewDataContext()
+	if err = data.Add("Fns", &Functions{}); err != nil {
+		return err
+	}
+	if err = data.Add("Input", input); err != nil {
+		return err
+	}
+	runner := engine.GruleEngine{MaxCycle: 2, ReturnErrOnFailedRuleEvaluation: true}
+	return runner.ExecuteWithContext(ctx, data, kb)
 }

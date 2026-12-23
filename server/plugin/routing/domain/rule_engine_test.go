@@ -18,9 +18,9 @@ func makeContext(data map[string]any, accounts []dto.RuleAccountContext) dto.Rul
 // 辅助：默认测试账号
 func defaultAccounts() []dto.RuleAccountContext {
 	return []dto.RuleAccountContext{
-		{AccountNo: "ACC001", DayAmount: 5000.00, DayOrder: 10},
-		{AccountNo: "ACC002", DayAmount: 15000.50, DayOrder: 50},
-		{AccountNo: "ACC003", DayAmount: 500.00, DayOrder: 2},
+		{AccountNo: "ACC001", DayAmount: 5000.00},
+		{AccountNo: "ACC002", DayAmount: 15000.50},
+		{AccountNo: "ACC003", DayAmount: 500.00},
 	}
 }
 
@@ -565,27 +565,10 @@ func TestEvaluate_AccountDayAmountFilter(t *testing.T) {
 	}
 }
 
-func TestEvaluate_AccountDayOrderFilter(t *testing.T) {
-	engine := newTestEngine()
-	// 规则：账户日交易数 >= 10 的账号才匹配
-	rule := map[string]any{
-		"condition": "AND",
-		"rules": []any{
-			map[string]any{"id": "account.[].day_order", "operator": "greater_or_equal", "value": "10"},
-		},
-	}
-	ctx := makeContext(map[string]any{"currency": "USD"}, defaultAccounts())
-	result := engine.Evaluate(rule, ctx)
-	// ACC001: DayOrder=10 ✓, ACC002: DayOrder=50 ✓, ACC003: DayOrder=2 ✗
-	if len(result) != 2 {
-		t.Fatalf("expected 2 matched accounts, got %d", len(result))
-	}
-	accountNos := make(map[string]bool)
-	for _, acc := range result {
-		accountNos[acc.AccountNo] = true
-	}
-	if !accountNos["ACC001"] || !accountNos["ACC002"] {
-		t.Fatalf("expected ACC001 and ACC002, got %v", result)
+func TestDayOrderRemoved(t *testing.T) {
+	rule := map[string]any{"condition": "AND", "rules": []any{map[string]any{"id": "account.[].day_order", "operator": "equal", "value": "1"}}}
+	if newTestEngine().Validate(rule, 0) == nil {
+		t.Fatal("removed input accepted")
 	}
 }
 
@@ -621,12 +604,12 @@ func TestEvaluate_AccountFilterWithOR(t *testing.T) {
 		"condition": "OR",
 		"rules": []any{
 			map[string]any{"id": "account.[].day_amount", "operator": "less", "value": "1000"},
-			map[string]any{"id": "account.[].day_order", "operator": "greater_or_equal", "value": "50"},
+			map[string]any{"id": "account.[].day_amount", "operator": "greater_or_equal", "value": "15000"},
 		},
 	}
 	ctx := makeContext(map[string]any{}, defaultAccounts())
 	result := engine.Evaluate(rule, ctx)
-	// ACC003: 500 < 1000 ✓, ACC002: DayOrder=50 ✓, ACC001: neither ✗
+	// ACC003: 500 < 1000 ✓, ACC002: DayAmount=15000.50 ✓, ACC001: neither ✗
 	if len(result) != 2 {
 		t.Fatalf("expected 2 matched accounts, got %d", len(result))
 	}
@@ -694,7 +677,6 @@ func TestResolveFieldId(t *testing.T) {
 	}{
 		{"currency", "currency"},
 		{"order_amount", "order_amount"},
-		{"account.[].day_order", "account_day_order"},
 		{"account.[].day_amount", "account_day_amount"},
 		{"merchant_region", "merchant_region"},
 	}
@@ -711,7 +693,7 @@ func TestResolveFieldId(t *testing.T) {
 func TestBuildEvalContext(t *testing.T) {
 	engine := newTestEngine()
 	data := map[string]any{"currency": "USD", "order_amount": "100"}
-	account := dto.RuleAccountContext{AccountNo: "ACC001", DayAmount: 5000.0, DayOrder: 10}
+	account := dto.RuleAccountContext{AccountNo: "ACC001", DayAmount: 5000.0}
 
 	ctx := engine.buildEvalContext(data, account)
 
@@ -724,8 +706,8 @@ func TestBuildEvalContext(t *testing.T) {
 	if ctx["account_no"] != "ACC001" {
 		t.Fatal("expected account_no=ACC001 in context")
 	}
-	if ctx["account_day_order"] != int64(10) {
-		t.Fatalf("expected account_day_order=10, got %v", ctx["account_day_order"])
+	if _, ok := ctx["account_day_order"]; ok {
+		t.Fatal("removed input injected")
 	}
 	if ctx["account_day_amount"] != 5000.0 {
 		t.Fatalf("expected account_day_amount=5000.0, got %v", ctx["account_day_amount"])
@@ -735,7 +717,7 @@ func TestBuildEvalContext(t *testing.T) {
 func TestBuildEvalContextDoesNotMutateOriginal(t *testing.T) {
 	engine := newTestEngine()
 	data := map[string]any{"currency": "USD"}
-	account := dto.RuleAccountContext{AccountNo: "ACC001", DayAmount: 100, DayOrder: 5}
+	account := dto.RuleAccountContext{AccountNo: "ACC001", DayAmount: 100}
 
 	ctx := engine.buildEvalContext(data, account)
 	ctx["currency"] = "EUR"

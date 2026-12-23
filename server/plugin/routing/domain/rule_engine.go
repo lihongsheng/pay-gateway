@@ -112,7 +112,6 @@ func (e *RuleEngine) evaluateRule(ruleJson map[string]any, context map[string]an
 }
 
 // buildEvalContext 将业务数据与账户统计数据合并为评估上下文
-// 账户字段 account.[].day_order / account.[].day_amount 映射为 account_day_order / account_day_amount
 func (e *RuleEngine) buildEvalContext(data map[string]any, account dto.RuleAccountContext) map[string]any {
 	ctx := make(map[string]any, len(data)+2)
 
@@ -122,7 +121,6 @@ func (e *RuleEngine) buildEvalContext(data map[string]any, account dto.RuleAccou
 	}
 
 	// 注入账户统计数据
-	ctx["account_day_order"] = account.DayOrder
 	ctx["account_day_amount"] = account.DayAmount
 	ctx["account_no"] = account.AccountNo
 
@@ -130,7 +128,6 @@ func (e *RuleEngine) buildEvalContext(data map[string]any, account dto.RuleAccou
 }
 
 // resolveFieldId 将 schema 中的字段 ID 映射为上下文中的 key
-// account.[].day_order → account_day_order
 func resolveFieldId(fieldId string) string {
 	if strings.HasPrefix(fieldId, "account.[].") {
 		return "account_" + strings.TrimPrefix(fieldId, "account.[].")

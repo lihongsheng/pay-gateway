@@ -22,7 +22,7 @@ func (s *RuleSchemaService) GetSchema() *dto.RuleSchema {
 		panic(err)
 	}
 	numeric := func(id, label string) dto.FieldDefinition {
-		return dto.FieldDefinition{ID: id, Label: label, Type: "integer", Input: "text", Operators: []string{"equal", "not_equal", "less", "less_or_equal", "greater", "greater_or_equal"}, Validation: &dto.FieldValidation{Min: ptrFloat64(0), Step: ptrFloat64(1)}}
+		return dto.FieldDefinition{ID: id, Label: label, Type: "integer", Input: "text", Operators: []string{"equal", "not_equal", "less", "less_or_equal", "greater", "greater_or_equal", "in", "not_in"}, Validation: &dto.FieldValidation{Min: ptrFloat64(0), Step: ptrFloat64(1)}}
 	}
 	return &dto.RuleSchema{
 		Engines:       []dto.OptionItem{{Label: "内置规则引擎", Value: "builtin"}, {Label: "Expr", Value: "expr"}, {Label: "Grule", Value: "grule"}},
@@ -30,7 +30,6 @@ func (s *RuleSchemaService) GetSchema() *dto.RuleSchema {
 		RuntimeFields: []dto.FieldDefinition{
 			{ID: "currency", Label: "支付币种", Type: "string", Input: "select", Operators: []string{"equal", "not_equal", "in", "not_in"}, Values: currencies()},
 			numeric("order_amount_minor", "订单金额（最小货币单位）"),
-			numeric("account.[].day_order", "账户今日请求数"),
 			numeric("account.[].success_bps", "今日成功率（基点）"),
 		},
 		Fields:               s.GetFieldDefinitions(),
@@ -72,14 +71,6 @@ func (s *RuleSchemaService) GetFieldDefinitions() []dto.FieldDefinition {
 			Type:      string(enum.FieldTypeString),
 			Input:     string(enum.InputTypeText),
 			Operators: []string{"equal", "not_equal", "contains", "begins_with", "is_null", "is_not_null"},
-		},
-		{
-			ID:         "account.[].day_order",
-			Label:      "账户日交易数",
-			Type:       string(enum.FieldTypeInteger),
-			Input:      string(enum.InputTypeText),
-			Operators:  []string{"equal", "not_equal", "less", "less_or_equal", "greater", "greater_or_equal"},
-			Validation: &dto.FieldValidation{Min: ptrFloat64(0), Step: ptrFloat64(1)},
 		},
 		{
 			ID:         "account.[].day_amount",

@@ -12,7 +12,7 @@ import (
 	"sync"
 )
 
-func validateEngine(req *dto.RoutingRuleCreateRequest) error {
+func validateEngine(req *dto.RoutingRuleCreateRequest) (string, error) {
 
 	if req.EngineVersion == "" {
 		req.EngineVersion = "v1"
@@ -22,7 +22,7 @@ func validateEngine(req *dto.RoutingRuleCreateRequest) error {
 	}
 	tree, err := json.Marshal(req.Rules)
 	if err != nil {
-		return err
+		return "", err
 	}
 	action := enum.RuleAttributeValue{}
 	if req.RuleAttribute == "single_merchant" {
@@ -30,10 +30,13 @@ func validateEngine(req *dto.RoutingRuleCreateRequest) error {
 	}
 	attr, err := json.Marshal(action)
 	if err != nil {
-		return err
+		return "", err
 	}
-	_, err = compileRule(&entity.Rule{Engine: req.Engine, EngineVersion: req.EngineVersion, SchemaVersion: req.SchemaVersion, RuleAttribute: req.RuleAttribute, RuleAttributeValue: string(attr), RuleJSON: string(tree)})
-	return err
+	program, err := compileRule(&entity.Rule{Engine: req.Engine, EngineVersion: req.EngineVersion, SchemaVersion: req.SchemaVersion, RuleAttribute: req.RuleAttribute, RuleAttributeValue: string(attr), RuleJSON: string(tree)})
+	if err != nil {
+		return "", err
+	}
+	return program.DSL(), nil
 }
 func compileRule(row *entity.Rule) (*rules.Program, error) {
 	action := rules.Action{Type: "select_matches"}
@@ -52,7 +55,7 @@ func compileRule(row *entity.Rule) (*rules.Program, error) {
 	if err != nil {
 		return nil, err
 	}
-	return rules.Engines().Compile(row.RuleNo, raw)
+	return rules.Engines().Load(row.RuleNo, raw, row.RuleDSL)
 }
 
 // Router caches immutable programs by exact content, never by rule number alone.

@@ -73,7 +73,6 @@ type RuleContext struct {
 type RuleAccountContext struct {
 	AccountNo string  `json:"account_no,omitempty"`
 	DayAmount float64 `json:"day_amount,omitempty"`
-	DayOrder  int64   `json:"day_order,omitempty"`
 }
 
 type RuleAttributeRequest struct {
