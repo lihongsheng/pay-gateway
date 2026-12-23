@@ -19,6 +19,8 @@ type TestQrcode struct {
 
 // QueryCheckoutPaymentMethod 查询支持的支付方式
 type QueryCheckoutPaymentMethod struct {
+	Country string `json:"country,omitempty"` // 账单所在国家，ISO 3166-1 两位代码，如 CN、US、CA
+
 	PaymentMethod  payment.Payment        `json:"payment_method"`
 	PaymentProduct payment.PaymentProduct `json:"payment_product"`
 	// 设备

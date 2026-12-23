@@ -65,12 +65,18 @@ const builder = computed(() => {
   const defs = props.meta.definitionSchema.$defs
   const labels = { equal: '等于', not_equal: '不等于', less: '小于', less_or_equal: '小于等于',
     greater: '大于', greater_or_equal: '大于等于', in: '属于', not_in: '不属于' }
+  const choice = (id, label) => ({
+    id, label, type: 'string', input: 'select',
+    operators: defs[id].properties.operator.enum,
+    values: defs[id + 'Value'].enum.map(value => ({ label: value, value }))
+  })
   const numeric = (k, label) => ({
     id: defs[k].properties.id.const, label, type: 'integer', input: 'text',
     operators: defs[k].properties.operator.enum
   })
   return {
     fields: [
+      choice('country', '账单国家'), choice('device', '设备'),
       numeric('amount', '订单金额（最小单位）'), numeric('velocity', '近 10 分钟失败订单数'),
       { id: 'currency', label: '支付币种', type: 'string', input: 'select',
         operators: [...defs.currency.properties.operator.enum, ...defs.currencies.properties.operator.enum],

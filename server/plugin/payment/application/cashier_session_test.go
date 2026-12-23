@@ -48,7 +48,7 @@ func (r *checkoutRouter) GetAvailablePayment(_ context.Context, q *public.QueryC
 }
 func (r *checkoutRouter) Select(_ context.Context, _ *model.Application, q public.QueryCheckoutPaymentMethod, _ string, excluded []string, a *public.Amount) (*entity.PaymentAccount, error) {
 	r.calls++
-	if len(excluded) != 1 || excluded[0] != "blocked" || q.PaymentProduct != payment.PaymentProduct_JSAPI || a == nil || a.Total != 1234 || a.Currency != "CNY" {
+	if q.Country != "CA" || q.Device != "Wechat" || len(excluded) != 1 || excluded[0] != "blocked" || q.PaymentProduct != payment.PaymentProduct_JSAPI || a == nil || a.Total != 1234 || a.Currency != "CNY" {
 		return nil, repo.ErrNotFound
 	}
 	return &entity.PaymentAccount{AccountNo: "w"}, nil
@@ -59,10 +59,10 @@ type checkoutWallet struct{ repo.AggregateUser }
 func TestCheckoutSession(t *testing.T) {
 	ctx := context.Background()
 	cfg := config.Config{WebHost: "https://cashier.example", Salt: strings.Repeat("a", 32)}
-	order := &entity.PaymentOrder{MchNo: "m", AppNo: "a", OrderNo: "order", PaymentAmount: 1234, Currency: "CNY", Status: payment.Status_Created, TimeExpire: time.Now().Unix() + 120, RedirectURL: "https://merchant.example/done"}
+	order := &entity.PaymentOrder{MchNo: "m", AppNo: "a", OrderNo: "order", Country: "CA", PaymentAmount: 1234, Currency: "CNY", Status: payment.Status_Created, TimeExpire: time.Now().Unix() + 120, RedirectURL: "https://merchant.example/done"}
 	router := &checkoutRouter{}
 	svc := NewCashierService(checkoutApps{}, router, checkoutOrders{order: order}, map[channel.Channel]repo.AggregateUser{channel.Channel_Wechat: checkoutWallet{}}, nil, cfg)
-	created, err := svc.Create(ctx, &public.CashierCreateOrder{AppNo: "a", Order: public.Order{OrderNo: "order", Subject: "test", Amount: public.Amount{Total: 1234, Currency: "CNY"}}})
+	created, err := svc.Create(ctx, &public.CashierCreateOrder{AppNo: "a", Order: public.Order{Country: "CA", OrderNo: "order", Subject: "test", Amount: public.Amount{Total: 1234, Currency: "CNY"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

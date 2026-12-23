@@ -55,6 +55,8 @@
       <el-descriptions border :column="1">
         <el-descriptions-item label="订单号">{{ selected.orderNo }}</el-descriptions-item>
         <el-descriptions-item label="商户 / 应用">{{ selected.merchant }} / {{ selected.app }}</el-descriptions-item>
+        <el-descriptions-item label="账单国家">{{ selected.country || '未提供' }}</el-descriptions-item>
+        <el-descriptions-item label="设备">{{ selected.device || '未提供' }}</el-descriptions-item>
         <el-descriptions-item label="最小单位金额">{{ selected.amountMinor }} {{ selected.currency }}</el-descriptions-item>
         <el-descriptions-item label="原因">{{ selected.reason }}</el-descriptions-item>
         <el-descriptions-item label="处理状态">{{ statuses[selected.status] }}</el-descriptions-item>

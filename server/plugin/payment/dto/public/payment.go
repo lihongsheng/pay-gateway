@@ -2,6 +2,7 @@ package public
 
 import (
 	errors2 "github.com/lihongsheng/pay-gateway/plugin/payment/errors"
+	"github.com/lihongsheng/pay-gateway/shared/rules"
 	"github.com/lihongsheng/payment-sdk/driver/dto"
 	"github.com/lihongsheng/payment-sdk/enum"
 	"github.com/lihongsheng/payment-sdk/enum/payment"
@@ -10,6 +11,8 @@ import (
 )
 
 type Order struct {
+	Country string `json:"country,omitempty"` // 账单所在国家，ISO 3166-1 两位代码，如 CN、US、CA
+
 	OrderNo string `json:"order_no"`
 	// 实付金额
 	Amount Amount `json:"amount"`
@@ -66,7 +69,27 @@ type PaymentOrder struct {
 	RequestID string     `json:"request_id"`
 }
 
+func (p *PaymentOrder) Device() enum.Device {
+	if p.SceneInfo == nil {
+		return ""
+	}
+	return p.SceneInfo.Device
+}
+
+func validateContext(country string, device enum.Device) error {
+	if country != "" && !rules.ValidChoice("country", country) {
+		return errors2.NewError(errors2.ErrCodeInvalidParam, "账单国家需使用两位大写国家代码")
+	}
+	if device != "" && !rules.ValidChoice("device", string(device)) {
+		return errors2.NewError(errors2.ErrCodeInvalidParam, "无效的设备类型")
+	}
+	return nil
+}
+
 func (p *PaymentOrder) Validate() error {
+	if err := validateContext(p.Order.Country, p.Device()); err != nil {
+		return err
+	}
 	if p.PaymentMethod == 0 {
 		return errors2.NewError(errors2.ErrCodeInvalidParam, "请传入 payment_method")
 	}
@@ -193,6 +216,9 @@ type CashierCreateOrder struct {
 }
 
 func (p *CashierCreateOrder) Validate() error {
+	if err := validateContext(p.Order.Country, ""); err != nil {
+		return err
+	}
 	if p.Order.OrderNo == "" {
 		return errors2.NewError(errors2.ErrCodeInvalidParam, "请传入 order_no")
 	}

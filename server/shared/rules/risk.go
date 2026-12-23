@@ -9,6 +9,7 @@ import (
 type RiskRequest struct {
 	Merchant, App, OrderNo string
 	AmountMinor            int64
+	Country, Device        string
 	Currency               string
 	At                     time.Time
 }

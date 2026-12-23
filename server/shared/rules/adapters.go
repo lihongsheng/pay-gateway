@@ -32,6 +32,9 @@ func field[T string | int64](read func(Facts) Optional[T]) fieldSpec {
 }
 
 var fields = map[string]fieldSpec{
+	"country":                field(func(f Facts) Optional[string] { return f.Order.Country }),
+	"device":                 field(func(f Facts) Optional[string] { return f.Order.Device }),
+	"payment_method":         field(func(f Facts) Optional[string] { return f.Order.PaymentMethod }),
 	"currency":               field(func(f Facts) Optional[string] { return f.Order.Currency }),
 	"order_amount_minor":     field(func(f Facts) Optional[int64] { return f.Order.AmountMinor }),
 	"risk.failed_10m":        field(func(f Facts) Optional[int64] { return f.Risk.Failed10m }),

@@ -86,6 +86,11 @@ func (s *routerService) Select(ctx context.Context, app *model.Application, quer
 		return nil, err
 	}
 	q := rules.RouteRequest{Merchant: app.MchNo, App: app.AppNo, At: now, Preview: amount == nil}
+	q.Order.Country = rules.Text(query.Country)
+	q.Order.Device = rules.Text(string(query.Device))
+	if query.PaymentMethod != payment.Payment_Payment_UNKNOWN {
+		q.Order.PaymentMethod = rules.Text(payment.Payment_name[int32(query.PaymentMethod)])
+	}
 	if amount != nil {
 		q.Order.AmountMinor = rules.Optional[int64]{Value: amount.Total, Known: true}
 		q.Order.Currency = rules.Optional[string]{Value: amount.Currency, Known: amount.Currency != ""}

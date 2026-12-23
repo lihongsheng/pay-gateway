@@ -10,6 +10,16 @@
 {"id":"order_amount_minor","operator":"in","value":[100,500,1000]}
 ~~~
 
+### 订单条件
+
+| 字段 | 场景 | 可用值 |
+| --- | --- | --- |
+| `country` 账单国家 | 路由、风控 | ISO 3166-1 两位大写代码，如 CN、US、CA |
+| `device` 设备 | 路由、风控 | PC、H5、APP、Wechat、Alipay、WechatLite、AlipayLite |
+| `payment_method` 支付方式 | 仅路由 | Wechat、Alipay |
+
+以上条件支持 `equal`、`not_equal`、`in`、`not_in`。普通支付从 `order.country`、`scene_info.device` 和 `payment_method` 读取。支付接口仍按 SDK 使用数字 1（支付宝）和 2（微信），规则使用枚举名称。收银台沿用签名创建的订单国家，按支付钱包确定设备。聚合授权预选和支付提交均可传顶层 `country` 和 `device`，调用方应保持一致。不要根据 IP 或币种推算国家。缺失值返回 `unknown`。风控复核绑定当时的国家和设备，变更后不能复用原复核结果。
+
 ### 路由规则存储和执行
 
 - `pay_routing_rule.rule_json` 保存页面条件树，`rule_dsl` 保存服务端生成的参数化规则。创建、编辑和切换引擎时先校验再同时写入。前端不能提交可执行代码。
@@ -46,7 +56,7 @@
 ### 上线与验证
 
 1. 先备份路由表。启动迁移给 pay_routing_rule 增加 engine、engine_version、schema_version。存量默认 legacy，即使原状态为激活也不执行。平台先停用旧规则，再编辑、核对字段单位、选引擎、保存并重新启用。商户不能切换引擎。新增规则默认 builtin，保存时未激活。
-2. 通过私有 schema 接口获取 runtimeFields、engines 和 definitionSchema。当前可配置币种、最小货币单位订单金额、账户今日成功率基点。更换引擎后须保存及启用。控制台使用规则属性映射动作，单商户对应 require_account，多商户对应 select_matches。独立示例的 prefer 是返回动作示例，未在控制台开放。
+2. 通过私有 schema 接口获取 runtimeFields、engines 和 definitionSchema。当前可配置币种、账单国家、设备、支付方式、最小货币单位订单金额、账户今日成功率基点。更换引擎后须保存及启用。控制台使用规则属性映射动作，单商户对应 require_account，多商户对应 select_matches。独立示例的 prefer 是返回动作示例，未在控制台开放。
 3. 普通支付、聚合支付和收银台在订单幂等判断后、占单前统一选路。聚合跳转无金额时可暂缓判断，实际下单重新校验绑定账号。多渠道普通支付仍要求传入账号。硬限制在所有模式下生效，读取统计失败拒绝选路。仅回收合规候选，禁止空列表兜底。
 4. [决策服务](../../server/plugin/routing/application/decision.go) 按商户及应用读取已启用的非 legacy 规则，优先级降序、编号升序，采用第一条命中结果。无匹配保留合规候选，指定账号与结果不符时拒绝。规则数据缺失且无法确定时，正式下单报错。编译缓存按完整规则内容隔离，上限 512 条。
 5. 上线前在隔离环境对照三种引擎，检查停用账号、跨商户、金额边界、重复下单和拒绝后未调用渠道。回退单条规则时先停用。不可变发布快照、影子执行和原子回滚属于后续规划。

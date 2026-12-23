@@ -117,7 +117,7 @@ func (s *Service) Check(ctx context.Context, q rules.RiskRequest) (rules.Decisio
 		programs = append(programs, pr)
 		needCount = needCount || pr.NeedsFailureCount()
 	}
-	facts := rules.Facts{At: q.At, Order: rules.Order{Currency: rules.Optional[string]{Value: q.Currency, Known: q.Currency != ""}, AmountMinor: rules.Optional[int64]{Value: q.AmountMinor, Known: true}}}
+	facts := rules.Facts{At: q.At, Order: rules.Order{Currency: rules.Text(q.Currency), Country: rules.Text(q.Country), Device: rules.Text(q.Device), AmountMinor: rules.Optional[int64]{Value: q.AmountMinor, Known: true}}}
 	if needCount {
 		count, err := s.Data.FailedOrders(ctx, q)
 		if err != nil {
@@ -139,7 +139,7 @@ func (s *Service) Check(ctx context.Context, q rules.RiskRequest) (rules.Decisio
 			if existing != nil {
 				previousID = existing.ID
 			}
-			existing, err = s.Store.Record(ctx, entity.Case{PreviousID: previousID, Merchant: q.Merchant, App: q.App, OrderNo: q.OrderNo, AmountMinor: q.AmountMinor, Currency: q.Currency, Status: status, Reason: d.Action.Reason, Decision: d})
+			existing, err = s.Store.Record(ctx, entity.Case{PreviousID: previousID, Merchant: q.Merchant, App: q.App, OrderNo: q.OrderNo, AmountMinor: q.AmountMinor, Currency: q.Currency, Country: q.Country, Device: q.Device, Status: status, Reason: d.Action.Reason, Decision: d})
 			if err != nil {
 				return fail(err)
 			}

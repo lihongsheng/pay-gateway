@@ -21,6 +21,14 @@ func (s *RuleSchemaService) GetSchema() *dto.RuleSchema {
 	if err := json.Unmarshal(rules.Schema(), &definition); err != nil {
 		panic(err)
 	}
+	choice := func(id, label string) dto.FieldDefinition {
+		options := rules.Choices(id)
+		values := make([]dto.OptionItem, 0, len(options))
+		for _, v := range options {
+			values = append(values, dto.OptionItem{Label: v, Value: v})
+		}
+		return dto.FieldDefinition{ID: id, Label: label, Type: "string", Input: "select", Operators: []string{"equal", "not_equal", "in", "not_in"}, Values: values}
+	}
 	numeric := func(id, label string) dto.FieldDefinition {
 		return dto.FieldDefinition{ID: id, Label: label, Type: "integer", Input: "text", Operators: []string{"equal", "not_equal", "less", "less_or_equal", "greater", "greater_or_equal", "in", "not_in"}, Validation: &dto.FieldValidation{Min: ptrFloat64(0), Step: ptrFloat64(1)}}
 	}
@@ -29,6 +37,7 @@ func (s *RuleSchemaService) GetSchema() *dto.RuleSchema {
 		SchemaVersion: 1, EngineVersion: "v1", DefinitionSchema: definition,
 		RuntimeFields: []dto.FieldDefinition{
 			{ID: "currency", Label: "支付币种", Type: "string", Input: "select", Operators: []string{"equal", "not_equal", "in", "not_in"}, Values: currencies()},
+			choice("country", "账单国家"), choice("device", "设备"), choice("payment_method", "支付方式"),
 			numeric("order_amount_minor", "订单金额（最小货币单位）"),
 			numeric("account.[].success_bps", "今日成功率（基点）"),
 		},

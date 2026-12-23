@@ -121,3 +121,25 @@ func TestRiskFailure(t *testing.T) {
 		t.Fatal("foreign app")
 	}
 }
+
+func TestCountryDeviceRisk(t *testing.T) {
+	svc, _, q := setup(t)
+	add(t, svc, strings.Replace(definition, `{"id":"risk.failed_10m","operator":"greater_or_equal","value":5}`, `{"id":"country","operator":"equal","value":"CN"},{"id":"device","operator":"in","value":["Wechat","APP"]}`, 1))
+	q.Country = "CN"
+	q.Device = "Wechat"
+	result, err := svc.Check(context.Background(), q)
+	if err != nil || result.Status != rules.Hit || result.Action == nil || result.Action.Type != "review" {
+		t.Fatal(result, err)
+	}
+
+	changed := q
+	changed.Device = "PC"
+	if _, err := svc.Check(context.Background(), changed); err == nil {
+		t.Fatal("review reused across devices")
+	}
+	changed = q
+	changed.Country = "US"
+	if _, err := svc.Check(context.Background(), changed); err == nil {
+		t.Fatal("review reused across countries")
+	}
+}

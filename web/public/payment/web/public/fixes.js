@@ -452,6 +452,7 @@ async function loadRetryRedirectUrl(orderNoParams = '', retry = false, pageTag='
       token: urlQueryParams.encryptToken,
       payment_method: urlQueryParams.paymentMethod,
       payment_product: urlQueryParams.paymentProduct,
+      country: urlQueryParams.country,
       device: payEnv.getDevice(),
       filter_account_no: urlQueryParams.filterAccountNoStr,
       order_no: orderNoParams,
@@ -475,6 +476,7 @@ async function loadRetryRedirectUrl(orderNoParams = '', retry = false, pageTag='
 function parsePaymentUrlParams(isCheckoutOrder = false ) {
   const searchParams = getUrlParams();
   urlQueryParams.action = searchParams.get('action');
+  urlQueryParams.country = searchParams.get('country') || '';
   urlQueryParams.encryptToken = searchParams.get('action_token');
   if (!urlQueryParams.encryptToken) {
     throw new Error('未获取到应用信息');

@@ -36,6 +36,7 @@
       v-if="isSelectField && isArrayOp && needsValue"
       :model-value="rule.value"
       multiple
+      filterable
       placeholder="选择值"
       class="rule-value-select"
       :disabled="disabled"
@@ -53,6 +54,7 @@
     <el-select
       v-else-if="isSelectField && !isArrayOp && needsValue"
       :model-value="rule.value"
+      filterable
       placeholder="选择值"
       class="rule-value-select"
       :disabled="disabled"
@@ -154,7 +156,18 @@
   // 直接从 props.rule 读取，不做 reactive 拷贝，避免循环更新
   const fieldDef = computed(() => getFieldDef(props.schema, props.rule.id));
   const fieldOperators = computed(() => getOperatorsForField(props.schema, props.rule.id));
-  const fieldValues = computed(() => getFieldValues(props.schema, props.rule.id));
+  const regions = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames(['zh-CN'], { type: 'region' }) : null;
+  const devices = { PC: '电脑网页', H5: '手机网页', APP: 'App', Wechat: '微信客户端', Alipay: '支付宝客户端', WechatLite: '微信小程序', AlipayLite: '支付宝小程序' };
+  const methods = { Wechat: '微信支付', Alipay: '支付宝' };
+  const fieldValues = computed(() => {
+    const id = props.rule.id;
+    const values = getFieldValues(props.schema, id);
+    if (!['country', 'device', 'payment_method'].includes(id)) return values;
+    return values.map(({ value }) => {
+      const label = id === 'country' ? regions?.of(value) : (id === 'device' ? devices : methods)[value];
+      return { value, label: label ? label + ' (' + value + ')' : value };
+    });
+  });
 
   const isSelectField = computed(() => fieldDef.value?.input === 'select');
   const isRadioField = computed(() => fieldDef.value?.input === 'radio');

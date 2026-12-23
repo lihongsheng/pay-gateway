@@ -289,7 +289,7 @@ func (p *paymentOrderRepoImpl) Reserve(ctx context.Context, o *entity.PaymentOrd
 	}
 	err := p.UpdateStatus(ctx, o, o.Status, map[string]interface{}{
 		"status": payment.Status_Pending, "payment_account_no": o.PaymentAccountNo, "payment_method": o.PaymentMethod.String(),
-		"payment_product": o.PaymentProduct.String(), "user_openid": o.UserOpenid,
+		"payment_product": o.PaymentProduct.String(), "user_openid": o.UserOpenid, "device": o.Device,
 	})
 	if err == nil {
 		o.Status = payment.Status_Pending
@@ -309,6 +309,7 @@ func buildEntity(req *model.PaymentOrder) *entity.PaymentOrder {
 		OrderNo:              req.OrderNo,
 		OutMchTradeNo:        req.OutMchTradeNo,
 		TradeNo:              req.TradeNo,
+		Country:              req.Country,
 		Device:               req.Device,
 		System:               req.System,
 		OrderAmount:          req.OrderAmount,
@@ -366,6 +367,7 @@ func buildModel(req *entity.PaymentOrder) *model.PaymentOrder {
 		OrderNo:              req.OrderNo,
 		OutMchTradeNo:        req.OutMchTradeNo,
 		TradeNo:              req.TradeNo,
+		Country:              req.Country,
 		Device:               req.Device,
 		System:               req.System,
 		OrderAmount:          req.OrderAmount,

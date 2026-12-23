@@ -187,6 +187,9 @@ func (s *paymentService) Payment(ctx context.Context, payOrder *entity.PaymentOr
 		if payOrder.PaymentAmount != req.Order.Amount.Total || payOrder.Currency != req.Order.Amount.Currency || payOrder.OrderNo != req.Order.OrderNo || payOrder.AppNo != req.AppNo || payOrder.MchNo != req.MchNo {
 			return nil, nil, errors.NewError(errors.ErrPayAmountErr, "订单归属、金额或币种不匹配")
 		}
+		if payOrder.Country != req.Order.Country {
+			return nil, nil, errors.NewError(errors.ErrCodeInvalidParam, "账单国家与原订单不一致")
+		}
 		if !payOrder.IsRetry() || payOrder.IsTimeout() {
 			return existingPayment(payOrder), payOrder, nil
 		}
@@ -194,7 +197,7 @@ func (s *paymentService) Payment(ctx context.Context, payOrder *entity.PaymentOr
 	if err := s.checkRisk(ctx, req); err != nil {
 		return nil, nil, err
 	}
-	account, err := s.router.Select(ctx, appInfo, public.QueryCheckoutPaymentMethod{PaymentMethod: req.PaymentMethod, PaymentProduct: req.PaymentProduct}, req.AccountNo, nil, &req.Order.Amount)
+	account, err := s.router.Select(ctx, appInfo, public.QueryCheckoutPaymentMethod{Country: req.Order.Country, Device: req.Device(), PaymentMethod: req.PaymentMethod, PaymentProduct: req.PaymentProduct}, req.AccountNo, nil, &req.Order.Amount)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -208,6 +211,7 @@ func (s *paymentService) Payment(ctx context.Context, payOrder *entity.PaymentOr
 		m.PaymentMethod = req.PaymentMethod
 		m.PaymentAccountNo = account.AccountNo
 		m.UserOpenid = req.Payer.OpenID
+		m.Device = string(req.Device())
 	} else {
 		m = buildModel(req, appInfo, account)
 	}
@@ -321,7 +325,8 @@ func buildModel(req *public.PaymentOrder, appInfo *model.Application, account *e
 		PaymentProduct:       req.PaymentProduct,
 		OrderNo:              req.Order.OrderNo,
 		OutMchTradeNo:        "",
-		Device:               "",
+		Device:               string(req.Device()),
+		Country:              req.Order.Country,
 		System:               "",
 		OrderAmount:          req.Order.Amount.Total,
 		PaymentAmount:        req.Order.Amount.Total,
@@ -453,7 +458,7 @@ func (s *paymentService) checkRisk(ctx context.Context, req *public.PaymentOrder
 	if s.svc.Risk == nil {
 		return errors.NewError(errors.ErrCodeSysError, "风控服务不可用")
 	}
-	decision, err := s.svc.Risk.Check(ctx, rules.RiskRequest{Merchant: req.MchNo, App: req.AppNo, OrderNo: req.Order.OrderNo, AmountMinor: req.Order.Amount.Total, Currency: req.Order.Amount.Currency, At: time.Now()})
+	decision, err := s.svc.Risk.Check(ctx, rules.RiskRequest{Country: req.Order.Country, Device: string(req.Device()), Merchant: req.MchNo, App: req.AppNo, OrderNo: req.Order.OrderNo, AmountMinor: req.Order.Amount.Total, Currency: req.Order.Amount.Currency, At: time.Now()})
 	if err != nil || decision.Status == rules.Unknown || decision.Status == rules.Failed {
 		return errors.NewError(errors.ErrCodeSysError, "风控检查未完成，请稍后重试")
 	}

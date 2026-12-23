@@ -31,6 +31,8 @@ type Case struct {
 	OrderNo     string `gorm:"size:64;not null;uniqueIndex:uk_risk_order"`
 	AmountMinor int64
 	Currency    string `gorm:"size:12"`
+	Country     string `gorm:"size:2"`
+	Device      string `gorm:"size:20"`
 	Status      string `gorm:"size:16;index"`
 	Reason      string `gorm:"size:64"`
 	Decision    string `gorm:"type:longtext"`
@@ -77,7 +79,7 @@ func (s Store) Toggle(ctx context.Context, id, version uint, on bool) error {
 	return changed(s.DB.WithContext(ctx).Model(&Policy{}).Where("id=? AND version=? AND enabled=?", id, version, !on).Updates(map[string]any{"enabled": on, "version": version + 1}))
 }
 func (c Case) entity() (*entity.Case, error) {
-	v := &entity.Case{PreviousID: c.PreviousID, ID: c.ID, Merchant: c.Merchant, App: c.App, OrderNo: c.OrderNo, AmountMinor: c.AmountMinor, Currency: c.Currency, Status: c.Status, Reason: c.Reason, CreatedAt: c.CreatedAt, ReviewedAt: c.ReviewedAt, Reviewer: c.Reviewer}
+	v := &entity.Case{PreviousID: c.PreviousID, ID: c.ID, Merchant: c.Merchant, App: c.App, OrderNo: c.OrderNo, AmountMinor: c.AmountMinor, Currency: c.Currency, Country: c.Country, Device: c.Device, Status: c.Status, Reason: c.Reason, CreatedAt: c.CreatedAt, ReviewedAt: c.ReviewedAt, Reviewer: c.Reviewer}
 	if err := json.Unmarshal([]byte(c.Decision), &v.Decision); err != nil {
 		return nil, err
 	}
@@ -96,7 +98,7 @@ func (s Store) Record(ctx context.Context, c entity.Case) (*entity.Case, error) 
 	if err != nil {
 		return nil, err
 	}
-	row := Case{PreviousID: c.PreviousID, Merchant: c.Merchant, App: c.App, OrderNo: c.OrderNo, AmountMinor: c.AmountMinor, Currency: c.Currency, Status: c.Status, Reason: c.Reason, Decision: string(data)}
+	row := Case{PreviousID: c.PreviousID, Merchant: c.Merchant, App: c.App, OrderNo: c.OrderNo, AmountMinor: c.AmountMinor, Currency: c.Currency, Country: c.Country, Device: c.Device, Status: c.Status, Reason: c.Reason, Decision: string(data)}
 	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if c.PreviousID != 0 {
 			var prior Case

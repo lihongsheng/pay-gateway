@@ -14,6 +14,7 @@ import (
 	"github.com/lihongsheng/pay-gateway/plugin/payment/dto/public"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/enum"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/errors"
+	sdk "github.com/lihongsheng/payment-sdk/enum"
 	"github.com/lihongsheng/payment-sdk/enum/channel"
 
 	"github.com/lihongsheng/pay-gateway/plugin/payment/log"
@@ -113,12 +114,23 @@ func (s *cashierService) Session(ctx context.Context, req *public.CashierQueryOr
 		return result, nil
 	}
 	for _, method := range []payment.Payment{payment.Payment_Wechat, payment.Payment_Alipay} {
-		q := public.QueryCheckoutPaymentMethod{AppNo: app.AppNo, PaymentMethod: method, PaymentProduct: payment.PaymentProduct_JSAPI}
+		q := public.QueryCheckoutPaymentMethod{Country: o.Country, Device: cashierDevice(method), AppNo: app.AppNo, PaymentMethod: method, PaymentProduct: payment.PaymentProduct_JSAPI}
 		if account, e := cashierAccount(ctx, s.router, s.adapters, app, q, "", nil, &result.Amount); e == nil && account != nil {
 			result.Methods = append(result.Methods, method)
 		}
 	}
 	return result, nil
+}
+
+// Hosted checkout always authorizes and confirms inside the selected wallet.
+func cashierDevice(method payment.Payment) sdk.Device {
+	switch method {
+	case payment.Payment_Wechat:
+		return sdk.Device_Wechat
+	case payment.Payment_Alipay:
+		return sdk.Device_Alipay
+	}
+	return ""
 }
 
 func cashierMethod(method payment.Payment, product payment.PaymentProduct) bool {
@@ -164,8 +176,8 @@ func (s *cashierService) Create(ctx context.Context, req *public.CashierCreateOr
 		l.Error("CashierCreateFail", zap.Error(err), zap.Any("order", req.Order))
 		return nil, errors.WrapError(errors.ErrCodeSysError, "查询订单失败", err)
 	}
-	if payOrder != nil && (payOrder.PaymentAmount != req.Order.Amount.Total || payOrder.Currency != req.Order.Amount.Currency) {
-		return nil, errors.NewError(errors.ErrPayAmountErr, "金额或币种不匹配")
+	if payOrder != nil && (payOrder.PaymentAmount != req.Order.Amount.Total || payOrder.Currency != req.Order.Amount.Currency || payOrder.Country != req.Order.Country) {
+		return nil, errors.NewError(errors.ErrPayAmountErr, "金额、币种或账单国家不匹配")
 	}
 	token, err := genAggregateToken(dto.AggregateToken{
 		OrderNo: req.Order.OrderNo,
@@ -187,7 +199,7 @@ func (s *cashierService) Create(ctx context.Context, req *public.CashierCreateOr
 		err = s.paymentOrderRepo.Save(ctx, payOrder)
 		if err != nil {
 			existing, readErr := s.paymentOrderRepo.GetModel(ctx, public.QueryPaymentRequest{MchNo: req.MchNo, AppNo: req.AppNo, OrderNo: req.Order.OrderNo}, nil)
-			if readErr != nil || existing.PaymentAmount != req.Order.Amount.Total || existing.Currency != req.Order.Amount.Currency {
+			if readErr != nil || existing.PaymentAmount != req.Order.Amount.Total || existing.Currency != req.Order.Amount.Currency || existing.Country != req.Order.Country {
 				return nil, errors.WrapError(errors.ErrCodeSysError, "创建订单失败", err)
 			}
 			payOrder.ID = existing.ID
@@ -230,6 +242,7 @@ func (s *cashierService) buildPaymentOrder(req *public.CashierCreateOrder, app *
 		AppNo:                req.AppNo,
 		MchNo:                req.MchNo,
 		OrderSubject:         req.Order.Subject,
+		Country:              req.Order.Country,
 		PaymentMethod:        0,
 		PaymentProduct:       0,
 		OrderNo:              req.Order.OrderNo,
@@ -333,8 +346,14 @@ func (s *cashierService) Payment(ctx context.Context, req *public.CashierPayment
 }
 
 func (s *cashierService) buildPayment(app *model.Application, payOrder *entity.PaymentOrder, req *public.CashierPaymentOrder) *public.PaymentOrder {
+	scene := public.SceneInfo{}
+	if req.SceneInfo != nil {
+		scene = *req.SceneInfo
+	}
+	scene.Device = cashierDevice(req.PaymentMethod)
 	r := &public.PaymentOrder{
 		Order: public.Order{
+			Country: payOrder.Country,
 			OrderNo: req.OrderNo,
 			Amount: public.Amount{
 				Total:    payOrder.PaymentAmount,
@@ -354,7 +373,7 @@ func (s *cashierService) buildPayment(app *model.Application, payOrder *entity.P
 		AlipayExtra:    req.AlipayExtra,
 		PaymentMethod:  req.PaymentMethod,
 		PaymentProduct: req.PaymentProduct,
-		SceneInfo:      req.SceneInfo,
+		SceneInfo:      &scene,
 		AccountNo:      req.AccountNo,
 		AppNo:          app.AppNo,
 		MchNo:          app.MchNo,

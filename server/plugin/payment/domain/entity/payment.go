@@ -10,6 +10,7 @@ import (
 )
 
 type PaymentOrder struct {
+	Country              string                 `gorm:"column:country;type:varchar(2);not null;default:'';comment:账单国家" json:"country,omitempty"`
 	ID                   int64                  `gorm:"column:id;type:bigint;primaryKey;autoIncrement:true;comment:主键ID" json:"id"`                                                   // 主键ID
 	PaymentAccountNo     string                 `gorm:"column:payment_account_no;type:varchar(19);not null;comment:payment_account_no" json:"payment_account_no"`                     // payment_account_no
 	AppNo                string                 `gorm:"column:app_no;type:varchar(100);not null;comment:应用编号" json:"app_no"`                                                          // 应用编号

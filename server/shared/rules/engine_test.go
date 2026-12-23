@@ -134,3 +134,63 @@ func TestInvalidIntegerChoices(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckoutFields(t *testing.T) {
+	for _, engine := range []string{"builtin", "grule", "expr"} {
+		for _, scene := range []string{"routing", "risk"} {
+			t.Run(engine+"/"+scene, func(t *testing.T) {
+				nodes := []Node{
+					{ID: "country", Operator: "in", Value: json.RawMessage(`["CN","US","CA"]`)},
+					{ID: "device", Operator: "equal", Value: json.RawMessage(`"H5"`)},
+				}
+				method := Node{ID: "payment_method", Operator: "not_in", Value: json.RawMessage(`["Alipay"]`)}
+				action := Action{Type: "review", Reason: "test"}
+				if scene == "routing" {
+					nodes = append(nodes, method)
+					action = Action{Type: "select_matches"}
+				}
+				compile := func(nodes []Node) (*Program, error) {
+					raw, err := json.Marshal(Definition{SchemaVersion: 1, Engine: engine, EngineVersion: "v1", Scene: scene, Rules: Node{Condition: "AND", Rules: nodes}, Action: action})
+					if err != nil {
+						t.Fatal(err)
+					}
+					return Engines().Compile("fields", raw)
+				}
+				prog, err := compile(nodes)
+				if err != nil {
+					t.Fatal(err)
+				}
+				f := Facts{Order: Order{Country: Text("CA"), Device: Text("H5"), PaymentMethod: Text("Wechat")}}
+				check := func(want Status) {
+					t.Helper()
+					res, err := prog.Evaluate(context.Background(), f)
+					if err != nil || res.Status != want {
+						t.Fatalf("want %s, got %+v %v", want, res, err)
+					}
+				}
+				check(Hit)
+				f.Order.Device = Text("")
+				check(Unknown)
+				f.Order.Device = Text("PC")
+				check(Miss)
+				f.Order.Device = Text("H5")
+				f.Order.PaymentMethod = Text("Alipay")
+				if scene == "routing" {
+					check(Miss)
+					f.Order.PaymentMethod = Text("")
+					check(Unknown)
+				} else {
+					check(Hit)
+					if _, err := compile([]Node{method}); err == nil {
+						t.Fatal("payment method accepted in risk")
+					}
+				}
+				for _, id := range []string{"country", "device", "payment_method"} {
+					if _, err := compile([]Node{{ID: id, Operator: "equal", Value: json.RawMessage(`"ZZ"`)}}); err == nil {
+						t.Fatal("invalid enum accepted", id)
+					}
+				}
+			})
+		}
+	}
+}

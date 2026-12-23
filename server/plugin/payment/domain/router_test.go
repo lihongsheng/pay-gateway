@@ -42,7 +42,7 @@ func (p policyFunc) Decide(_ context.Context, q rules.RouteRequest) (rules.Decis
 func TestRouteHardLimitsBeforePolicy(t *testing.T) {
 	ctx := context.Background()
 	app := &model.Application{AppNo: "a", MchNo: "m"}
-	query := public.QueryCheckoutPaymentMethod{PaymentMethod: payment.Payment_Wechat, PaymentProduct: payment.PaymentProduct_JSAPI}
+	query := public.QueryCheckoutPaymentMethod{Country: "CN", Device: "Wechat", PaymentMethod: payment.Payment_Wechat, PaymentProduct: payment.PaymentProduct_JSAPI}
 	accounts := accountsForRoute{}
 	for _, no := range []string{"a1", "a2", "disabled", "foreign", "full", "limited", "excluded"} {
 		a := &entity.PaymentAccount{Status: enum.Status_Up, AppNo: "a", MchNo: "m", AccountNo: no, MaxLimit: 2, PaymentMethod: []entity.PaymentMethod{{Method: query.PaymentMethod.String(), Product: query.PaymentProduct.String()}}}
@@ -59,6 +59,9 @@ func TestRouteHardLimitsBeforePolicy(t *testing.T) {
 	calls := 0
 	policy := policyFunc(func(q rules.RouteRequest) rules.Decision {
 		calls++
+		if q.Order.Country != rules.Text("CN") || q.Order.Device != rules.Text("Wechat") || q.Order.PaymentMethod != rules.Text("Wechat") {
+			t.Fatalf("missing payment context %+v", q.Order)
+		}
 		if len(q.Candidates) != 2 || q.Candidates[0].Number != "a1" || q.Candidates[1].Number != "a2" || q.Merchant != "m" || q.App != "a" || q.Order.AmountMinor.Value != 10000 {
 			t.Fatalf("invalid facts %+v", q)
 		}

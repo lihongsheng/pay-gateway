@@ -209,6 +209,8 @@ func (a *aggregateService) GetRedirectUrl(ctx context.Context, req *public.Aggre
 		if !order.IsRetry() || order.TimeExpire <= time.Now().Unix() {
 			return "", errors2.NewError(errors2.ErrCodeInvalidParam, "订单不可支付")
 		}
+		req.Country = order.Country
+		req.Device = cashierDevice(req.PaymentMethod)
 		amount = &public.Amount{Total: order.PaymentAmount, Currency: order.Currency}
 	} else {
 		appInfo, err = a.GetApplication(ctx, req.Token)
@@ -233,7 +235,7 @@ func (a *aggregateService) getAccount(ctx context.Context, req *public.Aggregate
 	if req.FilterAccountNo != "" {
 		excluded = strings.Split(req.FilterAccountNo, ",")
 	}
-	q := public.QueryCheckoutPaymentMethod{AppNo: app.AppNo, PaymentMethod: req.PaymentMethod, PaymentProduct: req.PaymentProduct, Device: req.Device}
+	q := public.QueryCheckoutPaymentMethod{Country: req.Country, AppNo: app.AppNo, PaymentMethod: req.PaymentMethod, PaymentProduct: req.PaymentProduct, Device: req.Device}
 	if amount != nil {
 		return cashierAccount(ctx, a.domainRouter, a.aggregateAdapter, app, q, req.AccountNo, excluded, amount)
 	}
@@ -254,6 +256,9 @@ func (a *aggregateService) buildRedirectUrl(ctx context.Context, req *public.Agg
 	query.Add("account_no", accountDetail.AccountNo)
 	if req.OrderNo != "" {
 		query.Add("order_no", req.OrderNo)
+	}
+	if basePath != enum.CashierPayment && req.Country != "" {
+		query.Set("country", req.Country)
 	}
 	if len(req.FilterAccountNo) > 0 {
 		query.Add("filter_account_no", req.FilterAccountNo)
@@ -300,6 +305,7 @@ func (a *aggregateService) Payment(ctx context.Context, req *public.AggregateOrd
 func (a *aggregateService) buildPayment(app *model.Application, req *public.AggregateOrder) (*public.PaymentOrder, error) {
 	r := &public.PaymentOrder{
 		Order: public.Order{
+			Country: req.Country,
 			OrderNo: req.OrderNo,
 			Amount: public.Amount{
 				Total:    req.Amount,
@@ -319,7 +325,7 @@ func (a *aggregateService) buildPayment(app *model.Application, req *public.Aggr
 		AlipayExtra:    nil,
 		PaymentMethod:  req.PaymentMethod,
 		PaymentProduct: req.PaymentProduct,
-		SceneInfo:      nil,
+		SceneInfo:      &public.SceneInfo{Device: req.Device},
 		AccountNo:      req.AccountNo,
 		AppNo:          app.AppNo,
 		MchNo:          app.MchNo,

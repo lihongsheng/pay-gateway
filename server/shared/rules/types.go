@@ -40,9 +40,15 @@ type Optional[T any] struct {
 	Value T
 	Known bool
 }
+
+func Text(value string) Optional[string] { return Optional[string]{Value: value, Known: value != ""} }
+
 type Order struct {
-	Currency    Optional[string]
-	AmountMinor Optional[int64]
+	Country       Optional[string]
+	Device        Optional[string]
+	PaymentMethod Optional[string]
+	Currency      Optional[string]
+	AmountMinor   Optional[int64]
 }
 type Candidate struct {
 	Number               string

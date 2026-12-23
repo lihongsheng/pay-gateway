@@ -30,3 +30,19 @@ func TestRiskBlocksBeforeRouting(t *testing.T) {
 		}
 	}
 }
+
+type gateCapture struct{ request rules.RiskRequest }
+
+func (g *gateCapture) Check(_ context.Context, q rules.RiskRequest) (rules.Decision, error) {
+	g.request = q
+	return rules.Decision{Status: rules.Hit, Action: &rules.Action{Type: "deny"}}, nil
+}
+func TestRiskContext(t *testing.T) {
+	gate := &gateCapture{}
+	svc := NewPaymentService(Dependencies{PaymentOrderRepo: newOrder{}, Risk: gate}, nil)
+	req := &public.PaymentOrder{AppNo: "a", MchNo: "m", Order: public.Order{Country: "US"}, SceneInfo: &public.SceneInfo{Device: "APP"}}
+	_, _, err := svc.Payment(context.Background(), nil, req, &model.Application{AppNo: "a", MchNo: "m"}, nil)
+	if err == nil || gate.request.Country != "US" || gate.request.Device != "APP" {
+		t.Fatal(gate.request, err)
+	}
+}

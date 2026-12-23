@@ -23,6 +23,8 @@ type Case struct {
 	OrderNo     string         `json:"orderNo"`
 	AmountMinor int64          `json:"amountMinor"`
 	Currency    string         `json:"currency"`
+	Country     string         `json:"country"`
+	Device      string         `json:"device"`
 	Status      string         `json:"status"`
 	Reason      string         `json:"reason"`
 	Decision    rules.Decision `json:"decision"`
@@ -32,7 +34,7 @@ type Case struct {
 }
 
 func (c Case) SameOrder(q rules.RiskRequest) bool {
-	return c.App == q.App && c.Merchant == q.Merchant && c.OrderNo == q.OrderNo && c.AmountMinor == q.AmountMinor && c.Currency == q.Currency
+	return c.App == q.App && c.Merchant == q.Merchant && c.OrderNo == q.OrderNo && c.AmountMinor == q.AmountMinor && c.Currency == q.Currency && c.Country == q.Country && c.Device == q.Device
 }
 
 // Covers reports whether the same rule versions already required review.

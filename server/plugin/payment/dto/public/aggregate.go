@@ -7,6 +7,8 @@ import (
 )
 
 type AggregateRedirectUrlRequest struct {
+	Country string `form:"country" json:"country,omitempty"` // 账单所在国家，ISO 3166-1 两位代码，如 CN、US、CA
+
 	Token         string          `form:"token" json:"token" binding:"required"`
 	PaymentMethod payment.Payment `form:"payment_method" json:"payment_method"`
 	// 支付产品 JSAPI
@@ -19,6 +21,9 @@ type AggregateRedirectUrlRequest struct {
 }
 
 func (a AggregateRedirectUrlRequest) Validate() error {
+	if err := validateContext(a.Country, a.Device); err != nil {
+		return err
+	}
 	if a.PaymentMethod == 0 {
 		return errors2.NewError(errors2.ErrCodeInvalidParam, "未识别到支付方式")
 	}
@@ -62,6 +67,8 @@ type AggregateApplication struct {
 }
 
 type AggregateOrder struct {
+	Country string `json:"country,omitempty"` // 账单所在国家，ISO 3166-1 两位代码，如 CN、US、CA
+
 	Token   string `json:"token"`
 	OrderNo string `json:"order_no"`
 	Amount  int64  `json:"amount"`
@@ -77,6 +84,9 @@ type AggregateOrder struct {
 }
 
 func (a *AggregateOrder) Validate() error {
+	if err := validateContext(a.Country, a.Device); err != nil {
+		return err
+	}
 	if a.Token == "" {
 		return errors2.NewError(errors2.ErrCodeInvalidParam, "无效token")
 	}
