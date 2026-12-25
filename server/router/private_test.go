@@ -10,6 +10,7 @@ import (
 	"github.com/lihongsheng/pay-gateway/config"
 	"github.com/lihongsheng/pay-gateway/global"
 	"github.com/lihongsheng/pay-gateway/model/system"
+	_ "github.com/lihongsheng/pay-gateway/plugin/cashier"
 	_ "github.com/lihongsheng/pay-gateway/plugin/example"
 	_ "github.com/lihongsheng/pay-gateway/plugin/payment"
 	_ "github.com/lihongsheng/pay-gateway/plugin/risk"
@@ -54,10 +55,12 @@ func TestPrivateRoutes(t *testing.T) {
 			t.Errorf("%s %s: want code %d, got %s", method, path, want, w.Body.String())
 		}
 	}
+	checkoutRoutes := map[string]bool{"GET /public/v1/cashier/session": true, "GET /public/v1/cashier/redirect": true, "GET /public/v1/cashier/query": true, "POST /public/v1/cashier/payment": true}
 	public := map[string]bool{"GET /api/v1/base/captcha": true, "POST /api/v1/base/login": true}
 	for _, route := range r.Routes() {
 		key := route.Method + " " + route.Path
 		if strings.HasPrefix(route.Path, "/public/v1/") {
+			delete(checkoutRoutes, key)
 			continue
 		}
 		if public[key] {
@@ -73,6 +76,9 @@ func TestPrivateRoutes(t *testing.T) {
 	for _, path := range []string{"/public/v1/payment/pay", "/public/v1/cashier/create", "/public/v1/refund"} {
 		// 未携带应用编号时应由支付验签中间件拒绝，不能落入后台登录流程。
 		check("POST", path, "", 400)
+	}
+	if len(checkoutRoutes) != 0 {
+		t.Fatalf("missing checkout routes: %v", checkoutRoutes)
 	}
 	if len(public) != 0 {
 		t.Fatalf("missing public routes: %v", public)

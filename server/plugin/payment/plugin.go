@@ -219,7 +219,7 @@ func (p) RegisterRoute(private *gin.RouterGroup) {
 	private.GET("dashboard/search", payApi.SearchIndex)
 }
 
-// RegisterPublicRoutes 保留支付回调、收银台和签名接口的原始路径。
+// RegisterPublicRoutes 保留支付回调和签名接口的原始路径。
 func (p) RegisterPublicRoutes(public *gin.RouterGroup) {
 	// 聚合支付
 	public.GET("aggregate/redirect", payApi.AggregateRedirectUrl)
@@ -233,11 +233,6 @@ func (p) RegisterPublicRoutes(public *gin.RouterGroup) {
 	public.POST("notify/payment/:channel/:mchNo/:appNo/:orderNo", payApi.PaymentCallback)
 	public.POST("notify/test/payment/:channel/:mchNo/:appNo/:orderNo", payApi.PaymentTestCallback)
 	public.POST("notify/refund/:channel/:mchNo/:appNo/:tradeNo", payApi.RefundCallback)
-	// 收银台支付
-	public.POST("cashier/payment", payApi.CashierPayment)
-	public.GET("cashier/session", payApi.CashierSession)
-	public.GET("cashier/query", payApi.CashierQuery)
-	public.GET("cashier/redirect", payApi.CashierRedirectUrl)
 	// 需要验签的公共路由
 	signPublic := public.Use(payMiddleware.SignMiddleware())
 	signPublic.POST("cashier/create", payApi.CashierCreate)
@@ -261,6 +256,13 @@ func (p) InitServices(ctx plugin.InitContext) error {
 	}
 	domainService := domain.NewServiceGroup(domain.Dependencies{Risk: risk, Policy: policy, PaymentOrderRepo: svcApp.PaymentOrderRepo, PaymentAccountRepo: svcApp.PaymentAccountRepo, RefundRepo: svcApp.RefundRepo, RouterRepo: svcApp.RouterRepo, Channels: svcApp.Channels, Config: svcApp.Config, Test: ctx.Config.Env.IsTest()})
 	enter.Init(svcApp, domainService, ctx.Config)
+	port, _ := plugin.Resolve[contract.Checkout](ctx)
+	checkout, ok := port.(*enter.Checkout)
+	if !ok {
+		return fmt.Errorf("checkout provider unavailable")
+	}
+	checkout.CheckoutService = enter.ServiceApiApp.CheckoutService
+	checkout.Aggregate = enter.ServiceApiApp.Aggregate
 	return nil
 }
 
@@ -271,6 +273,9 @@ func (p) SeedTable(db *gorm.DB) error {
 func init() { plugin.Register(p{}) }
 
 func (p) Provide(ctx plugin.InitContext) error {
+	if err := plugin.Provide[contract.Checkout](ctx, &enter.Checkout{}); err != nil {
+		return err
+	}
 	if err := plugin.Provide[rules.RiskData](ctx, repo.RiskData{DB: ctx.DB}); err != nil {
 		return err
 	}

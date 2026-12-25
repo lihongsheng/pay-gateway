@@ -1,11 +1,9 @@
 package application
 
 import (
-	"cmp"
 	"context"
 	errors2 "errors"
 	"net/url"
-	"slices"
 	"strings"
 	"time"
 
@@ -16,64 +14,52 @@ import (
 	"github.com/lihongsheng/pay-gateway/plugin/payment/dto/public"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/enum"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/errors"
-	sdk "github.com/lihongsheng/payment-sdk/enum"
-	"github.com/lihongsheng/payment-sdk/enum/channel"
-
 	"github.com/lihongsheng/pay-gateway/plugin/payment/log"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/repo"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/repo/model"
+	"github.com/lihongsheng/pay-gateway/shared/checkout"
+	sdk "github.com/lihongsheng/payment-sdk/enum"
+	"github.com/lihongsheng/payment-sdk/enum/channel"
 	"github.com/lihongsheng/payment-sdk/enum/payment"
-
 	"go.uber.org/zap"
 )
 
-// CashierService 收银台支付
-// 1. 创建支付订单-create; 只需订单信息
-// 2. 基于支付订单创建成功的支付连接，引导用户进行支付； 调用方
-// 3. 用户打开支付连接，完成支付 - payment；客户端渲染界面
-// 4. 获取支付结果. - query
-// 5. 获取支付结果成功，则返回支付成功页面，否则返回支付失败页面. - query
-type CashierService interface {
+// CheckoutService handles signed creation and payment-side order operations.
+type CheckoutService interface {
 	Create(ctx context.Context, req *public.CashierCreateOrder) (*public.CashierCreateOrderResponse, error)
 	Payment(ctx context.Context, req *public.CashierPaymentOrder) (*public.PaymentOrderResponse, error)
-	Session(ctx context.Context, req *public.CashierQueryOrder, statusOnly bool) (*public.CashierSession, error)
+	Snapshot(ctx context.Context, req *public.CashierQueryOrder, statusOnly bool) (*checkout.Snapshot, error)
 	Query(ctx context.Context, req *public.CashierQueryOrder) (*public.PaymentOrderDetail, error)
 }
 
-type cashierService struct {
+type checkoutService struct {
 	appRepo          repo.ApplicationRepo
 	router           domain.Router
 	paymentOrderRepo repo.PaymentOrderRepo
 	adapters         map[channel.Channel]repo.AggregateUser
 	domainPayment    domain.PaymentService
-
-	config config.Config
+	config           config.Config
 }
 
-func NewCashierService(
+func NewCheckoutService(
 	appRepo repo.ApplicationRepo,
 	router domain.Router,
 	paymentOrderRepo repo.PaymentOrderRepo,
 	adapters map[channel.Channel]repo.AggregateUser,
 	domainPayment domain.PaymentService,
-
 	config config.Config,
-) CashierService {
-	return &cashierService{
+) CheckoutService {
+	return &checkoutService{
 		appRepo:          appRepo,
 		router:           router,
 		paymentOrderRepo: paymentOrderRepo,
 		adapters:         adapters,
 		domainPayment:    domainPayment,
-
-		config: config,
+		config:           config,
 	}
 }
 
-// DefaultCashier 包级单例
-var DefaultCashier CashierService
-
-func (s *cashierService) Query(ctx context.Context, req *public.CashierQueryOrder) (*public.PaymentOrderDetail, error) {
+func (s *checkoutService) Query(ctx context.Context, req *public.CashierQueryOrder) (*public.PaymentOrderDetail, error) {
 	_, payOrder, err := loadCashierOrder(ctx, req.Token, req.OrderNo, s.config, s.appRepo, s.paymentOrderRepo)
 	if err != nil {
 		return nil, err
@@ -100,13 +86,19 @@ func loadCashierOrder(ctx context.Context, token, no string, cfg config.Config, 
 	return app, order, nil
 }
 
-func (s *cashierService) Session(ctx context.Context, req *public.CashierQueryOrder, statusOnly bool) (*public.CashierSession, error) {
+func (s *checkoutService) Snapshot(ctx context.Context, req *public.CashierQueryOrder, statusOnly bool) (*checkout.Snapshot, error) {
 	app, o, err := loadCashierOrder(ctx, req.Token, req.OrderNo, s.config, s.appRepo, s.paymentOrderRepo)
 	if err != nil {
 		return nil, err
 	}
-	result := &public.CashierSession{Merchant: app.AppName, OrderNo: o.OrderNo, Subject: o.OrderSubject, Description: o.OrderDesc,
-		Amount: public.Amount{Total: o.PaymentAmount, Currency: o.Currency}, Status: o.Status, ExpiresAt: o.TimeExpire, ServerTime: time.Now().Unix(), Methods: []payment.Payment{}}
+	result := &checkout.Snapshot{
+		MerchantNo: app.MchNo, AppNo: app.AppNo,
+		Summary: checkout.Summary{
+			Merchant: app.AppName, OrderNo: o.OrderNo, Subject: o.OrderSubject, Description: o.OrderDesc,
+			Amount: checkout.Amount{Total: o.PaymentAmount, Currency: o.Currency},
+			Status: o.Status, ExpiresAt: o.TimeExpire, ServerTime: time.Now().Unix(),
+		},
+	}
 	if o.Status == payment.Status_Success {
 		if u, e := url.Parse(o.RedirectURL); e == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Hostname() != "" && u.User == nil && !strings.HasSuffix(u.Path, enum.PaymentSuccessPath) {
 			result.ReturnURL = o.RedirectURL
@@ -115,15 +107,13 @@ func (s *cashierService) Session(ctx context.Context, req *public.CashierQueryOr
 	if statusOnly || !o.IsRetry() || o.TimeExpire <= result.ServerTime {
 		return result, nil
 	}
-	scores := map[payment.Payment]float64{}
+	amount := public.Amount(result.Amount)
 	for _, method := range []payment.Payment{payment.Payment_Wechat, payment.Payment_Alipay} {
 		q := public.QueryCheckoutPaymentMethod{Country: o.Country, Device: cashierDevice(method), AppNo: app.AppNo, PaymentMethod: method, PaymentProduct: payment.PaymentProduct_JSAPI}
-		if account, e := cashierAccount(ctx, s.router, s.adapters, app, q, "", nil, &result.Amount); e == nil && account != nil {
-			scores[method] = account.RouteScore
-			result.Methods = append(result.Methods, method)
+		if account, e := cashierAccount(ctx, s.router, s.adapters, app, q, "", nil, &amount); e == nil && account != nil {
+			result.Wallets = append(result.Wallets, checkout.Wallet{Method: method, Score: account.RouteScore})
 		}
 	}
-	slices.SortStableFunc(result.Methods, func(a, b payment.Payment) int { return cmp.Compare(scores[b], scores[a]) })
 	return result, nil
 }
 
@@ -159,7 +149,7 @@ func cashierAccount(ctx context.Context, router domain.Router, adapters map[chan
 	return router.Select(ctx, app, q, pinned, excluded, amount)
 }
 
-func (s *cashierService) Create(ctx context.Context, req *public.CashierCreateOrder) (*public.CashierCreateOrderResponse, error) {
+func (s *checkoutService) Create(ctx context.Context, req *public.CashierCreateOrder) (*public.CashierCreateOrderResponse, error) {
 	l := log.WithCtx(ctx)
 	l.Info("CashierCreate", zap.String("order_no", req.Order.OrderNo))
 	if err := req.Validate(); err != nil {
@@ -227,7 +217,7 @@ func (s *cashierService) Create(ctx context.Context, req *public.CashierCreateOr
 	}, nil
 }
 
-func (s *cashierService) genOpenUrl(req *public.CashierCreateOrder, appInfo *model.Application, token string) (string, error) {
+func (s *checkoutService) genOpenUrl(req *public.CashierCreateOrder, appInfo *model.Application, token string) (string, error) {
 	u, err := getWebBaseUrl(appInfo, s.config)
 	if err != nil {
 		return "", err
@@ -241,7 +231,7 @@ func (s *cashierService) genOpenUrl(req *public.CashierCreateOrder, appInfo *mod
 	return u.String(), nil
 }
 
-func (s *cashierService) buildPaymentOrder(req *public.CashierCreateOrder, app *model.Application, token string) (*entity.PaymentOrder, error) {
+func (s *checkoutService) buildPaymentOrder(req *public.CashierCreateOrder, app *model.Application, token string) (*entity.PaymentOrder, error) {
 	result := &entity.PaymentOrder{
 		PaymentAccountNo:     "",
 		AppNo:                req.AppNo,
@@ -308,7 +298,7 @@ func (s *cashierService) buildPaymentOrder(req *public.CashierCreateOrder, app *
 	return result, nil
 }
 
-func (s *cashierService) Payment(ctx context.Context, req *public.CashierPaymentOrder) (*public.PaymentOrderResponse, error) {
+func (s *checkoutService) Payment(ctx context.Context, req *public.CashierPaymentOrder) (*public.PaymentOrderResponse, error) {
 	l := log.WithCtx(ctx)
 	l.Info("CashierPayment", zap.String("order_no", req.OrderNo))
 	if err := req.Validate(); err != nil {
@@ -350,7 +340,7 @@ func (s *cashierService) Payment(ctx context.Context, req *public.CashierPayment
 	return result, nil
 }
 
-func (s *cashierService) buildPayment(app *model.Application, payOrder *entity.PaymentOrder, req *public.CashierPaymentOrder) *public.PaymentOrder {
+func (s *checkoutService) buildPayment(app *model.Application, payOrder *entity.PaymentOrder, req *public.CashierPaymentOrder) *public.PaymentOrder {
 	scene := public.SceneInfo{}
 	if req.SceneInfo != nil {
 		scene = *req.SceneInfo

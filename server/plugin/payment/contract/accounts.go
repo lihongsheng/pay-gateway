@@ -1,4 +1,4 @@
-// Package contract publishes the read-only payment capabilities available to other plugins.
+// Package contract publishes the payment capabilities available to other plugins.
 package contract
 
 import "context"

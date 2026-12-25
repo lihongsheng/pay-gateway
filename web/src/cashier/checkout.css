@@ -5,9 +5,30 @@
   --text: #141f39;
   --muted: #66728b;
   --accent: #3452dd;
+  --brand-color: #415cff;
+  --button-color: #3756e6;
+  --panel: #324ede;
+  --panel-end: #182779;
+  --glow: #6f83ff;
   font: 15px/1.55 Inter, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
   color: var(--text);
   background: var(--page);
+}
+[data-palette="teal"] {
+  --accent: #047465;
+  --brand-color: #008475;
+  --button-color: #007568;
+  --panel: #007c70;
+  --panel-end: #073c43;
+  --glow: #28b4a7;
+}
+[data-palette="plum"] {
+  --accent: #873274;
+  --brand-color: #953787;
+  --button-color: #883573;
+  --panel: #963880;
+  --panel-end: #431c56;
+  --glow: #d870b1;
 }
 * { box-sizing: border-box }
 body { margin: 0; min-height: 100vh; min-height: 100svh; display: grid; place-items: center }
@@ -20,7 +41,7 @@ svg { width: 19px; height: 19px; flex-shrink: 0; fill: none; stroke: currentColo
 .brand { width: 32px; height: 32px; stroke: none }
 section, .empty { background: var(--surface); border-radius: 24px; box-shadow: 0 24px 70px #192e6415, 0 2px 8px #192e6409; overflow: hidden }
 section { display: grid; grid-template-columns: 47% 53%; min-height: 506px }
-article { position: relative; isolation: isolate; overflow: hidden; padding: 44px 40px; color: white; background: radial-gradient(circle at 112% -20%, #6f83ff, transparent 53%), linear-gradient(145deg, #324ede, #182779 93%); display: flex; flex-direction: column }
+article { position: relative; isolation: isolate; overflow: hidden; padding: 44px 40px; color: white; background: radial-gradient(circle at 112% -20%, var(--glow), transparent 53%), linear-gradient(145deg, var(--panel), var(--panel-end) 93%); display: flex; flex-direction: column }
 article::before, article::after { content: ""; position: absolute; z-index: -1; width: 470px; height: 470px; border-radius: 50%; right: -230px; bottom: -352px; border: 1px solid #cbdbff38; box-shadow: 0 0 0 25px #d1dfff0a, 0 0 0 55px #d1dfff0a, 0 0 0 90px #d1dfff0a }
 article::after { right: -340px; bottom: -276px }
 .merchant { font-weight: 600; font-size: 17px; margin-bottom: 40px }
@@ -45,13 +66,15 @@ button, .pay { font: inherit; color: inherit; cursor: pointer; border: none; bac
 button:hover, .pay:hover { opacity: .8 }
 .refresh { color: var(--accent); font-size: 14px; margin-top: 14px; padding: 9px }
 .refresh svg { width: 16px }
-.pay { background: #3756e6; color: white; font-weight: 600; width: min(100%, 330px); padding: 14px; border-radius: 12px; margin-top: 22px; text-decoration: none; justify-content: center }
+.pay { background: var(--button-color); color: white; font-weight: 600; width: min(100%, 330px); padding: 14px; border-radius: 12px; margin-top: 22px; text-decoration: none; justify-content: center }
 .pay:disabled { opacity: .6; cursor: wait }
 .symbol { border-radius: 50%; background: #eff3ff; color: #3756e6; font-size: 36px; height: 66px; width: 66px; line-height: 66px; margin-bottom: 22px }
 .success { color: #048956; background: #ddfbef }
 .note { color: #c45b20 }
 @media (prefers-color-scheme: dark) {
   :root { --page: #0d1322; --surface: #192236; --text: #f5f8ff; --muted: #b1bfd5; --accent: #95b2ff }
+  [data-palette="teal"] { --accent: #79e2d0 }
+  [data-palette="plum"] { --accent: #ffb3e8 }
   .note { color: #ffb47f }
 }
 @media (max-width: 700px) {

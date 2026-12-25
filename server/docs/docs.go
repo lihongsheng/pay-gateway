@@ -3129,7 +3129,7 @@ const docTemplate = `{
                 "tags": [
                     "收银台"
                 ],
-                "summary": "获取收银台订单、可用钱包和支付状态",
+                "summary": "获取收银台订单、主题、可用钱包和支付状态",
                 "parameters": [
                     {
                         "type": "string",
@@ -3147,7 +3147,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "boolean",
-                        "description": "跳过支付方式筛选",
+                        "description": "跳过主题和支付方式筛选",
                         "name": "status_only",
                         "in": "query"
                     }
@@ -3164,7 +3164,7 @@ const docTemplate = `{
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_payment_dto_public.CashierSession"
+                                            "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_cashier_application.Session"
                                         }
                                     }
                                 }
@@ -3882,6 +3882,58 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_lihongsheng_pay-gateway_plugin_cashier_application.Session": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_shared_checkout.Amount"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "integer"
+                },
+                "merchant": {
+                    "type": "string"
+                },
+                "methods": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/payment.Payment"
+                    }
+                },
+                "order_no": {
+                    "type": "string"
+                },
+                "return_url": {
+                    "type": "string"
+                },
+                "server_time": {
+                    "type": "integer"
+                },
+                "status": {
+                    "$ref": "#/definitions/payment.Status"
+                },
+                "subject": {
+                    "type": "string"
+                },
+                "theme": {
+                    "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_cashier_domain.Theme"
+                }
+            }
+        },
+        "github_com_lihongsheng_pay-gateway_plugin_cashier_domain.Theme": {
+            "type": "object",
+            "properties": {
+                "brand": {
+                    "type": "string"
+                },
+                "palette": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_lihongsheng_pay-gateway_plugin_example_dto.NoteCreateReq": {
             "type": "object",
             "properties": {
@@ -4064,56 +4116,6 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "reason": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_lihongsheng_pay-gateway_plugin_payment_dto_public.Amount": {
-            "type": "object",
-            "properties": {
-                "currency": {
-                    "type": "string"
-                },
-                "total": {
-                    "description": "分单位，一元为100",
-                    "type": "integer"
-                }
-            }
-        },
-        "github_com_lihongsheng_pay-gateway_plugin_payment_dto_public.CashierSession": {
-            "type": "object",
-            "properties": {
-                "amount": {
-                    "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_payment_dto_public.Amount"
-                },
-                "description": {
-                    "type": "string"
-                },
-                "expires_at": {
-                    "type": "integer"
-                },
-                "merchant": {
-                    "type": "string"
-                },
-                "methods": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/payment.Payment"
-                    }
-                },
-                "order_no": {
-                    "type": "string"
-                },
-                "return_url": {
-                    "type": "string"
-                },
-                "server_time": {
-                    "type": "integer"
-                },
-                "status": {
-                    "$ref": "#/definitions/payment.Status"
-                },
-                "subject": {
                     "type": "string"
                 }
             }
@@ -4595,6 +4597,17 @@ const docTemplate = `{
                 },
                 "score_expr": {
                     "type": "string"
+                }
+            }
+        },
+        "github_com_lihongsheng_pay-gateway_shared_checkout.Amount": {
+            "type": "object",
+            "properties": {
+                "currency": {
+                    "type": "string"
+                },
+                "total": {
+                    "type": "integer"
                 }
             }
         },

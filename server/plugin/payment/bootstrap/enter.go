@@ -1,9 +1,13 @@
 package enter
 
 import (
+	"context"
+
 	"github.com/lihongsheng/pay-gateway/config"
 	service "github.com/lihongsheng/pay-gateway/plugin/payment/application"
+	"github.com/lihongsheng/pay-gateway/plugin/payment/contract"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/domain"
+	"github.com/lihongsheng/pay-gateway/plugin/payment/enum"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/infrastructure"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/svc"
 	"github.com/lihongsheng/pay-gateway/service/system"
@@ -20,7 +24,7 @@ type ServiceApi struct {
 	TradeRefundService      service.TradeRefundService
 	RouterStatisticsService service.RouterStatisticsService
 	TradeStatisticsService  service.TradeStatisticsService
-	CashierService          service.CashierService
+	CheckoutService         service.CheckoutService
 }
 
 var ServiceApiApp *ServiceApi
@@ -37,6 +41,16 @@ func Init(svc *svc.ServiceContext, domain *domain.ServiceGroup, config config.Co
 		TradeRefundService:      service.NewTradeRefundService(svc.PaymentOrderRepo, svc.RefundRepo, svc.AppRepo, svc.MchRepo, svc.PaymentAccountRepo, domain.RefundService),
 		RouterStatisticsService: service.NewRouterStatisticsService(svc.RouterRepo),
 		TradeStatisticsService:  service.NewTradeStatisticsService(svc.Unit, svc.MchRepo, svc.AppRepo, svc.PaymentAccountRepo, svc.PaymentOrderRepo, svc.TradeStatisticsRepo, svc.EventRecordRepo, svc.StatisticsRepo),
-		CashierService:          service.NewCashierService(svc.AppRepo, domain.Router, svc.PaymentOrderRepo, svc.AggregateAdapter, domain.PaymentService, svc.Config),
+		CheckoutService:         service.NewCheckoutService(svc.AppRepo, domain.Router, svc.PaymentOrderRepo, svc.AggregateAdapter, domain.PaymentService, svc.Config),
 	}
+}
+
+// Checkout is bound during InitServices after every plugin has published its contracts.
+type Checkout struct {
+	service.CheckoutService
+	Aggregate service.Aggregate
+}
+
+func (c *Checkout) Redirect(ctx context.Context, req *contract.CheckoutRedirect) (string, error) {
+	return c.Aggregate.GetRedirectUrl(ctx, req, enum.CashierPayment)
 }

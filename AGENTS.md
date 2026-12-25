@@ -8,7 +8,7 @@
 - 新增或调整路由时同步更新前端请求、Swagger 注解、菜单 `api_rules`、安装种子和存量权限迁移。Casbin 使用 Gin 路由模板和大写方法，如 `DELETE /private/v1/system/user/:id`。Swagger 参数写作 `{id}` 并标注 `@Security BearerAuth`。
 - 前端通过 `@/utils/request` 请求完整的 `/private/v1/...` 路径。提交前运行 `make swagger`，并在 `server/` 下执行 `go test ./router ./utils/casbin ./plugin ./service/install`，核对登录、无令牌、无权限及已授权场景。
 
-- 支付管理和路由策略分别使用 `/private/v1/plugin/payment/` 和 `/private/v1/plugin/routing/`。支付插件通过 `RegisterPublicRoutes` 保留 `/public/v1/` 下的收银台、支付回调和签名接口，保持原有验签逻辑。
+- 支付管理和路由策略分别使用 `/private/v1/plugin/payment/` 和 `/private/v1/plugin/routing/`。支付插件保留商户签名建单、支付回调和验签。独立的[收银台插件](docs/cashier.md)通过 `payment/contract.Checkout` 获取已校验的订单和可用钱包。主题只能根据订单所属商户与应用加载，禁止从浏览器参数推断归属。
 
 ## 后端插件分层
 

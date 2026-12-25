@@ -35,7 +35,7 @@ func TestContractLifecycle(t *testing.T) {
 }
 func TestPluginBoundaries(t *testing.T) {
 	const prefix = "github.com/lihongsheng/pay-gateway/plugin/"
-	for _, name := range []string{"payment", "routing", "risk"} {
+	for _, name := range []string{"payment", "routing", "risk", "cashier"} {
 		err := filepath.WalkDir(name, func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err

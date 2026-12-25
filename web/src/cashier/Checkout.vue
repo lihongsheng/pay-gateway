@@ -1,9 +1,12 @@
 <script setup>
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import QRCode from 'qrcode'
+import BrandHeader from './BrandHeader.vue'
+import { checkoutTheme } from './theme'
 import { names, wallet, callback, checkoutURL, session, exchange, confirmPayment, excludeAccount } from './wallet'
 
 const order = ref(null)
+const theme = computed(() => checkoutTheme(order.value?.theme))
 const busy = ref(false)
 const qr = ref('')
 const note = ref('')
@@ -51,6 +54,7 @@ async function refresh(quiet = false, first = false) {
       if (old?.status !== data.status) data = await session(false)
       else data.methods = old.methods
     }
+    if (quiet && old && !data.theme) data.theme = old.theme
     order.value = data
     if (!pending.value) canceled.value = false
     deadline = Date.now() + (data.expires_at - data.server_time) * 1000
@@ -128,11 +132,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main>
-    <header>
-      <strong><svg viewBox="0 0 32 32" class="brand" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#415cff"/><path d="M9 24V9h10a5 5 0 0 1 0 10h-5" stroke="white" stroke-width="4" fill="none"/><circle cx="21" cy="24" r="2" fill="#80eddd"/></svg>Pay Gateway</strong>
-      <span><svg viewBox="0 0 24 24"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8 11l3 3 5-5"/></svg>安全收银台</span>
-    </header>
+  <main :data-palette="theme.palette">
+    <BrandHeader :brand="theme.brand" />
     <section v-if="order">
       <article>
         <div class="merchant"><svg viewBox="0 0 24 24"><path d="M4 11v10h16V11M3 8l2-5h14l2 5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0ZM9 21v-7h6v7"/></svg>{{ order.merchant || '商户订单' }}</div>
