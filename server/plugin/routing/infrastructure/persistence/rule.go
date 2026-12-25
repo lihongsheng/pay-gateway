@@ -201,14 +201,19 @@ func toRow(v *entity.Rule) *model.PayRoutingRule {
 		DeletedAt:          v.DeletedAt}
 }
 func toEntity(v *model.PayRoutingRule) *entity.Rule {
-	return &entity.Rule{ID: v.ID, Engine: v.Engine, EngineVersion: v.EngineVersion, SchemaVersion: v.SchemaVersion,
+	engine, dsl := v.Engine, v.RuleDSL
+	// Recompile retired v1 rules from the editor tree. Never execute the old DSL.
+	if engine == "grule" && v.EngineVersion == "v1" {
+		engine, dsl = "expr", ""
+	}
+	return &entity.Rule{ID: v.ID, Engine: engine, EngineVersion: v.EngineVersion, SchemaVersion: v.SchemaVersion,
 		RuleNo:         v.RuleNo,
 		RuleName:       v.RuleName,
 		RuleDesc:       v.RuleDesc,
 		RuleStatus:     v.RuleStatus,
 		RuleAttribute:  v.RuleAttribute,
 		ConditionLogic: v.ConditionLogic,
-		RuleJSON:       v.RuleJSON, RuleDSL: v.RuleDSL,
+		RuleJSON:       v.RuleJSON, RuleDSL: dsl,
 		RuleAttributeValue: v.RuleAttributeValue,
 		Priority:           v.Priority,
 		CreateBy:           v.CreateBy,

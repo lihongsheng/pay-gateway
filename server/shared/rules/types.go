@@ -51,15 +51,28 @@ type Order struct {
 	AmountMinor   Optional[int64]
 }
 type Candidate struct {
+	Channel              string
 	Number               string
 	DaySuccess, DayOrder Optional[int64]
 }
-type Risk struct{ Failed10m Optional[int64] }
-type Facts struct {
-	At      time.Time
-	Order   Order
-	Account Candidate
-	Risk    Risk
+
+// InputCtx is constructed by the caller. An absent key means Unknown.
+type InputCtx map[string]InputValue
+
+func (c InputCtx) String(key, value string) {
+	if value != "" {
+		c[key] = input(value)
+	} else {
+		delete(c, key)
+	}
+}
+func (c InputCtx) Int(key string, value int64) { c[key] = input(value) }
+func (c InputCtx) OptionalInt(key string, value Optional[int64]) {
+	if value.Known {
+		c.Int(key, value.Value)
+	} else {
+		delete(c, key)
+	}
 }
 
 type Functions struct{}
@@ -97,11 +110,12 @@ type Result struct {
 	DurationNS    int64    `json:"durationNs"`
 }
 type Decision struct {
-	ErrorCode string   `json:"errorCode,omitempty"`
-	Status    Status   `json:"status"`
-	Action    *Action  `json:"action,omitempty"`
-	Accounts  []string `json:"accounts,omitempty"`
-	Results   []Result `json:"results"`
+	Scores    map[string]float64 `json:"scores,omitempty"`
+	ErrorCode string             `json:"errorCode,omitempty"`
+	Status    Status             `json:"status"`
+	Action    *Action            `json:"action,omitempty"`
+	Accounts  []string           `json:"accounts,omitempty"`
+	Results   []Result           `json:"results"`
 }
 type RouteRequest struct {
 	Merchant, App string

@@ -16,7 +16,7 @@ func TestExamples(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		result, err := Evaluate(context.Background(), "demo", raw, rules.Facts{})
+		result, err := Evaluate(context.Background(), "demo", raw, rules.InputCtx{})
 		if err != nil || result.Scene != scene || result.Status != rules.Unknown {
 			t.Fatal(result, err)
 		}

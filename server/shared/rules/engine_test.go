@@ -11,16 +11,19 @@ const sample = `{"schemaVersion":1,"scene":"routing","engine":"builtin","engineV
 
 func known(v int64) Optional[int64] { return Optional[int64]{v, true} }
 func TestEngineParity(t *testing.T) {
-	for _, engine := range []string{"builtin", "expr", "grule"} {
+	for _, engine := range []string{"builtin", "expr"} {
 		p, err := Engines().Compile("R1", []byte(strings.Replace(sample, "builtin", engine, 1)))
 		if err != nil {
 			t.Fatal(err)
 		}
-		f := Facts{Order: Order{Currency: Optional[string]{"CNY", true}, AmountMinor: known(10000)}, Account: Candidate{Number: "a", DaySuccess: known(19), DayOrder: known(20)}}
+		f := InputCtx{}
+		f.String("currency", "CNY")
+		f.Int("order_amount_minor", 10000)
+		f.Int("ratio_bps", 9500)
 		check := func(expected Status) {
 			t.Helper()
 			result, err := p.Evaluate(context.Background(), f)
-			if err != nil || result.Status != expected || result.Engine != engine || result.RuleNo != "R1" || result.Candidate != "a" || (result.Action != nil) != (expected == Hit) {
+			if err != nil || result.Status != expected || result.Engine != engine || result.RuleNo != "R1" || result.Action != nil {
 				t.Fatalf("%+v %v", result, err)
 			}
 			if expected == Unknown && len(result.Missing) == 0 {
@@ -31,13 +34,13 @@ func TestEngineParity(t *testing.T) {
 			}
 		}
 		check(Hit)
-		f.Account.DaySuccess = known(18)
+		f.Int("ratio_bps", 9000)
 		check(Miss)
-		f.Account.DayOrder = known(0)
+		delete(f, "ratio_bps")
 		check(Unknown)
-		f.Order.AmountMinor = Optional[int64]{}
+		delete(f, "order_amount_minor")
 		check(Unknown)
-		f.Order.Currency.Value = "EUR"
+		f.String("currency", "EUR")
 		check(Miss)
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
@@ -48,35 +51,20 @@ func TestEngineParity(t *testing.T) {
 	}
 }
 func TestInvalidDefinitions(t *testing.T) {
-	for _, pair := range [][2]string{{"order_amount_minor", "account.[].day_order"}, {"builtin", "lua"}, {"v1", "v2"}, {"10000", "1.2"}, {"order_amount_minor", "unknown_field"}, {"ratio_bps", "other"}, {"select_matches", "deny"}} {
+	for _, pair := range [][2]string{{"order_amount_minor", "account.[].day_order"}, {"builtin", "lua"}, {"builtin", "grule"}, {"v1", "v2"}, {"10000", "1.2"}, {"order_amount_minor", "unknown_field"}, {"ratio_bps", "other"}, {"select_matches", "deny"}} {
 		if _, err := Engines().Compile("bad", []byte(strings.Replace(sample, pair[0], pair[1], 1))); err == nil {
 			t.Fatal(pair)
 		}
 	}
 }
-func TestRiskPrecedence(t *testing.T) {
-	var programs []*Program
-	for _, action := range []string{"review", "deny", "review"} {
-		raw := `{"schemaVersion":1,"scene":"risk","engine":"expr","engineVersion":"v1","rules":{"condition":"AND","rules":[{"id":"risk.failed_10m","operator":"greater_or_equal","value":5}]},"action":{"type":"` + action + `","reason":"HIGH_FAILURE_COUNT"}}`
-		p, err := Engines().Compile(action, []byte(raw))
-		if err != nil {
-			t.Fatal(err)
-		}
-		programs = append(programs, p)
-	}
-	got, err := RiskDecision(context.Background(), programs, Facts{})
-	if err != nil || got.Status != Unknown || got.Action != nil {
-		t.Fatal(got, err)
-	}
-	got, err = RiskDecision(context.Background(), programs, Facts{Risk: Risk{Failed10m: known(5)}})
-	if err != nil || got.Status != Hit || got.Action.Type != "deny" || len(got.Results) != 3 {
-		t.Fatal(got, err)
-	}
-}
-
 func TestMembershipAcrossEngines(t *testing.T) {
-	facts := Facts{Order: Order{Currency: Optional[string]{"USD", true}, AmountMinor: known(42)}, Account: Candidate{DayOrder: known(4), DaySuccess: known(3)}, Risk: Risk{Failed10m: known(0)}}
-	for _, engine := range []string{"builtin", "expr", "grule"} {
+	facts := InputCtx{}
+	facts.String("currency", "USD")
+	facts.Int("order_amount_minor", 42)
+	facts.Int("ratio_bps", 7500)
+	facts.Int("account.[].success_bps", 7500)
+	facts.Int("risk.failed_10m", 0)
+	for _, engine := range []string{"builtin", "expr"} {
 		for _, tc := range []struct {
 			id, choices string
 			match       bool
@@ -116,7 +104,7 @@ func TestMembershipAcrossEngines(t *testing.T) {
 					if err != nil || result.Status != want {
 						t.Fatalf("want %s, got %+v %v", want, result, err)
 					}
-					missing, err := p.Evaluate(context.Background(), Facts{})
+					missing, err := p.Evaluate(context.Background(), InputCtx{})
 					if err != nil || missing.Status != Unknown || len(missing.Missing) == 0 {
 						t.Fatalf("missing field: %+v %v", missing, err)
 					}
@@ -136,7 +124,7 @@ func TestInvalidIntegerChoices(t *testing.T) {
 }
 
 func TestCheckoutFields(t *testing.T) {
-	for _, engine := range []string{"builtin", "grule", "expr"} {
+	for _, engine := range []string{"builtin", "expr"} {
 		for _, scene := range []string{"routing", "risk"} {
 			t.Run(engine+"/"+scene, func(t *testing.T) {
 				nodes := []Node{
@@ -160,7 +148,10 @@ func TestCheckoutFields(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				f := Facts{Order: Order{Country: Text("CA"), Device: Text("H5"), PaymentMethod: Text("Wechat")}}
+				f := InputCtx{}
+				f.String("country", "CA")
+				f.String("device", "H5")
+				f.String("payment_method", "Wechat")
 				check := func(want Status) {
 					t.Helper()
 					res, err := prog.Evaluate(context.Background(), f)
@@ -169,15 +160,15 @@ func TestCheckoutFields(t *testing.T) {
 					}
 				}
 				check(Hit)
-				f.Order.Device = Text("")
+				f.String("device", "")
 				check(Unknown)
-				f.Order.Device = Text("PC")
+				f.String("device", "PC")
 				check(Miss)
-				f.Order.Device = Text("H5")
-				f.Order.PaymentMethod = Text("Alipay")
+				f.String("device", "H5")
+				f.String("payment_method", "Alipay")
 				if scene == "routing" {
 					check(Miss)
-					f.Order.PaymentMethod = Text("")
+					f.String("payment_method", "")
 					check(Unknown)
 				} else {
 					check(Hit)

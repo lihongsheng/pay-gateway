@@ -42,7 +42,7 @@ func (h *Handler) Schema(c *gin.Context) {
 		response.Fail(c, "应用查询失败")
 		return
 	}
-	response.OK(c, gin.H{"engines": []string{"builtin", "expr", "grule"}, "schemaVersion": 1, "engineVersion": "v1", "applications": apps, "definitionSchema": rules.Schema()})
+	response.OK(c, gin.H{"engines": []string{"builtin", "expr"}, "schemaVersion": 1, "engineVersion": "v1", "applications": apps, "definitionSchema": rules.Schema()})
 }
 
 // @Summary 查询风控规则

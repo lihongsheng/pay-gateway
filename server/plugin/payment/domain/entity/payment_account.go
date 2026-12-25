@@ -7,6 +7,7 @@ import (
 )
 
 type PaymentAccount struct {
+	RouteScore     float64         `gorm:"-" json:"-"`
 	ID             int64           `gorm:"column:id;type:int;primaryKey;autoIncrement:true" json:"id"`
 	Name           string          `gorm:"column:name;type:varchar(100);not null;comment:名字标识" json:"name"`                                                     // 名字标识
 	Remark         string          `gorm:"column:remark;type:varchar(200);not null;comment:描述" json:"remark"`                                                   // 描述

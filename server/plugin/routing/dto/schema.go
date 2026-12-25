@@ -53,6 +53,7 @@ type AttributeOption struct {
 
 // RuleSchema 完整的规则 schema 定义
 type RuleSchema struct {
+	Channels             []OptionItem               `json:"channels"`
 	Engines              []OptionItem               `json:"engines"`
 	RuntimeFields        []FieldDefinition          `json:"runtimeFields"`
 	DefinitionSchema     map[string]any             `json:"definitionSchema"`

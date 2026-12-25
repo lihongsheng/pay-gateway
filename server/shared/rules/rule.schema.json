@@ -240,8 +240,7 @@
           "type": "string",
           "enum": [
             "builtin",
-            "expr",
-            "grule"
+            "expr"
           ]
         },
         "engineVersion": {
@@ -383,8 +382,7 @@
           "type": "string",
           "enum": [
             "builtin",
-            "expr",
-            "grule"
+            "expr"
           ]
         },
         "engineVersion": {

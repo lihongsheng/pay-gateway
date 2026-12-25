@@ -45,6 +45,26 @@ func (Case) TableName() string { return "risk_cases" }
 
 type Store struct{ DB *gorm.DB }
 
+// Convert only the stored engine selector, preserving the original conditions and action.
+func policyDefinition(raw json.RawMessage) (json.RawMessage, error) {
+	var header struct {
+		Engine  string `json:"engine"`
+		Version string `json:"engineVersion"`
+	}
+	if err := json.Unmarshal(raw, &header); err != nil {
+		return nil, err
+	}
+	if header.Engine != "grule" || header.Version != "v1" {
+		return raw, nil
+	}
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return nil, err
+	}
+	doc["engine"] = json.RawMessage(`"expr"`)
+	return json.Marshal(doc)
+}
+
 func (s Store) List(ctx context.Context, m, a string) ([]entity.Policy, error) {
 	query := s.DB.WithContext(ctx)
 	if m != "" || a != "" {
@@ -56,7 +76,11 @@ func (s Store) List(ctx context.Context, m, a string) ([]entity.Policy, error) {
 	}
 	out := make([]entity.Policy, 0, len(rows))
 	for _, p := range rows {
-		out = append(out, entity.Policy{ID: p.ID, Name: p.Name, App: p.App, Merchant: p.Merchant, Enabled: p.Enabled, Version: p.Version, Definition: json.RawMessage(p.Definition)})
+		definition, err := policyDefinition(json.RawMessage(p.Definition))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, entity.Policy{ID: p.ID, Name: p.Name, App: p.App, Merchant: p.Merchant, Enabled: p.Enabled, Version: p.Version, Definition: definition})
 	}
 	return out, nil
 }

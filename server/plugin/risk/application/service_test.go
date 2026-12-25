@@ -44,7 +44,7 @@ func setup(t *testing.T) (*application.Service, *data, rules.RiskRequest) {
 	return &application.Service{Data: source, Store: persistence.Store{DB: db}}, source, rules.RiskRequest{Merchant: "m", App: "a", OrderNo: "o", AmountMinor: 100, Currency: "CNY", At: time.Now()}
 }
 
-const definition = `{"schemaVersion":1,"engine":"grule","engineVersion":"v1","scene":"risk","rules":{"condition":"AND","rules":[{"id":"risk.failed_10m","operator":"greater_or_equal","value":5}]},"action":{"type":"review","reason":"threshold"}}`
+const definition = `{"schemaVersion":1,"engine":"expr","engineVersion":"v1","scene":"risk","rules":{"condition":"AND","rules":[{"id":"risk.failed_10m","operator":"greater_or_equal","value":5}]},"action":{"type":"review","reason":"threshold"}}`
 
 func add(t *testing.T, s *application.Service, raw string) {
 	t.Helper()
@@ -98,7 +98,7 @@ func TestReviewWorkflow(t *testing.T) {
 	if _, err = s.Check(ctx, changed); err == nil {
 		t.Fatal("reused approval for different amount")
 	}
-	add(t, s, strings.Replace(definition, "grule", "expr", 1))
+	add(t, s, strings.Replace(definition, "expr", "builtin", 1))
 	check("review")
 	add(t, s, strings.Replace(definition, "review", "deny", 1))
 	check("deny")

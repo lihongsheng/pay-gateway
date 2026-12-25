@@ -17,10 +17,10 @@ type Service struct {
 	Store repo.Store
 	Data  rules.RiskData
 	mu    sync.Mutex
-	cache map[string]*rules.Program
+	cache map[string]*riskProgram
 }
 
-func (s *Service) program(p entity.Policy) (*rules.Program, error) {
+func (s *Service) program(p entity.Policy) (*riskProgram, error) {
 	key := fmt.Sprintf("risk-%d-v%d", p.ID, p.Version)
 	cacheKey := key + ":" + string(p.Definition)
 	s.mu.Lock()
@@ -32,13 +32,14 @@ func (s *Service) program(p entity.Policy) (*rules.Program, error) {
 	if json.Unmarshal(p.Definition, &d) != nil || d.Scene != "risk" || strings.TrimSpace(d.Action.Reason) == "" {
 		return nil, errors.New("风控规则或原因无效")
 	}
-	pr, err := rules.Engines().Compile(key, p.Definition)
+	compiled, err := rules.Engines().Compile(key, p.Definition)
 	if err != nil {
 		return nil, err
 	}
+	pr := &riskProgram{Program: compiled, action: d.Action, needsCount: requiresCount(d.Rules)}
 	if p.ID != 0 {
 		if len(s.cache) >= 256 || s.cache == nil {
-			s.cache = make(map[string]*rules.Program)
+			s.cache = make(map[string]*riskProgram)
 		}
 		s.cache[cacheKey] = pr
 	}
@@ -104,7 +105,7 @@ func (s *Service) Check(ctx context.Context, q rules.RiskRequest) (rules.Decisio
 	if err != nil {
 		return fail(err)
 	}
-	programs := make([]*rules.Program, 0, len(rows))
+	programs := make([]*riskProgram, 0, len(rows))
 	needCount := false
 	for _, p := range rows {
 		if !p.Enabled || p.Merchant != q.Merchant || p.App != q.App {
@@ -115,17 +116,17 @@ func (s *Service) Check(ctx context.Context, q rules.RiskRequest) (rules.Decisio
 			return fail(err)
 		}
 		programs = append(programs, pr)
-		needCount = needCount || pr.NeedsFailureCount()
+		needCount = needCount || pr.needsCount
 	}
-	facts := rules.Facts{At: q.At, Order: rules.Order{Currency: rules.Text(q.Currency), Country: rules.Text(q.Country), Device: rules.Text(q.Device), AmountMinor: rules.Optional[int64]{Value: q.AmountMinor, Known: true}}}
+	facts := riskInput(q)
 	if needCount {
 		count, err := s.Data.FailedOrders(ctx, q)
 		if err != nil {
 			return fail(err)
 		}
-		facts.Risk.Failed10m = rules.Optional[int64]{Known: true, Value: count}
+		facts.Int("risk.failed_10m", count)
 	}
-	d, err := rules.RiskDecision(ctx, programs, facts)
+	d, err := riskDecision(ctx, programs, facts)
 	if err != nil || d.Status == rules.Unknown {
 		return d, err
 	}

@@ -1,5 +1,7 @@
 package dto
 
+import "github.com/lihongsheng/pay-gateway/plugin/routing/enum"
+
 // RoutingRuleQueryRequest 路由规则分页查询请求
 type RoutingRuleQueryRequest struct {
 	RuleName      string `json:"ruleName" form:"ruleName"`           // 规则名称（模糊搜索）
@@ -17,9 +19,10 @@ type RoutingRuleQueryRequest struct {
 
 // RoutingRuleCreateRequest 新增/编辑路由规则请求
 type RoutingRuleCreateRequest struct {
-	Engine        string `json:"engine"`
-	EngineVersion string `json:"engineVersion"`
-	SchemaVersion int    `json:"schemaVersion"`
+	Ranking       enum.Ranking `json:"ranking"`
+	Engine        string       `json:"engine"`
+	EngineVersion string       `json:"engineVersion"`
+	SchemaVersion int          `json:"schemaVersion"`
 
 	ID            int64          `json:"id"`                                // 编辑时传入
 	MchNo         string         `json:"mchNo"`                             // 商户编号
@@ -56,9 +59,10 @@ type RoutingRuleSummary struct {
 
 // RoutingRuleResponse 路由规则响应（前端展示用）
 type RoutingRuleResponse struct {
-	Engine        string `json:"engine"`
-	EngineVersion string `json:"engineVersion"`
-	SchemaVersion int    `json:"schemaVersion"`
+	Ranking       enum.Ranking `json:"ranking"`
+	Engine        string       `json:"engine"`
+	EngineVersion string       `json:"engineVersion"`
+	SchemaVersion int          `json:"schemaVersion"`
 
 	ID            int64          `json:"id"`
 	RuleNo        string         `json:"ruleNo"`

@@ -1,31 +1,25 @@
-package domain
+package rules
 
 import (
+	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
-
-	"github.com/lihongsheng/pay-gateway/plugin/routing/dto"
-	"github.com/lihongsheng/pay-gateway/plugin/routing/enum"
 )
 
-const maxDepth = 10
+const MaxDepth = 10
 
-// RuleEngine 规则引擎，负责验证和执行规则
-type RuleEngine struct {
-	schemaService *RuleSchemaService
-}
+// RuleEngine compiles typed conditions and supports the original editor tree API.
+type RuleEngine struct{ fields map[string][]string }
 
-// NewRuleEngine 创建规则引擎
-func NewRuleEngine(schemaService *RuleSchemaService) *RuleEngine {
-	return &RuleEngine{schemaService: schemaService}
-}
+func NewRuleEngine(fields map[string][]string) *RuleEngine { return &RuleEngine{fields: fields} }
 
 // Validate 验证规则 JSON 结构合法性
 func (e *RuleEngine) Validate(ruleJson map[string]any, depth int) error {
-	if depth > maxDepth {
-		return fmt.Errorf("规则嵌套深度超过限制（最大 %d 层）", maxDepth)
+	if depth > MaxDepth {
+		return fmt.Errorf("规则嵌套深度超过限制（最大 %d 层）", MaxDepth)
 	}
 
 	// 顶层必须有 condition 和 rules
@@ -45,8 +39,6 @@ func (e *RuleEngine) Validate(ruleJson map[string]any, depth int) error {
 		return fmt.Errorf("rules 必须为非空数组")
 	}
 
-	validFieldIds := e.schemaService.GetValidFieldIds()
-
 	for i, rule := range rules {
 		ruleMap, ok := rule.(map[string]any)
 		if !ok {
@@ -60,7 +52,7 @@ func (e *RuleEngine) Validate(ruleJson map[string]any, depth int) error {
 			}
 		} else {
 			// 验证叶子条件
-			if err := e.validateLeaf(ruleMap, i, validFieldIds); err != nil {
+			if err := e.validateLeaf(ruleMap, i); err != nil {
 				return err
 			}
 		}
@@ -69,28 +61,16 @@ func (e *RuleEngine) Validate(ruleJson map[string]any, depth int) error {
 	return nil
 }
 
-// Evaluate 执行规则，对每个支付账号注入账户统计数据后评估，返回匹配的账号列表
-func (e *RuleEngine) Evaluate(ruleJson map[string]any, context dto.RuleContext) []dto.RuleAccountContext {
-	if len(context.Accounts) == 0 {
-		return nil
-	}
-
-	var matched []dto.RuleAccountContext
-	for _, account := range context.Accounts {
-		// 将业务数据与当前账户数据合并为评估上下文
-		evalCtx := e.buildEvalContext(context.Data, account)
-		if e.evaluateRule(ruleJson, evalCtx) {
-			matched = append(matched, account)
-		}
-	}
-	return matched
+// Evaluate evaluates a validated editor tree against a caller-supplied context.
+func (e *RuleEngine) Evaluate(tree map[string]any, input map[string]any) bool {
+	return e.evaluateRule(tree, input)
 }
 
 // evaluateRule 递归评估规则，返回 bool
 func (e *RuleEngine) evaluateRule(ruleJson map[string]any, context map[string]any) bool {
 	conditionRaw, _ := ruleJson["condition"]
 	conditionStr, _ := conditionRaw.(string)
-	condition := enum.ConditionLogicFromWithDefault(&conditionStr)
+	or := strings.EqualFold(conditionStr, "OR")
 
 	rulesVal, _ := ruleJson["rules"]
 	rules, _ := rulesVal.([]any)
@@ -108,42 +88,24 @@ func (e *RuleEngine) evaluateRule(ruleJson map[string]any, context map[string]an
 		}
 	}
 
-	return condition.Evaluate(results)
-}
-
-// buildEvalContext 将业务数据与账户统计数据合并为评估上下文
-func (e *RuleEngine) buildEvalContext(data map[string]any, account dto.RuleAccountContext) map[string]any {
-	ctx := make(map[string]any, len(data)+2)
-
-	// 复制业务数据
-	for k, v := range data {
-		ctx[k] = v
+	for _, v := range results {
+		if v == or {
+			return or
+		}
 	}
-
-	// 注入账户统计数据
-	ctx["account_day_amount"] = account.DayAmount
-	ctx["account_no"] = account.AccountNo
-
-	return ctx
-}
-
-// resolveFieldId 将 schema 中的字段 ID 映射为上下文中的 key
-func resolveFieldId(fieldId string) string {
-	if strings.HasPrefix(fieldId, "account.[].") {
-		return "account_" + strings.TrimPrefix(fieldId, "account.[].")
-	}
-	return fieldId
+	return !or && len(results) > 0
 }
 
 // validateLeaf 验证叶子条件节点
-func (e *RuleEngine) validateLeaf(rule map[string]any, index int, validFieldIds []string) error {
+func (e *RuleEngine) validateLeaf(rule map[string]any, index int) error {
 	idVal, _ := rule["id"]
 	id, _ := idVal.(string)
 	if id == "" {
 		return fmt.Errorf("rules[%d] 缺少 id 字段", index)
 	}
 
-	if !containsString(validFieldIds, id) {
+	allowed, ok := e.fields[id]
+	if !ok {
 		return fmt.Errorf("rules[%d].id='%s' 不是合法的字段", index, id)
 	}
 
@@ -153,31 +115,11 @@ func (e *RuleEngine) validateLeaf(rule map[string]any, index int, validFieldIds 
 		return fmt.Errorf("rules[%d] 缺少 operator 字段", index)
 	}
 
-	operator := enum.Operator(op)
-	if !operator.IsValid() {
-		return fmt.Errorf("rules[%d].operator='%s' 不是合法的操作符", index, op)
+	if !slices.Contains(allowed, op) {
+		return fmt.Errorf("操作符 %q 不适用于字段 %q", op, id)
 	}
-
-	// 验证操作符是否适用于该字段
-	fieldDef := e.schemaService.GetFieldById(id)
-	if fieldDef != nil && len(fieldDef.Operators) > 0 {
-		if !containsString(fieldDef.Operators, op) {
-			return fmt.Errorf("操作符 '%s' 不适用于字段 '%s'", op, id)
-		}
-	}
-
-	// is_null / is_not_null 不需要 value
-	if !operator.NeedsValue() {
-		return nil
-	}
-
-	// in / not_in 允许字符串，后端会处理
-	if operator.AcceptsArrayValue() {
-		return nil
-	}
-
 	// 数值操作符需要 value 可转为数字
-	if operator.AcceptsNumericValue() {
+	if op == "less" || op == "less_or_equal" || op == "greater" || op == "greater_or_equal" {
 		valueVal, hasValue := rule["value"]
 		if hasValue {
 			valueStr := fmt.Sprintf("%v", valueVal)
@@ -195,45 +137,38 @@ func (e *RuleEngine) validateLeaf(rule map[string]any, index int, validFieldIds 
 // evaluateLeaf 执行叶子条件比较
 func (e *RuleEngine) evaluateLeaf(rule map[string]any, context map[string]any) bool {
 	fieldId, _ := rule["id"].(string)
-	// 将 schema 字段 ID 映射为上下文 key
-	contextKey := resolveFieldId(fieldId)
-
-	opStr, _ := rule["operator"].(string)
-	operator := enum.Operator(opStr)
-	if !operator.IsValid() {
-		operator = enum.OperatorEqual
-	}
+	operator, _ := rule["operator"].(string)
 	expected := rule["value"]
-	actual, _ := context[contextKey]
+	actual, _ := context[fieldId]
 
 	switch operator {
-	case enum.OperatorEqual:
+	case "equal":
 		return compareEqual(actual, expected)
-	case enum.OperatorNotEqual:
+	case "not_equal":
 		return !compareEqual(actual, expected)
-	case enum.OperatorLess:
+	case "less":
 		return compareLess(actual, expected)
-	case enum.OperatorLessOrEqual:
+	case "less_or_equal":
 		return compareLessOrEqual(actual, expected)
-	case enum.OperatorGreater:
+	case "greater":
 		return compareGreater(actual, expected)
-	case enum.OperatorGreaterOrEqual:
+	case "greater_or_equal":
 		return compareGreaterOrEqual(actual, expected)
-	case enum.OperatorIn:
+	case "in":
 		return compareIn(actual, expected)
-	case enum.OperatorNotIn:
+	case "not_in":
 		return !compareIn(actual, expected)
-	case enum.OperatorIsNull:
+	case "is_null":
 		return actual == nil || toString(actual) == ""
-	case enum.OperatorIsNotNull:
+	case "is_not_null":
 		return actual != nil && toString(actual) != ""
-	case enum.OperatorContains:
+	case "contains":
 		return strings.Contains(toString(actual), toString(expected))
-	case enum.OperatorNotContains:
+	case "not_contains":
 		return !strings.Contains(toString(actual), toString(expected))
-	case enum.OperatorBeginsWith:
+	case "begins_with":
 		return strings.HasPrefix(toString(actual), toString(expected))
-	case enum.OperatorEndsWith:
+	case "ends_with":
 		return strings.HasSuffix(toString(actual), toString(expected))
 	default:
 		return false
@@ -358,11 +293,44 @@ func toFloat64(v any) (float64, bool) {
 	}
 }
 
-func containsString(slice []string, target string) bool {
-	for _, s := range slice {
-		if s == target {
-			return true
-		}
+// compile implements three-valued logic for validated builtin rules and incomplete Expr input.
+func (e RuleEngine) compile(n Node) (Predicate, error) {
+	if n.Condition == "" {
+		return compileBuiltin(n)
 	}
-	return false
+	children := make([]Predicate, 0, len(n.Rules))
+	for _, c := range n.Rules {
+		p, err := e.compile(c)
+		if err != nil {
+			return nil, err
+		}
+		children = append(children, p)
+	}
+	decisive, otherwise := Miss, Hit
+	if n.Condition == "OR" {
+		decisive, otherwise = Hit, Miss
+	}
+	return func(ctx context.Context, f InputCtx) (Status, []string, error) {
+		var missing []string
+		for _, child := range children {
+			s, fields, err := child(ctx, f)
+			if err != nil {
+				return Failed, nil, err
+			}
+			if s == decisive {
+				return s, nil, nil
+			}
+			if s == Unknown {
+				for _, field := range fields {
+					if !slices.Contains(missing, field) {
+						missing = append(missing, field)
+					}
+				}
+			}
+		}
+		if len(missing) > 0 {
+			return Unknown, missing, nil
+		}
+		return otherwise, nil, nil
+	}, nil
 }

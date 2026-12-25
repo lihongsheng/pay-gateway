@@ -1,9 +1,11 @@
 package application
 
 import (
+	"cmp"
 	"context"
 	errors2 "errors"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -113,12 +115,15 @@ func (s *cashierService) Session(ctx context.Context, req *public.CashierQueryOr
 	if statusOnly || !o.IsRetry() || o.TimeExpire <= result.ServerTime {
 		return result, nil
 	}
+	scores := map[payment.Payment]float64{}
 	for _, method := range []payment.Payment{payment.Payment_Wechat, payment.Payment_Alipay} {
 		q := public.QueryCheckoutPaymentMethod{Country: o.Country, Device: cashierDevice(method), AppNo: app.AppNo, PaymentMethod: method, PaymentProduct: payment.PaymentProduct_JSAPI}
 		if account, e := cashierAccount(ctx, s.router, s.adapters, app, q, "", nil, &result.Amount); e == nil && account != nil {
+			scores[method] = account.RouteScore
 			result.Methods = append(result.Methods, method)
 		}
 	}
+	slices.SortStableFunc(result.Methods, func(a, b payment.Payment) int { return cmp.Compare(scores[b], scores[a]) })
 	return result, nil
 }
 

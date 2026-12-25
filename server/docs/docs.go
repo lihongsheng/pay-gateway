@@ -4321,6 +4321,9 @@ const docTemplate = `{
                     "description": "优先级",
                     "type": "integer"
                 },
+                "ranking": {
+                    "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_enum.Ranking"
+                },
                 "ruleAttribute": {
                     "description": "规则属性 single_merchant/multi_merchant",
                     "type": "string"
@@ -4390,6 +4393,9 @@ const docTemplate = `{
                 },
                 "priority": {
                     "type": "integer"
+                },
+                "ranking": {
+                    "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_enum.Ranking"
                 },
                 "ruleAttribute": {
                     "description": "single_merchant/multi_merchant",
@@ -4485,6 +4491,12 @@ const docTemplate = `{
         "github_com_lihongsheng_pay-gateway_plugin_routing_dto.RuleSchema": {
             "type": "object",
             "properties": {
+                "channels": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.OptionItem"
+                    }
+                },
                 "conditions": {
                     "type": "array",
                     "items": {
@@ -4550,6 +4562,39 @@ const docTemplate = `{
                 },
                 "value": {
                     "type": "integer"
+                }
+            }
+        },
+        "github_com_lihongsheng_pay-gateway_plugin_routing_enum.Ranking": {
+            "type": "object",
+            "properties": {
+                "base_weights": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                },
+                "channel_mode": {
+                    "type": "string"
+                },
+                "channels": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "enable_dynamic_score": {
+                    "type": "boolean"
+                },
+                "payment_methods": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "score_expr": {
+                    "type": "string"
                 }
             }
         },

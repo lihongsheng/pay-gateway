@@ -55,7 +55,7 @@ func TestRouteHardLimitsBeforePolicy(t *testing.T) {
 		accounts.rows = append(accounts.rows, a)
 	}
 	stats := &routeStats{}
-	chosen := "a2"
+	chosen := []string{"a2"}
 	calls := 0
 	policy := policyFunc(func(q rules.RouteRequest) rules.Decision {
 		calls++
@@ -65,7 +65,7 @@ func TestRouteHardLimitsBeforePolicy(t *testing.T) {
 		if len(q.Candidates) != 2 || q.Candidates[0].Number != "a1" || q.Candidates[1].Number != "a2" || q.Merchant != "m" || q.App != "a" || q.Order.AmountMinor.Value != 10000 {
 			t.Fatalf("invalid facts %+v", q)
 		}
-		return rules.Decision{Status: rules.Hit, Accounts: []string{chosen}}
+		return rules.Decision{Status: rules.Hit, Accounts: chosen, Scores: map[string]float64{"a2": 101}}
 	})
 	router := NewRouterService(accounts, stats, nil, policy)
 	pick := func(pinned string) (*entity.PaymentAccount, error) {
@@ -79,7 +79,11 @@ func TestRouteHardLimitsBeforePolicy(t *testing.T) {
 			t.Fatal("pinned account bypass", no)
 		}
 	}
-	chosen = "limited"
+	chosen = []string{"limited", "a2", "a1"}
+	if a, err := pick(""); err != nil || a.AccountNo != "a2" || a.RouteScore != 101 || accounts.rows[1].RouteScore != 0 {
+		t.Fatal(a, err)
+	}
+	chosen = []string{"limited"}
 	if _, err := pick(""); err == nil {
 		t.Fatal("rule bypassed hard limit")
 	}

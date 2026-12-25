@@ -52,10 +52,10 @@ const open = defineModel({ type: Boolean, required: true })
 const saving = ref(false)
 const key = a => JSON.stringify([a.merchant, a.app])
 const scope = ref(props.row ? key(props.row) : '')
-const engineNames = { builtin: '内置规则引擎', expr: 'Expr', grule: 'Grule' }
+const engineNames = { builtin: '内置规则引擎', expr: 'Expr' }
 const form = reactive(props.row ? JSON.parse(JSON.stringify(props.row)) : {
   name: '', definition: {
-    scene: 'risk', schemaVersion: props.meta.schemaVersion, engine: 'builtin',
+    scene: 'risk', schemaVersion: props.meta.schemaVersion, engine: 'expr',
     engineVersion: props.meta.engineVersion, rules: createGroupRule(),
     action: { type: 'review', reason: '' }
   }

@@ -32,8 +32,13 @@ func (s *RuleSchemaService) GetSchema() *dto.RuleSchema {
 	numeric := func(id, label string) dto.FieldDefinition {
 		return dto.FieldDefinition{ID: id, Label: label, Type: "integer", Input: "text", Operators: []string{"equal", "not_equal", "less", "less_or_equal", "greater", "greater_or_equal", "in", "not_in"}, Validation: &dto.FieldValidation{Min: ptrFloat64(0), Step: ptrFloat64(1)}}
 	}
+	var channels []dto.OptionItem
+	for _, code := range enum.ChannelCodes() {
+		channels = append(channels, dto.OptionItem{Label: code, Value: code})
+	}
 	return &dto.RuleSchema{
-		Engines:       []dto.OptionItem{{Label: "内置规则引擎", Value: "builtin"}, {Label: "Expr", Value: "expr"}, {Label: "Grule", Value: "grule"}},
+		Channels:      channels,
+		Engines:       []dto.OptionItem{{Label: "内置规则引擎", Value: "builtin"}, {Label: "Expr", Value: "expr"}},
 		SchemaVersion: 1, EngineVersion: "v1", DefinitionSchema: definition,
 		RuntimeFields: []dto.FieldDefinition{
 			{ID: "currency", Label: "支付币种", Type: "string", Input: "select", Operators: []string{"equal", "not_equal", "in", "not_in"}, Values: currencies()},

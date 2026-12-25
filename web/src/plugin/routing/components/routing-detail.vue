@@ -26,7 +26,7 @@
           <RuleBuilder
             v-if="detail.rules && detail.rules.condition"
             :model-value="detail.rules"
-            :external-schema="schema"
+            :external-schema="detail.engine === 'legacy' ? schema : { ...schema, fields: schema?.runtimeFields || [] }"
             :disabled="true"
           />
           <el-empty v-else description="暂无条件" :image-size="70" />
@@ -44,12 +44,19 @@
                 {{ getOptionLabel(ruleAttributeOptions, row.accountAttribute || detail.ruleAttribute) }}
               </template>
             </el-table-column>
-            <el-table-column label="PayPal账号" min-width="180">
+            <el-table-column label="收单账号" min-width="180">
               <template #default="{ row }">
                 {{ row.paypalAccountNo || '自动分配' }}
               </template>
             </el-table-column>
           </el-table>
+          <el-descriptions :column="1" border>
+            <el-descriptions-item label="规则引擎">{{ detail.engine }}</el-descriptions-item>
+            <el-descriptions-item label="支付方式">{{ detail.ranking?.payment_methods?.join('、') || '全部' }}</el-descriptions-item>
+            <el-descriptions-item label="支付渠道">{{ detail.ranking?.channel_mode === 'SPECIFY_CHANNEL' ? detail.ranking.channels.join('、') : '自动选择' }}</el-descriptions-item>
+            <el-descriptions-item label="渠道基础权重">{{ Object.entries(detail.ranking?.base_weights || {}).map(([code, weight]) => code + ' ' + weight).join('、') || '默认 0' }}</el-descriptions-item>
+            <el-descriptions-item label="评分公式">{{ detail.ranking?.enable_dynamic_score ? detail.ranking.score_expr : 'base_weight + success_rate / 100' }}</el-descriptions-item>
+          </el-descriptions>
         </el-card>
       </template>
     </div>

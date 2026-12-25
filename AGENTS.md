@@ -19,6 +19,7 @@
 ## 规则引擎和风控
 
 - 路由与风控复用 server/shared/rules 的 Schema、Result 和 Decision。引擎接入必须验证三值逻辑、错误处理及相同事实下的决策一致性。只允许固定模板和受控事实。
+- 仅注册 `builtin/v1` 和 `expr/v1`。共享引擎负责条件和评分公式的编译与计算，路由和风控插件分别构建 `InputCtx`、处理命中 `Action`。新增指标必须由插件提供数据来源、单位和缺失值处理，并补充两种引擎的一致性测试。详见[规则引擎规范](docs/rule-engine/README.md)。
 - [风控插件](docs/rule-engine/risk.md) 的接口使用 /private/v1/plugin/risk/，平台鉴权并分别授权复核和规则管理。支付调用风控必须在幂等检查之后、占单和渠道调用之前。不得以引擎异常为由放行交易。
 
 ## UI 与交互

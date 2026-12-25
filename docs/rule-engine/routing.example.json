@@ -24,7 +24,7 @@
     ]
   },
   "action": {
-    "type": "prefer",
+    "type": "require_account",
     "accountNo": "demo-account"
   }
 }

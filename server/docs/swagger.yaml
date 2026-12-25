@@ -768,6 +768,8 @@ definitions:
       priority:
         description: 优先级
         type: integer
+      ranking:
+        $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_enum.Ranking'
       ruleAttribute:
         description: 规则属性 single_merchant/multi_merchant
         type: string
@@ -819,6 +821,8 @@ definitions:
         type: string
       priority:
         type: integer
+      ranking:
+        $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_enum.Ranking'
       ruleAttribute:
         description: single_merchant/multi_merchant
         type: string
@@ -885,6 +889,10 @@ definitions:
     type: object
   github_com_lihongsheng_pay-gateway_plugin_routing_dto.RuleSchema:
     properties:
+      channels:
+        items:
+          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.OptionItem'
+        type: array
       conditions:
         items:
           $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.ConditionLogicDefinition'
@@ -929,6 +937,28 @@ definitions:
         type: string
       value:
         type: integer
+    type: object
+  github_com_lihongsheng_pay-gateway_plugin_routing_enum.Ranking:
+    properties:
+      base_weights:
+        additionalProperties:
+          format: int64
+          type: integer
+        type: object
+      channel_mode:
+        type: string
+      channels:
+        items:
+          type: string
+        type: array
+      enable_dynamic_score:
+        type: boolean
+      payment_methods:
+        items:
+          type: string
+        type: array
+      score_expr:
+        type: string
     type: object
   github_com_lihongsheng_pay-gateway_utils_response.Body:
     properties:

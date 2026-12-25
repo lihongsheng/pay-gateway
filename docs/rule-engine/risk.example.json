@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "engine": "grule",
+  "engine": "expr",
   "engineVersion": "v1",
   "scene": "risk",
   "rules": {

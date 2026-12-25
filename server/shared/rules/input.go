@@ -32,7 +32,7 @@ type operatorSpec struct {
 	run    func(InputValue, []InputValue) bool
 }
 
-// Only these method names may appear in generated Expr and Grule calls.
+// Only these method names may appear in generated Expr calls.
 var operators = map[string]operatorSpec{
 	"in":               {"In", true, Functions{}.In},
 	"not_in":           {"NotIn", true, Functions{}.NotIn},

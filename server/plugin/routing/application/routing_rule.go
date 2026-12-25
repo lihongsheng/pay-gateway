@@ -106,7 +106,7 @@ func (s *routingRuleService) Create(ctx context.Context, req *dto.RoutingRuleCre
 	}
 
 	// 序列化动作（存入 rule_attribute_value）
-	attrVal := s.buildRuleAttributeValue(req)
+	attrVal := buildRuleAttributeValue(req)
 	attrValJSON, err := json.Marshal(attrVal)
 	if err != nil {
 		return "", errors.New("规则属性值序列化失败")
@@ -162,7 +162,7 @@ func (s *routingRuleService) Update(ctx context.Context, req *dto.RoutingRuleCre
 	}
 
 	// 序列化动作
-	attrVal := s.buildRuleAttributeValue(req)
+	attrVal := buildRuleAttributeValue(req)
 	attrValJSON, err := json.Marshal(attrVal)
 	if err != nil {
 		return "", errors.New("规则属性值序列化失败")
@@ -291,8 +291,8 @@ func (s *routingRuleService) validateRule(ctx context.Context, req *dto.RoutingR
 }
 
 // buildRuleAttributeValue 从请求构建规则属性值
-func (s *routingRuleService) buildRuleAttributeValue(req *dto.RoutingRuleCreateRequest) enum.RuleAttributeValue {
-	attrVal := enum.RuleAttributeValue{}
+func buildRuleAttributeValue(req *dto.RoutingRuleCreateRequest) enum.RuleAttributeValue {
+	attrVal := enum.RuleAttributeValue{Ranking: req.Ranking}
 
 	switch req.RuleAttribute {
 	case "single_merchant":
@@ -337,6 +337,7 @@ func toResponse(m *entity.Rule) *dto.RoutingRuleResponse {
 	if m.RuleAttributeValue != "" && m.RuleAttributeValue != "{}" {
 		var attrVal enum.RuleAttributeValue
 		if err := json.Unmarshal([]byte(m.RuleAttributeValue), &attrVal); err == nil {
+			resp.Ranking = attrVal.Ranking
 			var actions []dto.RuleAction
 			actionType := "select_paypal_account"
 			if m.RuleAttribute == "single_merchant" && len(attrVal.Account) > 0 {

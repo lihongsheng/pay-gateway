@@ -116,3 +116,26 @@ func TestCheckoutSession(t *testing.T) {
 		}
 	}
 }
+
+type rankedWallets struct{ domain.Router }
+
+func (rankedWallets) GetAvailablePayment(_ context.Context, q *public.QueryCheckoutPaymentMethod, _ *model.Application) ([]*entity.PaymentAccount, error) {
+	return []*entity.PaymentAccount{{Channel: q.PaymentMethod.String(), AccountNo: q.PaymentMethod.String()}}, nil
+}
+func (rankedWallets) Select(_ context.Context, _ *model.Application, q public.QueryCheckoutPaymentMethod, _ string, _ []string, _ *public.Amount) (*entity.PaymentAccount, error) {
+	score := map[payment.Payment]float64{payment.Payment_Alipay: 100, payment.Payment_Wechat: 90}
+	return &entity.PaymentAccount{RouteScore: score[q.PaymentMethod]}, nil
+}
+func TestCashierSortsWalletsByBestAccount(t *testing.T) {
+	cfg := config.Config{WebHost: "https://cashier.example", Salt: strings.Repeat("a", 32)}
+	order := &entity.PaymentOrder{MchNo: "m", AppNo: "a", OrderNo: "order", Country: "CA", PaymentAmount: 1234, Currency: "CNY", Status: payment.Status_Created, TimeExpire: time.Now().Unix() + 120}
+	svc := NewCashierService(checkoutApps{}, rankedWallets{}, checkoutOrders{order: order}, map[channel.Channel]repo.AggregateUser{channel.Channel_Wechat: checkoutWallet{}, channel.Channel_Alipay: checkoutWallet{}}, nil, cfg)
+	token, err := genAggregateToken(dto.AggregateToken{AppNo: "a", OrderNo: "order"}, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, err := svc.Session(context.Background(), &public.CashierQueryOrder{OrderNo: "order", Token: token}, false)
+	if err != nil || len(view.Methods) != 2 || view.Methods[0] != payment.Payment_Alipay {
+		t.Fatal(view, err)
+	}
+}

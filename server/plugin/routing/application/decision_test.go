@@ -2,11 +2,12 @@ package application
 
 import (
 	"context"
+	"strings"
+	"testing"
+
 	"github.com/lihongsheng/pay-gateway/plugin/routing/domain/entity"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/dto"
 	"github.com/lihongsheng/pay-gateway/shared/rules"
-	"strings"
-	"testing"
 )
 
 type active []*entity.Rule
@@ -26,7 +27,7 @@ func TestRouteDecisions(t *testing.T) {
 		t.Fatal(d, err)
 	}
 	q.Order.AmountMinor = rules.Optional[int64]{Value: 10000, Known: true}
-	for _, engine := range []string{"builtin", "expr", "grule"} {
+	for _, engine := range []string{"builtin", "expr"} {
 		row.Engine = engine
 		d, err = router.Decide(ctx, q)
 		if err != nil || d.Status != rules.Hit || len(d.Accounts) != 1 || d.Accounts[0] != "b" || d.Results[0].Engine != engine {
@@ -71,7 +72,7 @@ func TestRuleEditorContract(t *testing.T) {
 }
 
 func TestStoredRouteDSL(t *testing.T) {
-	for _, engine := range []string{"builtin", "expr", "grule"} {
+	for _, engine := range []string{"builtin", "expr"} {
 		req := &dto.RoutingRuleCreateRequest{Engine: engine, RuleAttribute: "multi_merchant", Rules: map[string]any{"condition": "OR", "rules": []any{
 			map[string]any{"id": "currency", "operator": "in", "value": []string{"CNY", "EUR"}},
 			map[string]any{"id": "order_amount_minor", "operator": "not_in", "value": []int{0, 500}},
@@ -88,17 +89,56 @@ func TestStoredRouteDSL(t *testing.T) {
 		if err != nil {
 			t.Fatal(engine, err)
 		}
-		f := rules.Facts{Order: rules.Order{Currency: rules.Optional[string]{Known: true, Value: "USD"}, AmountMinor: rules.Optional[int64]{Known: true, Value: 500}}}
+		f := rules.InputCtx{}
+		f.String("currency", "USD")
+		f.Int("order_amount_minor", 500)
 		for _, want := range []rules.Status{rules.Miss, rules.Hit} {
 			got, err := p.Evaluate(context.Background(), f)
 			if err != nil || got.Status != want {
 				t.Fatalf("%s: %+v %v", engine, got, err)
 			}
-			f.Order.AmountMinor.Value = 501
+			f.Int("order_amount_minor", 501)
 		}
 		row.RuleDSL = "true"
 		if _, err = compileRule(row); err == nil {
 			t.Fatal("unexpected DSL accepted")
 		}
+	}
+}
+
+func TestScoreAndFilter(t *testing.T) {
+	row := &entity.Rule{MchNo: "m", AppNo: "a", RuleNo: "R1", RuleAttribute: "multi_merchant", Engine: "expr", EngineVersion: "v1", SchemaVersion: 1,
+		RuleJSON:           `{"condition":"AND","rules":[{"id":"currency","operator":"equal","value":"USD"}]}`,
+		RuleAttributeValue: `{"ranking":{"payment_methods":["Wechat"],"channel_mode":"SPECIFY_CHANNEL","channels":["Wechat","Fuiou"],"base_weights":{"Fuiou":40},"enable_dynamic_score":true,"score_expr":"clamp(base_weight + success_rate/100, 0, 120)"}}`}
+	router := Router{Source: active{row}}
+	q := rules.RouteRequest{Merchant: "m", App: "a", Order: rules.Order{Currency: rules.Text("USD"), PaymentMethod: rules.Text("Wechat")}, Candidates: []rules.Candidate{{Number: "a", Channel: "Wechat"}, {Number: "b", Channel: "Fuiou"}, {Number: "c", Channel: "Citic"}}}
+	ctx := context.Background()
+	d, err := router.Decide(ctx, q)
+	if err != nil || d.Status != rules.Hit || strings.Join(d.Accounts, ",") != "b,a" || d.Scores["b"] != 120 || d.Scores["a"] != 95 {
+		t.Fatal(d, err)
+	}
+	q.Order.PaymentMethod = rules.Text("Alipay")
+	if d, err = router.Decide(ctx, q); err == nil || d.Status != rules.Failed {
+		t.Fatal(d, err)
+	}
+	for _, expr := range []string{"risk_score", "base_weight.foo", "len([1])", "clamp(1,0,100) || true"} {
+		invalid := *row
+		invalid.RuleAttributeValue = strings.Replace(row.RuleAttributeValue, "clamp(base_weight + success_rate/100, 0, 120)", expr, 1)
+		if _, err := compileRule(&invalid); err == nil {
+			t.Errorf("accepted %q", expr)
+		}
+	}
+}
+
+func TestDefaultRankingWhenNoRuleMatches(t *testing.T) {
+	router := Router{Source: active{}}
+	q := rules.RouteRequest{Merchant: "m", App: "a", Candidates: []rules.Candidate{
+		{Number: "low", DayOrder: rules.Optional[int64]{Known: true, Value: 100}, DaySuccess: rules.Optional[int64]{Known: true, Value: 40}},
+		{Number: "new"},
+		{Number: "high", DayOrder: rules.Optional[int64]{Known: true, Value: 100}, DaySuccess: rules.Optional[int64]{Known: true, Value: 98}},
+	}}
+	d, err := router.Decide(context.Background(), q)
+	if err != nil || d.Status != rules.Miss || d.Action != nil || strings.Join(d.Accounts, ",") != "high,new,low" {
+		t.Fatal(d, err)
 	}
 }

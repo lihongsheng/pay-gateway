@@ -1,13 +1,36 @@
 package domain
 
 import (
+	"maps"
 	"testing"
 
 	"github.com/lihongsheng/pay-gateway/plugin/routing/dto"
+	"github.com/lihongsheng/pay-gateway/shared/rules"
 )
 
-func newTestEngine() *RuleEngine {
-	return NewRuleEngine(NewRuleSchemaService())
+type testEngine struct{ *rules.RuleEngine }
+
+func newTestEngine() *testEngine {
+	fields := map[string][]string{}
+	for _, f := range NewRuleSchemaService().GetFieldDefinitions() {
+		fields[f.ID] = f.Operators
+	}
+	return &testEngine{rules.NewRuleEngine(fields)}
+}
+
+// Exercise the original account fixtures against the shared editor API.
+func (e *testEngine) Evaluate(tree map[string]any, ctx dto.RuleContext) []dto.RuleAccountContext {
+	var matched []dto.RuleAccountContext
+	for _, a := range ctx.Accounts {
+		input := make(map[string]any, len(ctx.Data)+2)
+		maps.Copy(input, ctx.Data)
+		input["account.[].day_amount"] = a.DayAmount
+		input["account_no"] = a.AccountNo
+		if e.RuleEngine.Evaluate(tree, input) {
+			matched = append(matched, a)
+		}
+	}
+	return matched
 }
 
 // 辅助：构建 RuleContext
@@ -175,7 +198,7 @@ func TestValidate_MaxDepthExceeded(t *testing.T) {
 	inner := map[string]any{
 		"id": "currency", "operator": "equal", "value": "USD",
 	}
-	for i := 0; i < maxDepth+2; i++ {
+	for i := 0; i < rules.MaxDepth+2; i++ {
 		inner = map[string]any{
 			"condition": "AND",
 			"rules":     []any{inner},
@@ -665,64 +688,5 @@ func TestEvaluate_AccountNoFilter(t *testing.T) {
 	result := engine.Evaluate(rule, ctx)
 	if len(result) != 1 || result[0].AccountNo != "ACC002" {
 		t.Fatalf("expected [ACC002], got %v", result)
-	}
-}
-
-// ─── resolveFieldId 测试 ───────────────────────────────────────────
-
-func TestResolveFieldId(t *testing.T) {
-	tests := []struct {
-		input    string
-		expected string
-	}{
-		{"currency", "currency"},
-		{"order_amount", "order_amount"},
-		{"account.[].day_amount", "account_day_amount"},
-		{"merchant_region", "merchant_region"},
-	}
-	for _, tt := range tests {
-		got := resolveFieldId(tt.input)
-		if got != tt.expected {
-			t.Errorf("resolveFieldId(%q) = %q, want %q", tt.input, got, tt.expected)
-		}
-	}
-}
-
-// ─── buildEvalContext 测试 ───────────────────────────────────────────
-
-func TestBuildEvalContext(t *testing.T) {
-	engine := newTestEngine()
-	data := map[string]any{"currency": "USD", "order_amount": "100"}
-	account := dto.RuleAccountContext{AccountNo: "ACC001", DayAmount: 5000.0}
-
-	ctx := engine.buildEvalContext(data, account)
-
-	if ctx["currency"] != "USD" {
-		t.Fatal("expected currency=USD in context")
-	}
-	if ctx["order_amount"] != "100" {
-		t.Fatal("expected order_amount=100 in context")
-	}
-	if ctx["account_no"] != "ACC001" {
-		t.Fatal("expected account_no=ACC001 in context")
-	}
-	if _, ok := ctx["account_day_order"]; ok {
-		t.Fatal("removed input injected")
-	}
-	if ctx["account_day_amount"] != 5000.0 {
-		t.Fatalf("expected account_day_amount=5000.0, got %v", ctx["account_day_amount"])
-	}
-}
-
-func TestBuildEvalContextDoesNotMutateOriginal(t *testing.T) {
-	engine := newTestEngine()
-	data := map[string]any{"currency": "USD"}
-	account := dto.RuleAccountContext{AccountNo: "ACC001", DayAmount: 100}
-
-	ctx := engine.buildEvalContext(data, account)
-	ctx["currency"] = "EUR"
-
-	if data["currency"] != "USD" {
-		t.Fatal("buildEvalContext should not mutate original data map")
 	}
 }

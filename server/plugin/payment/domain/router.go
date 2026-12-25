@@ -68,6 +68,7 @@ func (s *routerService) Select(ctx context.Context, app *model.Application, quer
 		}
 		byNumber[stat.AccountNo] = stat
 	}
+	accounts := make(map[string]*entity.PaymentAccount, len(candidates))
 	var checks []*dto.RuleConditions
 	for _, a := range candidates {
 		if a.MchNo != app.MchNo || a.AppNo != app.AppNo || a.Status != enum.Status_Up || a.AccountNo == "" {
@@ -79,6 +80,7 @@ func (s *routerService) Select(ctx context.Context, app *model.Application, quer
 			c.UserLimit = stat.UserLimit > 0
 			c.PaymentLimit = stat.PaymentLimit > 0
 		}
+		accounts[a.AccountNo] = a
 		checks = append(checks, c)
 	}
 	allowed, err := s.RuleEngine.Evaluate(ctx, checks)
@@ -96,7 +98,10 @@ func (s *routerService) Select(ctx context.Context, app *model.Application, quer
 		q.Order.Currency = rules.Optional[string]{Value: amount.Currency, Known: amount.Currency != ""}
 	}
 	for _, no := range allowed {
-		fact := rules.Candidate{Number: no}
+		if accounts[no] == nil {
+			return nil, errors.NewError(errors.ErrPayChannelNotSupport, "无效候选账号")
+		}
+		fact := rules.Candidate{Number: no, Channel: accounts[no].Channel}
 		fact.DayOrder.Known = true
 		fact.DaySuccess.Known = true
 		if stat := byNumber[no]; stat != nil {
@@ -105,15 +110,27 @@ func (s *routerService) Select(ctx context.Context, app *model.Application, quer
 		}
 		q.Candidates = append(q.Candidates, fact)
 	}
+	var scores map[string]float64
 	if s.policy != nil {
 		decision, err := s.policy.Decide(ctx, q)
 		if err != nil {
 			return nil, errors.WrapError(errors.ErrPayChannelNotSupport, "路由决策失败", err)
 		}
 		switch decision.Status {
-		case rules.Hit:
-			allowed = slices.DeleteFunc(allowed, func(no string) bool { return !slices.Contains(decision.Accounts, no) })
 		case rules.Miss:
+			if len(decision.Accounts) == 0 {
+				break
+			}
+			fallthrough
+		case rules.Hit:
+			ranked := make([]string, 0, len(allowed))
+			for _, no := range decision.Accounts {
+				if slices.Contains(allowed, no) {
+					ranked = append(ranked, no)
+				}
+			}
+			allowed = ranked
+			scores = decision.Scores
 		case rules.Unknown:
 			if !q.Preview {
 				return nil, errors.NewError(errors.ErrPayChannelNotSupport, "路由数据不完整")
@@ -123,15 +140,17 @@ func (s *routerService) Select(ctx context.Context, app *model.Application, quer
 		}
 	}
 	var result []*entity.PaymentAccount
-	for _, a := range candidates {
-		if a.MchNo == app.MchNo && a.AppNo == app.AppNo && a.Status == enum.Status_Up && (pinned == "" || a.AccountNo == pinned) && slices.Contains(allowed, a.AccountNo) {
-			result = append(result, a)
+	for _, no := range allowed {
+		if a := accounts[no]; a != nil && (pinned == "" || no == pinned) {
+			copy := *a
+			copy.RouteScore = scores[no]
+			result = append(result, &copy)
 		}
 	}
 	if len(result) == 0 {
 		return nil, errors.NewError(errors.ErrPayChannelNotSupport, "没有可用的支付账号")
 	}
-	if q.Preview {
+	if q.Preview && scores == nil {
 		return s.Rand(result)
 	}
 	return result[0], nil
