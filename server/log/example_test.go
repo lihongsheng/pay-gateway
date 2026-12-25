@@ -13,44 +13,32 @@ import (
 
 // Example_logger_WithContext 展示如何使用 WithContext 自动添加 trace_id
 func Example_logger_WithContext() {
-	// 1. 创建一个基于 zap 的 logger（只输出到控制台，方便演示）
-	encoder := zapcore.NewConsoleEncoder(zapcore.EncoderConfig{
-		TimeKey:        "time",
-		LevelKey:       "level",
-		NameKey:        "logger",
-		CallerKey:      "caller",
-		MessageKey:     "msg",
-		StacktraceKey:  "stacktrace",
-		LineEnding:     zapcore.DefaultLineEnding,
-		EncodeLevel:    zapcore.LowercaseLevelEncoder,
-		EncodeTime:     zapcore.ISO8601TimeEncoder,
-		EncodeDuration: zapcore.SecondsDurationEncoder,
-	})
+	// 仅输出确定的字段，便于验证上下文中的追踪标识。
+	encoder := zapcore.NewJSONEncoder(zapcore.EncoderConfig{MessageKey: "msg"})
 	core := zapcore.NewCore(encoder, zapcore.AddSync(os.Stdout), zapcore.InfoLevel)
-	zapLogger := zap.New(core)
-	logger := log.NewZapLogger(zapLogger)
+	logger := log.NewZapLogger(zap.New(core)).WithValuer(log.DefaultValuers()...)
 
-	// 2. 创建一个带有 trace_id 的 context
+	// 创建一个带有 trace_id 的 context
 	ctx := context.Background()
 	ctx = middleware.SetTraceIDToContext(ctx, "test-trace-id-12345")
 	ctx = middleware.SetRequestIDToContext(ctx, "test-request-id-67890")
 
-	// 3. 使用 WithContext 获取带有 trace 信息的 logger
+	// 使用 WithContext 获取带有 trace 信息的 logger
 	tracedLogger := logger.WithContext(ctx)
 
-	// 4. 打印日志，会自动包含 trace_id 和 request_id
+	// 打印日志，会自动包含 trace_id 和 request_id
 	tracedLogger.Info("这是一条带有 trace_id 的日志",
 		"key1", "value1",
 		"key2", "value2")
 
 	// Output:
-	// 这是一条带有 trace_id 的日志，会自动包含 trace_id 和 request_id 字段
+	// {"msg":"这是一条带有 trace_id 的日志","trace_id":"test-trace-id-12345","request_id":"test-request-id-67890","key1":"value1","key2":"value2"}
 }
 
 // Example_usage_in_service 展示在 service 层如何使用
 func Example_usage_in_service() {
 	// 假设 logger 已经通过依赖注入传入
-	var logger log.Logger
+	logger := log.Nop()
 
 	// 处理请求时
 	ctx := context.Background()
@@ -66,7 +54,7 @@ func Example_usage_in_service() {
 
 // Example_with_structured_fields 展示结构化日志使用
 func Example_with_structured_fields() {
-	var logger log.Logger
+	logger := log.Nop()
 	ctx := context.Background()
 
 	// 添加多个字段

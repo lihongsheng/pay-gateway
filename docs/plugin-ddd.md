@@ -42,12 +42,21 @@ pay_center 的 router 在 domain/repositories 定义业务接口，infrastructur
 - 分布式锁由 Locker 提供，获取失败与已被占用分别处理。成功后立即安排释放。Redis 实现使用随机持有者标识并原子比较后释放，避免误删其他任务的新锁。
 - 对接新渠道时在基础设施层适配 Channels。外部错误转为 repo 约定错误，调用方用 errors.Is 判断。禁止在核心层拼接 SQL、读取全局客户端或记录密钥。
 
+## 离线测试
+
+- 在 `server/internal/testkit` 复用存储替身。每个测试单独调用 `testkit.MySQL(t)` 或 `testkit.Redis(t)`，连接和断言由 `t.Cleanup` 清理。应用代码不引用测试工具。
+- MySQL 使用 GORM MySQL 方言和 `go-sqlmock`。对敏感查询检查商户、应用、订单编号和状态参数，对写入检查事务提交和回滚。唯一约束、执行计划与真实并发仍需隔离库演练。
+- Redis 使用 `miniredis` 配合 `go-redis`，用 `FastForward` 推进过期时间。覆盖缓存命中、缓存损坏、服务异常、锁过期前后的所有权。
+- 对外 HTTP 请求使用 `httptest.NewServer` 模拟商户回调，入站请求使用 `httptest.NewRequest` 与 `httptest.NewRecorder`。参考 [收银台联测](../server/integration/checkout_test.go)，用实际服务和仓储验证订单状态变化与重复支付。
+- 队列发送方使用 `queue.Publisher` 替身，验证抢占成功、消息确认和投递失败后的记录保留。离线回归不设置 MySQL 演练或消息代理连接环境变量。
+
 ## 交付检查
 
 在 server 目录执行以下离线回归。新增插件将目录加入 TestPluginBoundaries，同时覆盖授权、缺失依赖、跨商户、事务失败和重复事件。
 
 ~~~sh
-go test ./plugin ./plugin/payment/... ./plugin/routing/... ./router ./utils/casbin ./service/install
+go test -count=1 ./...
+go test -shuffle=on -count=3 ./integration ./plugin/cashier/... ./plugin/payment/infrastructure/... ./plugin/routing/infrastructure/... ./plugin/risk/infrastructure/...
 go build ./...
 ~~~
 

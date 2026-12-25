@@ -3,7 +3,9 @@ module github.com/lihongsheng/pay-gateway
 go 1.25.11
 
 require (
+	github.com/DATA-DOG/go-sqlmock v1.5.2
 	github.com/VictoriaMetrics/fastcache v1.13.3
+	github.com/alicebob/miniredis/v2 v2.35.0
 	github.com/aliyun/aliyun-oss-go-sdk v3.0.2+incompatible
 	github.com/apache/rocketmq-client-go/v2 v2.1.2
 	github.com/casbin/casbin/v3 v3.10.0
@@ -55,6 +57,7 @@ require (
 	github.com/golang/mock v1.3.1 // indirect
 	github.com/onsi/gomega v1.27.10 // indirect
 	github.com/patrickmn/go-cache v2.1.0+incompatible // indirect
+	github.com/yuin/gopher-lua v1.1.1 // indirect
 	stathat.com/c/consistent v1.0.0 // indirect
 )
 
