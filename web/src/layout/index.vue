@@ -12,15 +12,12 @@
     </el-drawer>
     <section class="workspace">
       <header class="topbar">
-        <div class="bar-group">
+        <div class="bar-group pages">
           <button type="button" class="icon-button" :aria-label="compact ? '打开导航' : collapsed ? '展开导航' : '收起导航'"
                   @click="compact ? showNav = true : collapsed = !collapsed">
             <el-icon><Expand v-if="compact || collapsed" /><Fold v-else /></el-icon>
           </button>
-          <el-breadcrumb :separator-icon="ArrowRight">
-            <el-breadcrumb-item :to="{ path: '/' }">首页</el-breadcrumb-item>
-            <el-breadcrumb-item v-for="item in crumbs" :key="item.path">{{ item.meta.title }}</el-breadcrumb-item>
-          </el-breadcrumb>
+          <PageTabs :tabs="tabs" :active="route.path" @close="closeTab" />
         </div>
         <div class="bar-group">
           <ThemeToggle />
@@ -39,27 +36,61 @@
           </el-dropdown>
         </div>
       </header>
-      <main class="main-content" :key="route.path">
-        <div class="content-inner"><router-view /></div>
+      <main ref="content" class="main-content">
+        <div class="content-inner">
+          <!-- 每个标签保留独立的路由快照，避免同一目录下的嵌套 RouterView 跟随其他标签切换。 -->
+          <KeepAlive v-for="tab in tabs" :key="tab.fullPath">
+            <router-view v-if="tab.path === route.path" :route="tab" />
+          </KeepAlive>
+        </div>
       </main>
     </section>
   </div>
 </template>
 
 <script setup>
-import { computed, ref, onUnmounted } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Fold, Expand, ArrowDown, ArrowRight, SwitchButton } from '@element-plus/icons-vue'
+import { Fold, Expand, ArrowDown, SwitchButton } from '@element-plus/icons-vue'
 import { useUserStore } from '@/store/modules/user'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import BrandMark from '@/components/BrandMark.vue'
 import Navigation from './Navigation.vue'
+import PageTabs from './PageTabs.vue'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const nickname = computed(() => userStore.userInfo?.nickname || userStore.userInfo?.username || '管理员')
-const crumbs = computed(() => route.matched.filter(item => item.meta.title))
+const content = ref(null)
+const tabs = shallowRef([router.resolve('/dashboard')])
+const scrollPositions = new Map()
+
+watch(router.currentRoute, (to, from) => {
+  if (!to.matched.some(record => record.name === 'Layout')) return
+  const existing = tabs.value.find(tab => tab.path === to.path)
+  tabs.value = existing
+    ? tabs.value.map(tab => tab === existing ? to : tab)
+    : [...tabs.value, to]
+
+  if (from && content.value) {
+    scrollPositions.set(from.path, content.value.scrollTop)
+    if (existing?.fullPath !== to.fullPath) scrollPositions.delete(to.path)
+    nextTick(() => content.value?.scrollTo(0, scrollPositions.get(to.path) || 0))
+  }
+}, { immediate: true })
+
+async function closeTab(path) {
+  const index = tabs.value.findIndex(tab => tab.path === path)
+  if (index <= 0) return
+  if (route.path === path) {
+    const next = tabs.value[index + 1] || tabs.value[index - 1]
+    if (await router.replace(next.fullPath)) return
+  }
+  tabs.value = tabs.value.filter(tab => tab.path !== path)
+  scrollPositions.delete(path)
+}
+
 const collapsed = ref(false)
 const showNav = ref(false)
 const media = window.matchMedia('(max-width: 900px)')
@@ -90,19 +121,18 @@ async function logout() {
 .workspace { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .topbar, .bar-group, .profile { display: flex; align-items: center; gap: 12px; }
 .topbar { background: var(--surface); justify-content: space-between; padding: 0 var(--gutter) 0 calc(var(--gutter) - 6px); border-bottom: 1px solid var(--line); min-height: 68px; }
-.bar-group { min-width: 0; }
+.bar-group { flex: none; }
+.pages { flex: 1; min-width: 0; }
+.pages > .icon-button { flex: none; }
 .divider { height: 24px; width: 1px; background: var(--line); }
 .profile { cursor: pointer; color: var(--ink); gap: 9px; border: none; background: none; font-weight: 500; padding: 4px; }
 .profile .el-avatar { font-weight: 650; color: var(--accent); background: var(--tint); }
 .nickname { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.el-breadcrumb { line-height: 1.5; }
-.el-breadcrumb :deep(.el-breadcrumb__inner) { font-weight: 400; color: var(--muted); }
-.el-breadcrumb :deep(.el-breadcrumb__item:last-child .el-breadcrumb__inner) { color: var(--ink); font-weight: 550; }
 .main-content { flex: 1; overflow: auto; padding: var(--gutter); }
 .content-inner { max-width: 1680px; margin-inline: auto; }
 @media(max-width:700px) {
   .topbar { min-height: 58px; }
-  .bar-group { gap: 6px; }
-  .nickname, .divider, .el-breadcrumb :deep(.el-breadcrumb__item:not(:last-child)) { display: none; }
+  .topbar, .bar-group { gap: 6px; }
+  .nickname, .divider, .profile .el-icon { display: none; }
 }
 </style>
