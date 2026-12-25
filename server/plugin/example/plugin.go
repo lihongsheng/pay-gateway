@@ -5,13 +5,13 @@
 //	插件返回的 Menus() 是完整的菜单子树，button 权限节点作为 menu 的 Children 存在。
 //	每个节点通过 type 字段标识：catalog / menu / button
 //
-// Note Model 已移到 plugin/example/model 子包，避免与 service/plugin/example 形成循环依赖。
+// 笔记表模型定义在 plugin/example/repo/model。
 package example
 
 import (
 	"github.com/lihongsheng/pay-gateway/model/system"
 	"github.com/lihongsheng/pay-gateway/plugin"
-	exampleModel "github.com/lihongsheng/pay-gateway/plugin/example/model"
+	exampleModel "github.com/lihongsheng/pay-gateway/plugin/example/repo/model"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"

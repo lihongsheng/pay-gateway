@@ -10,6 +10,7 @@ import (
 	"github.com/lihongsheng/pay-gateway/plugin/risk/application"
 	"github.com/lihongsheng/pay-gateway/plugin/risk/domain/entity"
 	"github.com/lihongsheng/pay-gateway/plugin/risk/infrastructure/persistence"
+	"github.com/lihongsheng/pay-gateway/plugin/risk/repo/model"
 	"github.com/lihongsheng/pay-gateway/shared/rules"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -37,7 +38,7 @@ func setup(t *testing.T) (*application.Service, *data, rules.RiskRequest) {
 	pool, _ := db.DB()
 	pool.SetMaxOpenConns(1)
 	t.Cleanup(func() { pool.Close() })
-	if err = db.AutoMigrate(&persistence.Policy{}, &persistence.Case{}); err != nil {
+	if err = db.AutoMigrate(&model.Policy{}, &model.Case{}); err != nil {
 		t.Fatal(err)
 	}
 	source := &data{count: 5}

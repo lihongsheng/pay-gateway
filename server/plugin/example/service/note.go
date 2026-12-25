@@ -3,8 +3,8 @@ package service
 
 import (
 	dtoExample "github.com/lihongsheng/pay-gateway/plugin/example/dto"
-	exampleModel "github.com/lihongsheng/pay-gateway/plugin/example/model"
 	repoExample "github.com/lihongsheng/pay-gateway/plugin/example/repo"
+	exampleModel "github.com/lihongsheng/pay-gateway/plugin/example/repo/model"
 )
 
 // NoteService 笔记业务接口

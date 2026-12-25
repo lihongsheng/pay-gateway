@@ -11,7 +11,7 @@ import (
 	"github.com/lihongsheng/pay-gateway/plugin/routing/enum"
 
 	"github.com/lihongsheng/pay-gateway/plugin/routing/infrastructure/persistence"
-	"github.com/lihongsheng/pay-gateway/plugin/routing/infrastructure/persistence/model"
+	"github.com/lihongsheng/pay-gateway/plugin/routing/repo/model"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )

@@ -19,11 +19,19 @@ pay_center 的 router 在 domain/repositories 定义业务接口，infrastructur
 | application | 编排用例，确定事务范围和失败后的处理，依赖构造函数传入的接口 | payment/application/payment_account.go |
 | domain、domain/entity | 保存业务规则与状态，执行规则校验和领域计算 | routing/domain/entity/rule.go |
 | repo | 定义仓储、事务、锁、事件、通知、渠道等端口和可识别的业务错误 | payment/repo/ports.go、external.go |
+| repo/model | 定义插件自有表、列映射、索引和表名 | payment/repo/model/order_outbox.go、risk/repo/model/policy.go |
 | infrastructure | 实现端口，处理 SQL、缓存、队列、网络、驱动错误、持久化模型映射 | routing/infrastructure/persistence |
 | contract | 提供跨插件稳定接口及最小数据结构 | payment/contract/accounts.go |
 | plugin.go、bootstrap、svc | 构造适配器、注入依赖并注册入口 | payment/plugin.go |
 
-核心层不能持有 Gin、GORM、Redis、队列客户端、插件初始化上下文或基础设施实现。新增实体使用业务类型，持久化记录和数据库标签留在基础设施层。路由插件已分离记录与实体。支付插件保留旧 repo/model、部分实体上的映射标签和 payment-sdk 的枚举、选项、驱动接口，后续替换这些类型应按用例增加映射和兼容测试。现有 HTTP、消费者和调度入口仍保留启动期服务引用，新增用例通过构造函数接收依赖。
+核心层不能持有 Gin、GORM、Redis、队列客户端、插件初始化上下文或基础设施实现。领域实体保留业务类型和行为，支付插件沿用 payment-sdk 的枚举、选项和驱动接口。现有 HTTP、消费者和调度入口仍保留启动期服务引用，新增用例通过构造函数接收依赖。
+
+## 数据库模型
+
+- 表模型归属创建该表的插件，统一使用 `server/plugin/<插件名>/repo/model` 下的 `model` 包。每张表单独一个文件，生成文件保留 `.gen.go` 后缀。手写模型与生成模型放在同一个包中。
+- 在插件的 `Models()` 中注册表模型指针，供安装和启动迁移使用。没有自有表的插件返回 `nil`。移动模型时保留表名、列名、关联和索引定义。
+- `infrastructure/persistence` 负责查询、事务和记录转换。例如风控仓储用 `caseToEntity` 将 `model.Case` 转换为 `entity.Case`，并解码决策快照。领域实体和 DTO 不携带 GORM 标签。
+- `TestPluginModels` 检查已注册模型的所属包和表名，`TestPluginModelTags` 检查插件内的 GORM 标签位置。
 
 ## 跨插件协作
 

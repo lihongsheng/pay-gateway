@@ -11,7 +11,7 @@ import (
 	service "github.com/lihongsheng/pay-gateway/plugin/routing/application"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/domain"
 	routingRepo "github.com/lihongsheng/pay-gateway/plugin/routing/infrastructure/persistence"
-	routingModel "github.com/lihongsheng/pay-gateway/plugin/routing/infrastructure/persistence/model"
+	routingModel "github.com/lihongsheng/pay-gateway/plugin/routing/repo/model"
 	"github.com/lihongsheng/pay-gateway/shared/rules"
 	"gorm.io/gorm"
 )

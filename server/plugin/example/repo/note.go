@@ -2,7 +2,7 @@
 package repo
 
 import (
-	exampleModel "github.com/lihongsheng/pay-gateway/plugin/example/model"
+	exampleModel "github.com/lihongsheng/pay-gateway/plugin/example/repo/model"
 
 	"gorm.io/gorm"
 )

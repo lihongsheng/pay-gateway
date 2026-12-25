@@ -47,7 +47,7 @@ func TestOrderPhase1(t *testing.T) {
 		}
 	}
 	must(err)
-	must(db.AutoMigrate(&OrderOutbox{}, &model.EventProcessRecord{}))
+	must(db.AutoMigrate(&model.OrderOutbox{}, &model.EventProcessRecord{}))
 	must(EnsureOrderIndexes(db))
 	must(EnsureOrderIndexes(db))
 	ctx := context.Background()
@@ -121,7 +121,7 @@ func TestOrderPhase1(t *testing.T) {
 	if Dispatch(ctx, db, sink, "pay", "refund") == nil {
 		t.Fatal("missing publish failure")
 	}
-	must(db.Model(&OrderOutbox{}).Where("available_at > ?", now).Update("available_at", now).Error)
+	must(db.Model(&model.OrderOutbox{}).Where("available_at > ?", now).Update("available_at", now).Error)
 	sink.fail = false
 	must(Dispatch(ctx, db, sink, "pay", "refund"))
 	if sink.count != 4 {

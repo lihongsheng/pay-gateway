@@ -14,6 +14,7 @@
 
 - 支付、路由及后续业务插件遵循 [插件开发规范](docs/plugin-ddd.md)。先列出用例、数据归属、依赖和验收场景，再实施。新增插件加入 server/plugin/architecture_test.go 的边界检查。
 - application 编排用例，domain/entity 维护业务约束，dto 承载请求响应，repo 声明接口，infrastructure 实现数据访问和外部调用。核心层禁止直接操作全局客户端或依赖具体适配器。
+- 插件的数据库表模型统一定义在 `server/plugin/<插件名>/repo/model/`，包含 GORM 标签、索引和 `TableName()`。通过插件的 `Models()` 注册，仓储实现负责数据库记录与领域实体的转换。领域实体和 DTO 不添加 GORM 标签。
 - 跨插件只在装配和适配层引用对方的 contract，禁止访问对方内部表、仓储实现和全局服务。显式传递商户与应用范围，校验身份失败时拒绝访问。
 
 ## 规则引擎和风控

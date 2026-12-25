@@ -31,7 +31,7 @@ func (p) Models() []interface{} {
 		&payModel.PaymentAccount{},
 		&payModel.PaymentMethod{},
 		&payModel.PaymentOrder{},
-		&repo.OrderOutbox{},
+		&payModel.OrderOutbox{},
 		&payModel.PaymentOrderProduct{},
 		&payModel.PaymentRequestLog{},
 		&payModel.PaymentExpireRecord{},

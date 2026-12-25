@@ -9,6 +9,7 @@ import (
 	"github.com/lihongsheng/pay-gateway/plugin/risk/api"
 	"github.com/lihongsheng/pay-gateway/plugin/risk/application"
 	"github.com/lihongsheng/pay-gateway/plugin/risk/infrastructure/persistence"
+	"github.com/lihongsheng/pay-gateway/plugin/risk/repo/model"
 	"github.com/lihongsheng/pay-gateway/shared/rules"
 	"gorm.io/gorm"
 )
@@ -19,7 +20,7 @@ func init()                         { plugin.Register(&riskPlugin{}) }
 func (*riskPlugin) Name() string    { return "risk" }
 func (*riskPlugin) Version() string { return "1.0.0" }
 func (*riskPlugin) Models() []interface{} {
-	return []interface{}{&persistence.Policy{}, &persistence.Case{}}
+	return []interface{}{&model.Policy{}, &model.Case{}}
 }
 func (*riskPlugin) SeedTable(*gorm.DB) error { return nil }
 func (*riskPlugin) Menus() []system.SysMenu {
