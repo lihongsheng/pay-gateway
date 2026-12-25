@@ -57,8 +57,12 @@ func TestRouteHardLimitsBeforePolicy(t *testing.T) {
 	stats := &routeStats{}
 	chosen := []string{"a2"}
 	calls := 0
+	wantDispatch := true
 	policy := policyFunc(func(q rules.RouteRequest) rules.Decision {
 		calls++
+		if q.Dispatch != wantDispatch {
+			t.Fatalf("unexpected dispatch %v", q.Dispatch)
+		}
 		if q.Order.Country != rules.Text("CN") || q.Order.Device != rules.Text("Wechat") || q.Order.PaymentMethod != rules.Text("Wechat") {
 			t.Fatalf("missing payment context %+v", q.Order)
 		}
@@ -69,7 +73,8 @@ func TestRouteHardLimitsBeforePolicy(t *testing.T) {
 	})
 	router := NewRouterService(accounts, stats, nil, policy)
 	pick := func(pinned string) (*entity.PaymentAccount, error) {
-		return router.Select(ctx, app, query, pinned, []string{"excluded"}, &public.Amount{Currency: "CNY", Total: 10000})
+		wantDispatch = pinned == ""
+		return router.Select(ctx, app, query, RouteOptions{Pinned: pinned, Excluded: []string{"excluded"}, Amount: &public.Amount{Currency: "CNY", Total: 10000}})
 	}
 	if a, err := pick(""); err != nil || a.AccountNo != "a2" {
 		t.Fatal(a, err)

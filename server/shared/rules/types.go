@@ -123,6 +123,7 @@ type RouteRequest struct {
 	Order         Order
 	At            time.Time
 	Candidates    []Candidate
+	Dispatch      bool // Choose an account for an actual request. Display-only queries keep score order.
 	Preview       bool // redirect before final payment details are known
 }
 type Router interface {

@@ -4,8 +4,9 @@ package contract
 import "context"
 
 type Account struct {
-	Number string
-	Name   string
+	Number  string
+	Channel string
+	Name    string
 }
 type Accounts interface {
 	Enabled(ctx context.Context, merchant, app string) ([]Account, error)

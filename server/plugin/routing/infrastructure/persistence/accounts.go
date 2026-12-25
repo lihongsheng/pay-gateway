@@ -51,7 +51,7 @@ func filterAccounts(accounts []contract.Account, actions []string) ([]dto.Availa
 	}
 	for _, account := range accounts {
 		if !used[account.Number] {
-			out = append(out, dto.AvailableAccount{AccountNo: account.Number, AccountName: account.Name})
+			out = append(out, dto.AvailableAccount{AccountNo: account.Number, Channel: account.Channel, AccountName: account.Name})
 		}
 	}
 	return out, nil

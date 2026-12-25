@@ -130,74 +130,76 @@
             <div class="card-title">
               <span class="section-bar"></span>
               <span class="phase">THEN</span><span>执行动作</span>
-              <em>各项限制同时生效，按评分从高到低选择可用账号</em>
             </div>
           </div>
           <div class="card-body action-block">
-              <div class="action-row">
-                <div class="action-label">收单账号</div>
-                <el-select v-model="form.then.account_mode" class="action-operator" aria-label="收单账号模式"
-                  @change="form.then.accounts = []">
-                  <el-option label="自动分配" value="AUTO" />
-                  <el-option label="指定账号" value="SPECIFY" />
-                </el-select>
-                <el-select v-if="form.then.account_mode === 'SPECIFY'" v-model="form.then.accounts"
-                  filterable multiple clearable class="action-value" :loading="accountsLoading" :disabled="!form.appNo"
-                  :placeholder="form.appNo ? '请选择收单账号，可多选' : '请先选择应用'">
-                  <el-option v-for="account in availableAccounts" :key="account.accountNo"
-                    :label="[account.accountNo, account.accountName || account.accountEmail].filter(Boolean).join(' / ')"
-                    :value="account.accountNo" />
-                </el-select>
-                <span v-else class="action-hint">按账号可用性、额度和评分自动分配</span>
-              </div>
-              <div class="action-row">
+            <el-radio-group v-model="form.then.mode" class="mode-options" aria-label="执行模式" @change="changeMode">
+              <el-radio v-for="(item, key) in modes" :key="key" :value="key" border>{{ item.label }}</el-radio>
+            </el-radio-group>
+            <p class="action-hint">{{ mode.hint }}</p>
+            <div v-if="mode.account" class="action-row">
+              <div class="action-label">收单账号</div>
+              <el-select v-model="form.then.accounts" filterable multiple clearable class="action-value"
+                aria-label="收单账号" :loading="accountsLoading" :disabled="!form.appNo"
+                no-data-text="该应用暂无可用的收单账号"
+                :placeholder="form.appNo ? '按优先顺序选择收单账号，可多选' : '请先选择应用'">
+                <el-option v-for="account in availableAccounts" :key="account.accountNo"
+                  :label="[account.accountName, account.accountNo, account.channel].filter(Boolean).join(' / ')"
+                  :value="account.accountNo" />
+              </el-select>
+            </div>
+            <template v-else>
+              <div v-if="mode.methods" class="action-row">
                 <div class="action-label">支付方式</div>
-                <el-select v-model="specifyMethods" class="action-operator" aria-label="支付方式模式"
-                  @change="form.then.payment_methods = []">
-                  <el-option label="全部支付方式" :value="false" />
-                  <el-option label="指定支付方式" :value="true" />
-                </el-select>
-                <el-select v-if="specifyMethods" v-model="form.then.payment_methods" filterable multiple clearable
+                <el-select v-model="form.then.payment_methods" filterable multiple clearable aria-label="支付方式"
                   placeholder="请选择支付方式，可多选" class="action-value">
                   <el-option v-for="item in paymentMethods" :key="item.value" v-bind="item" />
                 </el-select>
-                <span v-else class="action-hint">允许所有可用支付方式</span>
               </div>
-              <div class="action-row">
+              <div v-if="mode.channels" class="action-row">
                 <div class="action-label">支付渠道</div>
-                <el-select v-model="form.then.channel_mode" class="action-operator" aria-label="支付渠道模式"
-                  @change="form.then.channels = []">
-                  <el-option label="自动选择" value="AUTO" />
-                  <el-option label="指定支付渠道" value="SPECIFY_CHANNEL" />
-                </el-select>
-                <el-select v-if="form.then.channel_mode === 'SPECIFY_CHANNEL'" v-model="form.then.channels"
-                  filterable multiple clearable placeholder="请选择支付渠道，可多选" class="action-value">
+                <el-select v-model="form.then.channels" filterable multiple clearable aria-label="支付渠道"
+                  placeholder="请选择支付渠道，可多选" class="action-value">
                   <el-option v-for="item in schema?.channels" :key="item.value" v-bind="item" />
                 </el-select>
-                <span v-else class="action-hint">所有可用渠道参与评分</span>
+              </div>
+              <div class="action-row">
+                <div class="action-label">调度策略</div>
+                <el-radio-group v-model="form.then.dispatch" aria-label="调度策略">
+                  <el-radio-button value="TOP_SCORE">最高分优先</el-radio-button>
+                  <el-radio-button value="WEIGHTED_RANDOM">加权随机</el-radio-button>
+                </el-radio-group>
               </div>
               <details class="weight-settings">
-                <summary>渠道基础权重（默认 0）</summary>
-                <div class="weight-grid">
-                  <label v-for="item in schema?.channels" :key="item.value">
+                <summary>渠道基础权重（默认 {{ schema?.defaultChannelWeight }}）</summary>
+                <div v-if="weightChannels.length" class="weight-grid">
+                  <label v-for="item in weightChannels" :key="item.value">
                     {{ item.label }}
-                    <el-input-number v-model="form.then.base_weights[item.value]" :precision="0"
-                      :min="0" :max="10000" controls-position="right" placeholder="0" />
+                    <el-input-number :model-value="form.then.base_weights[item.value] ?? schema.defaultChannelWeight"
+                      :precision="0" :min="1" :max="schema.maxChannelWeight" controls-position="right"
+                      :value-on-clear="schema.defaultChannelWeight"
+                      @update:model-value="value => form.then.base_weights[item.value] = value" />
                   </label>
                 </div>
+                <p v-else class="action-hint">请先选择支付渠道。</p>
               </details>
               <div class="action-row">
                 <div class="action-label">自定义评分</div>
-                <el-switch v-model="form.then.enable_dynamic_score" />
+                <el-switch v-model="form.then.enable_dynamic_score" aria-label="自定义评分" />
                 <el-input v-if="form.then.enable_dynamic_score" v-model="form.then.score_expr"
-                  type="textarea" :rows="2" placeholder="clamp(base_weight + success_rate / 100, 0, 120)" />
+                  type="textarea" :rows="2" placeholder="base_weight + success_rate / 100" />
               </div>
               <p class="score-hint">
-                默认按基础权重 + 当日成功率（百分制）降序排列。
+                <template v-if="form.then.dispatch === 'WEIGHTED_RANDOM'">
+                  按渠道{{ form.then.enable_dynamic_score ? '最高账号评分' : '基础权重' }}随机分配，再使用该渠道评分最高的账号。
+                </template>
+                <template v-else>优先使用评分最高的可用账号。</template>
                 <template v-if="form.then.enable_dynamic_score">
                   可用 base_weight、success_rate（基点）、total_requests、success_requests、四则运算和 clamp(值, 下限, 上限)。
                 </template>
+                <template v-else>默认评分为基础权重 + 当日成功率（百分制）。</template>
               </p>
+            </template>
           </div>
         </section>
       </el-form>
@@ -207,7 +209,7 @@
 </template>
 
 <script setup>
-  import { createThen, serializeThen, validateThen } from './then-action.js';
+  import { modes, createThen, serializeThen, validateThen } from './then-action.js';
   import ActionDrawer from '@/components/ActionDrawer.vue'
   import { computed, reactive, ref, onUnmounted, onMounted, watch } from 'vue';
   import { ElMessage } from 'element-plus';
@@ -266,7 +268,6 @@
   const { schema, loading: schemaLoading } = useRuleSchema();
 
   const accountsLoading = ref(false);
-  const specifyMethods = ref(false);
   const thenSection = ref(null);
   const paymentMethods = computed(() =>
     schema.value?.fields?.find(field => field.id === 'payment_method')?.values ?? []
@@ -283,6 +284,22 @@
     priority: 100,
     rules: createGroupRule()
   });
+
+  const mode = computed(() => modes[form.then.mode] ?? {});
+  const weightChannels = computed(() => (schema.value?.channels ?? []).filter(item =>
+    !mode.value.channels || form.then.channels.includes(item.value)
+  ));
+
+  const changeMode = () => {
+    const action = form.then;
+    if (mode.value.account) {
+      form.then = createThen({ mode: action.mode });
+      return;
+    }
+    action.accounts = [];
+    if (!mode.value.methods) action.payment_methods = [];
+    if (!mode.value.channels) action.channels = [];
+  };
 
   const rules = reactive({
     mchNo: [{ required: true, message: '请选择商户', trigger: 'change' }],
@@ -367,7 +384,7 @@
     const request = ++accountRequest;
     availableAccounts.value = [];
     accountsLoading.value = false;
-    if (!form.appNo || form.then.account_mode !== 'SPECIFY') return;
+    if (!form.appNo || !mode.value.account) return;
     accountsLoading.value = true;
     try {
       const data = await listAvailableAccounts({
@@ -381,13 +398,12 @@
       if (request === accountRequest) accountsLoading.value = false;
     }
   };
-  watch(() => [form.appNo, form.mchNo, form.then.account_mode], loadAvailableAccounts);
+  watch(() => [form.appNo, form.mchNo, form.then.mode], loadAvailableAccounts);
 
   const assignData = (data) => {
     form.id = data.id;
     form.engine = data.engine;
     form.then = createThen(data.then);
-    specifyMethods.value = form.then.payment_methods.length > 0;
     form.mchNo = data.mchNo ?? '';
     form.appNo = data.appNo ?? '';
     form.ruleName = data.ruleName ?? '';
@@ -417,14 +433,13 @@
   };
 
   const validateActions = () => {
-    if (specifyMethods.value && !form.then.payment_methods.length) return '请选择支付方式';
-    if (form.then.account_mode === 'SPECIFY') {
+    if (mode.value.account) {
       if (accountsLoading.value) return '正在加载收单账号，请稍后保存';
       if (form.then.accounts.some(no => !availableAccounts.value.some(a => a.accountNo === no))) {
         return '所选收单账号不可用，请重新选择';
       }
     }
-    return validateThen(form.then);
+    return validateThen(form.then, schema.value.maxChannelWeight);
   };
 
   const handleSave = () => {
@@ -447,7 +462,7 @@
       loading.value = true;
       const payload = {
         engine: form.engine,
-        then: serializeThen(form.then),
+        then: serializeThen(form.then, schema.value.defaultChannelWeight),
         engineVersion: schema.value.engineVersion,
         schemaVersion: schema.value.schemaVersion,
         mchNo: form.mchNo,
@@ -560,6 +575,7 @@
   }
 
   .action-hint {
+    margin: 10px 0 18px;
     color: var(--el-text-color-secondary);
     font-size: 13px;
   }
@@ -602,9 +618,22 @@
     color: var(--el-text-color-regular);
   }
 
-  .action-operator {
-    width: 164px;
-    flex-shrink: 0;
+  .mode-options {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-start;
+  }
+
+  .mode-options :deep(.el-radio.is-bordered) {
+    margin: 0;
+    padding-inline: 12px;
+    border-radius: 8px;
+    min-height: 36px;
+    height: auto;
+  }
+
+  .mode-options :deep(.is-checked) {
+    background: var(--el-color-primary-light-9);
   }
 
   .action-value {
@@ -618,6 +647,7 @@
   }
 
   @media (max-width: 768px) {
+    .mode-options :deep(.el-radio.is-bordered) { width: 100%; }
     .card-title { flex-wrap: wrap; }
     .card-title em { width: 100%; }
     .action-value { flex: auto; }
@@ -632,7 +662,6 @@
     }
 
     .action-label,
-    .action-operator,
     .action-value {
       width: 100%;
     }

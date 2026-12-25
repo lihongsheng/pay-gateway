@@ -237,9 +237,9 @@ func (a *aggregateService) getAccount(ctx context.Context, req *public.Aggregate
 	}
 	q := public.QueryCheckoutPaymentMethod{Country: req.Country, AppNo: app.AppNo, PaymentMethod: req.PaymentMethod, PaymentProduct: req.PaymentProduct, Device: req.Device}
 	if amount != nil {
-		return cashierAccount(ctx, a.domainRouter, a.aggregateAdapter, app, q, req.AccountNo, excluded, amount)
+		return cashierAccount(ctx, a.domainRouter, a.aggregateAdapter, app, q, domain.RouteOptions{Pinned: req.AccountNo, Excluded: excluded, Amount: amount})
 	}
-	return a.domainRouter.Select(ctx, app, q, req.AccountNo, excluded, nil)
+	return a.domainRouter.Select(ctx, app, q, domain.RouteOptions{Pinned: req.AccountNo, Excluded: excluded})
 }
 
 func (a *aggregateService) buildRedirectUrl(ctx context.Context, req *public.AggregateRedirectUrlRequest, app *model.Application, accountDetail *entity.PaymentAccount, basePath string) (string, error) {

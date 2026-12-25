@@ -26,7 +26,7 @@ func TestSwitchEngineKeepsEditorJSON(t *testing.T) {
 	repo := persistence.NewRoutingRuleRepo(db)
 	svc := application.NewRoutingRuleService(nil, repo)
 	ctx := context.Background()
-	req := &dto.RoutingRuleCreateRequest{MchNo: "m", AppNo: "a", RuleName: "currency", Engine: "builtin", Then: entity.ThenAction{PaymentMethods: []string{"Wechat"}}, Rules: map[string]any{"condition": "AND", "rules": []any{map[string]any{"id": "currency", "operator": "in", "value": []string{"USD"}}}}}
+	req := &dto.RoutingRuleCreateRequest{MchNo: "m", AppNo: "a", RuleName: "currency", Engine: "builtin", Then: entity.ThenAction{Mode: entity.ModeMethod, PaymentMethods: []string{"Wechat"}}, Rules: map[string]any{"condition": "AND", "rules": []any{map[string]any{"id": "currency", "operator": "in", "value": []string{"USD"}}}}}
 	if _, err = svc.Create(ctx, req); err != nil {
 		t.Fatal(err)
 	}
@@ -43,14 +43,14 @@ func TestSwitchEngineKeepsEditorJSON(t *testing.T) {
 	if row.ID == 0 || !strings.Contains(row.ThenJSON, "Wechat") {
 		t.Fatal("missing saved action", row)
 	}
-	req.Then = entity.ThenAction{ChannelMode: "SPECIFY_CHANNEL", Channels: []string{"Fuiou"}, BaseWeights: map[string]int64{"Fuiou": 20}}
+	req.Then = entity.ThenAction{Mode: entity.ModeChannel, Channels: []string{"Fuiou"}, BaseWeights: map[string]int64{"Fuiou": 20}}
 	req.ID = row.ID
 	req.Engine = "expr"
 	if _, err = svc.Update(ctx, req); err != nil {
 		t.Fatal(err)
 	}
 	detail, err := svc.GetByID(ctx, row.ID, "m")
-	if err != nil || detail.Then.BaseWeights["Fuiou"] != 20 || detail.Then.ChannelMode != "SPECIFY_CHANNEL" {
+	if err != nil || detail.Then.BaseWeights["Fuiou"] != 20 || detail.Then.Mode != entity.ModeChannel {
 		t.Fatal(detail, err)
 	}
 	next, err := repo.GetByID(ctx, row.ID)

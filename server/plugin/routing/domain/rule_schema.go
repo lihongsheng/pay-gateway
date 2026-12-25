@@ -3,6 +3,7 @@ package domain
 import (
 	"encoding/json"
 
+	"github.com/lihongsheng/pay-gateway/plugin/routing/domain/entity"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/dto"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/enum"
 	"github.com/lihongsheng/pay-gateway/shared/rules"
@@ -38,6 +39,7 @@ func (s *RuleSchemaService) GetSchema() *dto.RuleSchema {
 		channels = append(channels, dto.OptionItem{Label: code, Value: code})
 	}
 	return &dto.RuleSchema{
+		DefaultChannelWeight: entity.DefaultChannelWeight, MaxChannelWeight: entity.MaxChannelWeight,
 		Channels:      channels,
 		Engines:       []dto.OptionItem{{Label: "内置规则引擎", Value: "builtin"}, {Label: "Expr", Value: "expr"}},
 		SchemaVersion: 1, EngineVersion: "v1", DefinitionSchema: definition,

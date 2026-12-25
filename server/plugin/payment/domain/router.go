@@ -20,9 +20,17 @@ import (
 	"time"
 )
 
+// RouteOptions separates checkout display from account selection even when both know the amount.
+type RouteOptions struct {
+	Pinned      string
+	Excluded    []string
+	Amount      *public.Amount
+	DisplayOnly bool
+}
+
 type Router interface {
 	GetAvailablePayment(ctx context.Context, req *public.QueryCheckoutPaymentMethod, appInfo *model.Application) ([]*entity.PaymentAccount, error)
-	Select(ctx context.Context, app *model.Application, query public.QueryCheckoutPaymentMethod, pinned string, excluded []string, amount *public.Amount) (*entity.PaymentAccount, error)
+	Select(ctx context.Context, app *model.Application, query public.QueryCheckoutPaymentMethod, opts RouteOptions) (*entity.PaymentAccount, error)
 	Rand(req []*entity.PaymentAccount) (*entity.PaymentAccount, error)
 }
 type routerService struct {
@@ -50,7 +58,8 @@ func (s *routerService) Rand(req []*entity.PaymentAccount) (*entity.PaymentAccou
 
 // Select is shared by redirect previews and final order submission.
 // A policy can narrow the eligible set, never reintroduce a blocked account.
-func (s *routerService) Select(ctx context.Context, app *model.Application, query public.QueryCheckoutPaymentMethod, pinned string, excluded []string, amount *public.Amount) (*entity.PaymentAccount, error) {
+func (s *routerService) Select(ctx context.Context, app *model.Application, query public.QueryCheckoutPaymentMethod, opts RouteOptions) (*entity.PaymentAccount, error) {
+	pinned, excluded, amount := opts.Pinned, opts.Excluded, opts.Amount
 	query.AppNo = app.AppNo
 	candidates, err := s.GetAvailablePayment(ctx, &query, app)
 	if err != nil {
@@ -87,7 +96,7 @@ func (s *routerService) Select(ctx context.Context, app *model.Application, quer
 	if err != nil {
 		return nil, err
 	}
-	q := rules.RouteRequest{Merchant: app.MchNo, App: app.AppNo, At: now, Preview: amount == nil}
+	q := rules.RouteRequest{Merchant: app.MchNo, App: app.AppNo, At: now, Preview: amount == nil, Dispatch: !opts.DisplayOnly && pinned == ""}
 	q.Order.Country = rules.Text(query.Country)
 	q.Order.Device = rules.Text(string(query.Device))
 	if query.PaymentMethod != payment.Payment_Payment_UNKNOWN {
@@ -150,7 +159,7 @@ func (s *routerService) Select(ctx context.Context, app *model.Application, quer
 	if len(result) == 0 {
 		return nil, errors.NewError(errors.ErrPayChannelNotSupport, "没有可用的支付账号")
 	}
-	if q.Preview && scores == nil {
+	if q.Dispatch && q.Preview && scores == nil {
 		return s.Rand(result)
 	}
 	return result[0], nil

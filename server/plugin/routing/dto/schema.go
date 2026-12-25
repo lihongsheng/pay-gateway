@@ -45,15 +45,17 @@ type StatusOption struct {
 
 // RuleSchema 完整的规则 schema 定义
 type RuleSchema struct {
-	Channels          []OptionItem               `json:"channels"`
-	Engines           []OptionItem               `json:"engines"`
-	DefinitionSchema  map[string]any             `json:"definitionSchema"`
-	SchemaVersion     int                        `json:"schemaVersion"`
-	EngineVersion     string                     `json:"engineVersion"`
-	Fields            []FieldDefinition          `json:"fields"`
-	Operators         []OperatorDefinition       `json:"operators"`
-	Conditions        []ConditionLogicDefinition `json:"conditions"`
-	RuleStatusOptions []StatusOption             `json:"ruleStatusOptions"`
+	DefaultChannelWeight int64                      `json:"defaultChannelWeight"`
+	MaxChannelWeight     int64                      `json:"maxChannelWeight"`
+	Channels             []OptionItem               `json:"channels"`
+	Engines              []OptionItem               `json:"engines"`
+	DefinitionSchema     map[string]any             `json:"definitionSchema"`
+	SchemaVersion        int                        `json:"schemaVersion"`
+	EngineVersion        string                     `json:"engineVersion"`
+	Fields               []FieldDefinition          `json:"fields"`
+	Operators            []OperatorDefinition       `json:"operators"`
+	Conditions           []ConditionLogicDefinition `json:"conditions"`
+	RuleStatusOptions    []StatusOption             `json:"ruleStatusOptions"`
 }
 
 type RuleContext struct {

@@ -46,9 +46,10 @@ func (r *checkoutRouter) GetAvailablePayment(_ context.Context, q *public.QueryC
 	}
 	return []*entity.PaymentAccount{{Channel: "Wechat", AccountNo: "w"}, {Channel: "Unsupported", AccountNo: "blocked"}}, nil
 }
-func (r *checkoutRouter) Select(_ context.Context, _ *model.Application, q public.QueryCheckoutPaymentMethod, _ string, excluded []string, a *public.Amount) (*entity.PaymentAccount, error) {
+func (r *checkoutRouter) Select(_ context.Context, _ *model.Application, q public.QueryCheckoutPaymentMethod, opts domain.RouteOptions) (*entity.PaymentAccount, error) {
 	r.calls++
-	if q.Country != "CA" || q.Device != "Wechat" || len(excluded) != 1 || excluded[0] != "blocked" || q.PaymentProduct != payment.PaymentProduct_JSAPI || a == nil || a.Total != 1234 || a.Currency != "CNY" {
+	a, excluded := opts.Amount, opts.Excluded
+	if !opts.DisplayOnly || q.Country != "CA" || q.Device != "Wechat" || len(excluded) != 1 || excluded[0] != "blocked" || q.PaymentProduct != payment.PaymentProduct_JSAPI || a == nil || a.Total != 1234 || a.Currency != "CNY" {
 		return nil, repo.ErrNotFound
 	}
 	return &entity.PaymentAccount{AccountNo: "w"}, nil

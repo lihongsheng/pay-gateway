@@ -110,7 +110,7 @@ func (s *checkoutService) Snapshot(ctx context.Context, req *public.CashierQuery
 	amount := public.Amount(result.Amount)
 	for _, method := range []payment.Payment{payment.Payment_Wechat, payment.Payment_Alipay} {
 		q := public.QueryCheckoutPaymentMethod{Country: o.Country, Device: cashierDevice(method), AppNo: app.AppNo, PaymentMethod: method, PaymentProduct: payment.PaymentProduct_JSAPI}
-		if account, e := cashierAccount(ctx, s.router, s.adapters, app, q, "", nil, &amount); e == nil && account != nil {
+		if account, e := cashierAccount(ctx, s.router, s.adapters, app, q, domain.RouteOptions{Amount: &amount, DisplayOnly: true}); e == nil && account != nil {
 			result.Wallets = append(result.Wallets, checkout.Wallet{Method: method, Score: account.RouteScore})
 		}
 	}
@@ -133,7 +133,7 @@ func cashierMethod(method payment.Payment, product payment.PaymentProduct) bool 
 }
 
 // A JSAPI driver also needs an OAuth adapter to resolve the wallet identity.
-func cashierAccount(ctx context.Context, router domain.Router, adapters map[channel.Channel]repo.AggregateUser, app *model.Application, q public.QueryCheckoutPaymentMethod, pinned string, excluded []string, amount *public.Amount) (*entity.PaymentAccount, error) {
+func cashierAccount(ctx context.Context, router domain.Router, adapters map[channel.Channel]repo.AggregateUser, app *model.Application, q public.QueryCheckoutPaymentMethod, opts domain.RouteOptions) (*entity.PaymentAccount, error) {
 	if !cashierMethod(q.PaymentMethod, q.PaymentProduct) {
 		return nil, errors.NewError(errors.ErrPayChannelNotSupport, "不支持的支付方式")
 	}
@@ -143,10 +143,10 @@ func cashierAccount(ctx context.Context, router domain.Router, adapters map[chan
 	}
 	for _, account := range candidates {
 		if adapters[channel.Channel(channel.Channel_value[account.Channel])] == nil {
-			excluded = append(excluded, account.AccountNo)
+			opts.Excluded = append(opts.Excluded, account.AccountNo)
 		}
 	}
-	return router.Select(ctx, app, q, pinned, excluded, amount)
+	return router.Select(ctx, app, q, opts)
 }
 
 func (s *checkoutService) Create(ctx context.Context, req *public.CashierCreateOrder) (*public.CashierCreateOrderResponse, error) {

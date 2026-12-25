@@ -32,11 +32,20 @@
 
         <el-card header="THEN · 执行动作" class="detail-section" shadow="never">
           <el-descriptions :column="1" border>
-            <el-descriptions-item label="收单账号">{{ detail.then?.accounts?.join('、') || '自动分配' }}</el-descriptions-item>
-            <el-descriptions-item label="支付方式">{{ detail.then?.payment_methods?.join('、') || '全部支付方式' }}</el-descriptions-item>
-            <el-descriptions-item label="支付渠道">{{ detail.then?.channel_mode === 'SPECIFY_CHANNEL' ? detail.then.channels.join('、') : '自动选择' }}</el-descriptions-item>
-            <el-descriptions-item label="渠道基础权重">{{ Object.entries(detail.then?.base_weights || {}).map(([code, weight]) => code + ' ' + weight).join('、') || '默认 0' }}</el-descriptions-item>
-            <el-descriptions-item label="评分公式">{{ detail.then?.enable_dynamic_score ? detail.then.score_expr : 'base_weight + success_rate / 100' }}</el-descriptions-item>
+            <el-descriptions-item label="执行模式">{{ mode?.label || '模式无效' }}</el-descriptions-item>
+            <el-descriptions-item v-if="mode?.account" label="收单账号（按优先顺序）">
+              {{ detail.then.accounts.join(' → ') }}
+            </el-descriptions-item>
+            <template v-else-if="mode">
+              <el-descriptions-item v-if="mode.methods" label="支付方式">{{ detail.then.payment_methods.join('、') }}</el-descriptions-item>
+              <el-descriptions-item v-if="mode.channels" label="支付渠道">{{ detail.then.channels.join('、') }}</el-descriptions-item>
+              <el-descriptions-item label="调度策略">{{ detail.then.dispatch === 'WEIGHTED_RANDOM' ? '加权随机' : '最高分优先' }}</el-descriptions-item>
+              <el-descriptions-item label="渠道基础权重">
+                默认 {{ schema?.defaultChannelWeight }}
+                <span v-for="(weight, code) in detail.then.base_weights" :key="code">，{{ code }} {{ weight }}</span>
+              </el-descriptions-item>
+              <el-descriptions-item label="评分公式">{{ detail.then.enable_dynamic_score ? detail.then.score_expr : 'base_weight + success_rate / 100' }}</el-descriptions-item>
+            </template>
           </el-descriptions>
         </el-card>
       </template>
@@ -45,7 +54,8 @@
 </template>
 
 <script setup>
-import ActionDrawer from '@/components/ActionDrawer.vue'
+  import { modes } from '../form/then-action.js';
+  import ActionDrawer from '@/components/ActionDrawer.vue'
   import { reactive, ref, onUnmounted, computed } from 'vue';
   import { ElMessage } from 'element-plus';
   import { getRoutingRule } from '../api/routing';
@@ -66,6 +76,8 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
   const { schema, ruleStatusOptions } = useRuleSchema();
   const loading = ref(false);
   const detail = reactive({ ...(props.data || {}) });
+
+  const mode = computed(() => modes[detail.then?.mode]);
 
   // 防止组件卸载后异步回调修改状态
   let unmounted = false;

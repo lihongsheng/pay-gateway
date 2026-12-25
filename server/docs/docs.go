@@ -4180,10 +4180,10 @@ const docTemplate = `{
         },
         "github_com_lihongsheng_pay-gateway_plugin_routing_domain_entity.ThenAction": {
             "type": "object",
+            "required": [
+                "mode"
+            ],
             "properties": {
-                "account_mode": {
-                    "type": "string"
-                },
                 "accounts": {
                     "type": "array",
                     "items": {
@@ -4197,17 +4197,31 @@ const docTemplate = `{
                         "format": "int64"
                     }
                 },
-                "channel_mode": {
-                    "type": "string"
-                },
                 "channels": {
                     "type": "array",
                     "items": {
                         "type": "string"
                     }
                 },
+                "dispatch": {
+                    "type": "string",
+                    "enum": [
+                        "TOP_SCORE",
+                        "WEIGHTED_RANDOM"
+                    ]
+                },
                 "enable_dynamic_score": {
                     "type": "boolean"
+                },
+                "mode": {
+                    "type": "string",
+                    "enum": [
+                        "AUTO_ASSIGN",
+                        "SPECIFY_ACCOUNT",
+                        "SPECIFY_METHOD",
+                        "SPECIFY_CHANNEL",
+                        "SPECIFY_METHOD_CHANNEL"
+                    ]
                 },
                 "payment_methods": {
                     "type": "array",
@@ -4230,6 +4244,9 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "accountNo": {
+                    "type": "string"
+                },
+                "channel": {
                     "type": "string"
                 }
             }
@@ -4485,6 +4502,9 @@ const docTemplate = `{
                         "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.ConditionLogicDefinition"
                     }
                 },
+                "defaultChannelWeight": {
+                    "type": "integer"
+                },
                 "definitionSchema": {
                     "type": "object",
                     "additionalProperties": {}
@@ -4503,6 +4523,9 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.FieldDefinition"
                     }
+                },
+                "maxChannelWeight": {
+                    "type": "integer"
                 },
                 "operators": {
                     "type": "array",

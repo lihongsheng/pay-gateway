@@ -197,7 +197,7 @@ func (s *paymentService) Payment(ctx context.Context, payOrder *entity.PaymentOr
 	if err := s.checkRisk(ctx, req); err != nil {
 		return nil, nil, err
 	}
-	account, err := s.router.Select(ctx, appInfo, public.QueryCheckoutPaymentMethod{Country: req.Order.Country, Device: req.Device(), PaymentMethod: req.PaymentMethod, PaymentProduct: req.PaymentProduct}, req.AccountNo, nil, &req.Order.Amount)
+	account, err := s.router.Select(ctx, appInfo, public.QueryCheckoutPaymentMethod{Country: req.Order.Country, Device: req.Device(), PaymentMethod: req.PaymentMethod, PaymentProduct: req.PaymentProduct}, RouteOptions{Pinned: req.AccountNo, Amount: &req.Order.Amount})
 	if err != nil {
 		return nil, nil, err
 	}

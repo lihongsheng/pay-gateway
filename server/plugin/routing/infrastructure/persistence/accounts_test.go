@@ -29,9 +29,9 @@ func TestAccountDirectory(t *testing.T) {
 	}
 }
 func TestBoundAccounts(t *testing.T) {
-	accounts := []contract.Account{{Number: "one"}, {Number: "two", Name: "second"}}
-	list, err := filterAccounts(accounts, []string{`{"account_mode":"SPECIFY","accounts":["one"]}`})
-	if err != nil || len(list) != 1 || list[0].AccountNo != "two" || list[0].AccountName != "second" {
+	accounts := []contract.Account{{Number: "one"}, {Number: "two", Name: "second", Channel: "Fuiou"}}
+	list, err := filterAccounts(accounts, []string{`{"mode":"SPECIFY_ACCOUNT","accounts":["one"]}`})
+	if err != nil || len(list) != 1 || list[0].AccountNo != "two" || list[0].AccountName != "second" || list[0].Channel != "Fuiou" {
 		t.Fatal(list, err)
 	}
 	if _, err := filterAccounts(accounts, []string{"{"}); err == nil {

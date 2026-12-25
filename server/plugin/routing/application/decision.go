@@ -142,7 +142,7 @@ func (r *Router) Decide(ctx context.Context, q rules.RouteRequest) (rules.Decisi
 		if len(matches) > 0 {
 			d.Status = rules.Hit
 			d.Action = action
-			d.Accounts, d.Scores, err = program.rank(q.Order, matches)
+			d.Accounts, d.Scores, err = program.rank(q.Order, matches, q.Dispatch)
 			if err != nil {
 				return fail(err)
 			}
@@ -158,7 +158,7 @@ func (r *Router) Decide(ctx context.Context, q rules.RouteRequest) (rules.Decisi
 		}
 	}
 	// No rule matched. Keep the miss trace, then rank all eligible accounts with the default formula.
-	d.Accounts, d.Scores, err = (&routeProgram{}).rank(q.Order, q.Candidates)
+	d.Accounts, d.Scores, err = (&routeProgram{}).rank(q.Order, q.Candidates, q.Dispatch)
 	if err != nil {
 		return fail(err)
 	}

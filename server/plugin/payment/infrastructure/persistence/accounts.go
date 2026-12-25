@@ -16,6 +16,6 @@ func (a Accounts) Enabled(ctx context.Context, merchant, app string) ([]contract
 		return nil, errors.New("payment account scope required")
 	}
 	var result []contract.Account
-	err := a.DB.WithContext(ctx).Model(&model.PaymentAccount{}).Select("account_no AS number, name").Where("mch_no = ? AND app_no = ? AND status = ?", merchant, app, enum.Status_Up).Order("id DESC").Scan(&result).Error
+	err := a.DB.WithContext(ctx).Model(&model.PaymentAccount{}).Select("account_no AS number, name, channel").Where("mch_no = ? AND app_no = ? AND status = ?", merchant, app, enum.Status_Up).Order("id DESC").Scan(&result).Error
 	return result, err
 }

@@ -14,7 +14,7 @@ type active []*entity.Rule
 
 func (a active) Active(context.Context, string, string) ([]*entity.Rule, error) { return a, nil }
 func TestRouteDecisions(t *testing.T) {
-	row := &entity.Rule{MchNo: "m", AppNo: "a", RuleNo: "R1", ThenJSON: `{"account_mode":"SPECIFY","accounts":["b"]}`, Engine: "builtin", EngineVersion: "v1", SchemaVersion: 1, RuleJSON: `{"condition":"AND","rules":[{"id":"order_amount_minor","operator":"greater_or_equal","value":10000}]}`}
+	row := &entity.Rule{MchNo: "m", AppNo: "a", RuleNo: "R1", ThenJSON: `{"mode":"SPECIFY_ACCOUNT","accounts":["b"]}`, Engine: "builtin", EngineVersion: "v1", SchemaVersion: 1, RuleJSON: `{"condition":"AND","rules":[{"id":"order_amount_minor","operator":"greater_or_equal","value":10000}]}`}
 	router := Router{Source: active{row}}
 	q := rules.RouteRequest{Merchant: "m", App: "a", Candidates: []rules.Candidate{{Number: "a"}, {Number: "b"}}, Preview: true}
 	ctx := context.Background()
@@ -51,7 +51,7 @@ func TestRouteDecisions(t *testing.T) {
 func TestRuleEditorContract(t *testing.T) {
 	svc := NewRoutingRuleService(&readerStub{}, rulesStub{}).(*routingRuleService)
 	leaf := map[string]any{"id": "order_amount_minor", "operator": "greater_or_equal", "value": float64(10000)}
-	req := &dto.RoutingRuleCreateRequest{MchNo: "m", AppNo: "a", RuleName: "threshold", Then: entity.ThenAction{AccountMode: "SPECIFY", Accounts: []string{"allowed"}}, Rules: map[string]any{"condition": "AND", "rules": []any{leaf}}}
+	req := &dto.RoutingRuleCreateRequest{MchNo: "m", AppNo: "a", RuleName: "threshold", Then: entity.ThenAction{Mode: entity.ModeAccount, Accounts: []string{"allowed"}}, Rules: map[string]any{"condition": "AND", "rules": []any{leaf}}}
 	ctx := context.Background()
 	if _, err := svc.validateRule(ctx, req); err != nil || req.Engine != "builtin" || req.SchemaVersion != 1 || req.EngineVersion != "v1" {
 		t.Fatal(req, err)
@@ -73,7 +73,7 @@ func TestRuleEditorContract(t *testing.T) {
 
 func TestStoredRouteDSL(t *testing.T) {
 	for _, engine := range []string{"builtin", "expr"} {
-		req := &dto.RoutingRuleCreateRequest{Engine: engine, Then: entity.ThenAction{PaymentMethods: []string{"Wechat"}}, Rules: map[string]any{"condition": "OR", "rules": []any{
+		req := &dto.RoutingRuleCreateRequest{Engine: engine, Then: entity.ThenAction{Mode: entity.ModeMethod, PaymentMethods: []string{"Wechat"}}, Rules: map[string]any{"condition": "OR", "rules": []any{
 			map[string]any{"id": "currency", "operator": "in", "value": []string{"CNY", "EUR"}},
 			map[string]any{"id": "order_amount_minor", "operator": "not_in", "value": []int{0, 500}},
 		}}}
@@ -84,7 +84,7 @@ func TestStoredRouteDSL(t *testing.T) {
 		if engine != "builtin" && (!strings.Contains(dsl, "Fns.In") || !strings.Contains(dsl, "Fns.NotIn")) {
 			t.Fatal(dsl)
 		}
-		row := &entity.Rule{Engine: engine, EngineVersion: "v1", SchemaVersion: 1, ThenJSON: `{"payment_methods":["Wechat"]}`, RuleDSL: dsl, RuleJSON: `{"condition":"OR","rules":[{"id":"currency","operator":"in","value":["CNY","EUR"]},{"id":"order_amount_minor","operator":"not_in","value":[0,500]}]}`}
+		row := &entity.Rule{Engine: engine, EngineVersion: "v1", SchemaVersion: 1, ThenJSON: `{"mode":"SPECIFY_METHOD","payment_methods":["Wechat"]}`, RuleDSL: dsl, RuleJSON: `{"condition":"OR","rules":[{"id":"currency","operator":"in","value":["CNY","EUR"]},{"id":"order_amount_minor","operator":"not_in","value":[0,500]}]}`}
 		p, err := compileRule(row)
 		if err != nil {
 			t.Fatal(engine, err)
@@ -109,12 +109,12 @@ func TestStoredRouteDSL(t *testing.T) {
 func TestScoreAndFilter(t *testing.T) {
 	row := &entity.Rule{MchNo: "m", AppNo: "a", RuleNo: "R1", Engine: "expr", EngineVersion: "v1", SchemaVersion: 1,
 		RuleJSON: `{"condition":"AND","rules":[{"id":"currency","operator":"equal","value":"USD"}]}`,
-		ThenJSON: `{"payment_methods":["Wechat"],"channel_mode":"SPECIFY_CHANNEL","channels":["Wechat","Fuiou"],"base_weights":{"Fuiou":40},"enable_dynamic_score":true,"score_expr":"clamp(base_weight + success_rate/100, 0, 120)"}`}
+		ThenJSON: `{"payment_methods":["Wechat"],"mode":"SPECIFY_METHOD_CHANNEL","channels":["Wechat","Fuiou"],"base_weights":{"Fuiou":80},"enable_dynamic_score":true,"score_expr":"clamp(base_weight + success_rate/100, 0, 200)"}`}
 	router := Router{Source: active{row}}
 	q := rules.RouteRequest{Merchant: "m", App: "a", Order: rules.Order{Currency: rules.Text("USD"), PaymentMethod: rules.Text("Wechat")}, Candidates: []rules.Candidate{{Number: "a", Channel: "Wechat"}, {Number: "b", Channel: "Fuiou"}, {Number: "c", Channel: "Citic"}}}
 	ctx := context.Background()
 	d, err := router.Decide(ctx, q)
-	if err != nil || d.Status != rules.Hit || strings.Join(d.Accounts, ",") != "b,a" || d.Scores["b"] != 120 || d.Scores["a"] != 95 {
+	if err != nil || d.Status != rules.Hit || strings.Join(d.Accounts, ",") != "b,a" || d.Scores["b"] != 175 || d.Scores["a"] != 145 {
 		t.Fatal(d, err)
 	}
 	q.Order.PaymentMethod = rules.Text("Alipay")
@@ -123,7 +123,7 @@ func TestScoreAndFilter(t *testing.T) {
 	}
 	for _, expr := range []string{"risk_score", "base_weight.foo", "len([1])", "clamp(1,0,100) || true"} {
 		invalid := *row
-		invalid.ThenJSON = strings.Replace(row.ThenJSON, "clamp(base_weight + success_rate/100, 0, 120)", expr, 1)
+		invalid.ThenJSON = strings.Replace(row.ThenJSON, "clamp(base_weight + success_rate/100, 0, 200)", expr, 1)
 		if _, err := compileRule(&invalid); err == nil {
 			t.Errorf("accepted %q", expr)
 		}
@@ -143,12 +143,12 @@ func TestDefaultRankingWhenNoRuleMatches(t *testing.T) {
 	}
 }
 
-func TestThenIntersection(t *testing.T) {
+func TestSpecifiedAccountPriority(t *testing.T) {
 	for _, engine := range []string{"builtin", "expr"} {
 		t.Run(engine, func(t *testing.T) {
 			row := &entity.Rule{MchNo: "m", AppNo: "a", Engine: engine, EngineVersion: "v1", SchemaVersion: 1,
 				RuleJSON: `{"condition":"AND","rules":[{"id":"currency","operator":"equal","value":"USD"}]}`,
-				ThenJSON: `{"account_mode":"SPECIFY","accounts":["one","two","three"],"payment_methods":["Wechat"],"channel_mode":"SPECIFY_CHANNEL","channels":["Fuiou","Wechat"],"base_weights":{"Fuiou":30}}`}
+				ThenJSON: `{"mode":"SPECIFY_ACCOUNT","accounts":["unavailable","three","two"]}`}
 			router := Router{Source: active{row}}
 			q := rules.RouteRequest{Merchant: "m", App: "a", Order: rules.Order{Currency: rules.Text("USD"), PaymentMethod: rules.Text("Wechat")}, Candidates: []rules.Candidate{
 				{Number: "one", Channel: "Citic"}, {Number: "other", Channel: "Fuiou"}, {Number: "two", Channel: "Wechat"}, {Number: "three", Channel: "Fuiou"},
@@ -159,7 +159,7 @@ func TestThenIntersection(t *testing.T) {
 			}
 			q.Candidates = q.Candidates[:2]
 			if d, err = router.Decide(t.Context(), q); err == nil || d.Status != rules.Failed || len(d.Accounts) != 0 {
-				t.Fatal("empty intersection bypassed", d, err)
+				t.Fatal("specified accounts bypassed", d, err)
 			}
 		})
 	}
@@ -169,10 +169,16 @@ func TestThenValidation(t *testing.T) {
 	svc := NewRoutingRuleService(&readerStub{}, rulesStub{}).(*routingRuleService)
 	req := &dto.RoutingRuleCreateRequest{MchNo: "m", AppNo: "a", RuleName: "test", Rules: map[string]any{"condition": "AND", "rules": []any{map[string]any{"id": "currency", "operator": "equal", "value": "USD"}}}}
 	for _, a := range []entity.ThenAction{
-		{}, {AccountMode: "SPECIFY"}, {AccountMode: "SPECIFY", Accounts: []string{"allowed", "outside"}},
-		{AccountMode: "SPECIFY", Accounts: []string{"allowed", "allowed"}}, {Accounts: []string{"allowed"}},
-		{ChannelMode: "SPECIFY_CHANNEL"}, {Channels: []string{"Fuiou"}}, {PaymentMethods: []string{"unknown"}},
-		{BaseWeights: map[string]int64{"Fuiou": 0}}, {EnableDynamicScore: true}, {ScoreExpr: "total_requests"},
+		{}, {Mode: entity.ModeAccount}, {Mode: entity.ModeAccount, Accounts: []string{"allowed", "outside"}},
+		{Mode: entity.ModeAccount, Accounts: []string{"allowed", "allowed"}}, {Accounts: []string{"allowed"}},
+		{Mode: entity.ModeChannel}, {Mode: entity.ModeAuto, Channels: []string{"Fuiou"}}, {Mode: entity.ModeMethod, PaymentMethods: []string{"unknown"}},
+		{Mode: entity.ModeAuto, BaseWeights: map[string]int64{"Fuiou": 0}}, {Mode: entity.ModeAuto, EnableDynamicScore: true}, {Mode: entity.ModeAuto, ScoreExpr: "total_requests"},
+		{Mode: entity.ModeAccount, Accounts: []string{"allowed"}, Channels: []string{"Wechat"}},
+		{Mode: entity.ModeAccount, Accounts: []string{"allowed"}, PaymentMethods: []string{"Wechat"}},
+		{Mode: entity.ModeAccount, Accounts: []string{"allowed"}, BaseWeights: map[string]int64{"Fuiou": 10}},
+		{Mode: entity.ModeMethod}, {Mode: entity.ModeMethodChannel, PaymentMethods: []string{"Wechat"}}, {Mode: entity.ModeMethodChannel, Channels: []string{"Wechat"}},
+		{Mode: entity.ModeChannel, Channels: []string{"Wechat"}, BaseWeights: map[string]int64{"Fuiou": 10}},
+		{Mode: entity.ModeAuto, Dispatch: "UNKNOWN"}, {Mode: entity.ModeAuto, BaseWeights: map[string]int64{"Fuiou": 10001}},
 	} {
 		req.Then = a
 		if _, err := svc.validateRule(t.Context(), req); err == nil {
@@ -180,13 +186,51 @@ func TestThenValidation(t *testing.T) {
 		}
 	}
 	for _, a := range []entity.ThenAction{
-		{AccountMode: "SPECIFY", Accounts: []string{"allowed"}}, {PaymentMethods: []string{"Wechat"}},
-		{ChannelMode: "SPECIFY_CHANNEL", Channels: []string{"Fuiou"}}, {BaseWeights: map[string]int64{"Fuiou": 1}},
-		{EnableDynamicScore: true, ScoreExpr: "total_requests"},
+		{Mode: entity.ModeAccount, Accounts: []string{"allowed"}}, {Mode: entity.ModeMethod, PaymentMethods: []string{"Wechat"}},
+		{Mode: entity.ModeChannel, Channels: []string{"Fuiou"}}, {Mode: entity.ModeAuto, BaseWeights: map[string]int64{"Fuiou": 1}},
+		{Mode: entity.ModeAuto, EnableDynamicScore: true, ScoreExpr: "total_requests"},
+		{Mode: entity.ModeAuto}, {Mode: entity.ModeMethodChannel, Channels: []string{"Fuiou"}, PaymentMethods: []string{"Wechat"}, Dispatch: entity.DispatchWeighted},
 	} {
 		req.Then = a
 		if _, err := svc.validateRule(t.Context(), req); err != nil {
 			t.Errorf("rejected %+v: %v", a, err)
+		}
+	}
+}
+
+func TestWeightedChannelSelection(t *testing.T) {
+	// One channel gets one entry even when it owns two accounts.
+	order := []string{"a", "b", "c"}
+	channels := map[string]string{"a": "Wechat", "b": "Wechat", "c": "Fuiou"}
+	cfg := entity.ThenAction{Mode: entity.ModeAuto, Dispatch: entity.DispatchWeighted}
+	check := func(draw float64, scores map[string]float64, want int) {
+		t.Helper()
+		if i := pickChannel(order, channels, scores, cfg, draw); i != want {
+			t.Fatalf("draw %v got %d want %d", draw, i, want)
+		}
+	}
+	check(.499, nil, 0)
+	check(.5, nil, 2)
+	cfg.BaseWeights = map[string]int64{"Wechat": 70, "Fuiou": 30}
+	check(.699, nil, 0)
+	check(.70, nil, 2)
+	cfg.EnableDynamicScore = true
+	check(.001, map[string]float64{"a": 0, "b": 0, "c": 80}, 2)
+	check(.8, map[string]float64{"a": -1, "b": -2, "c": 0}, 2)
+	check(.1, map[string]float64{"a": -1, "b": -2, "c": 0}, 0)
+}
+
+func TestWeightedDispatchDoesNotShuffleDisplay(t *testing.T) {
+	cfg := entity.ThenAction{Mode: entity.ModeAuto, Dispatch: entity.DispatchWeighted, EnableDynamicScore: true, ScoreExpr: "base_weight"}
+	program, err := newRouteProgram(nil, rules.Action{}, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	candidates := []rules.Candidate{{Number: "first", Channel: "Wechat"}, {Number: "second", Channel: "Fuiou"}}
+	for _, dispatch := range []bool{false, true} {
+		order, scores, err := program.rank(rules.Order{}, candidates, dispatch)
+		if err != nil || len(order) != 2 || scores["first"] != 50 || scores["second"] != 50 || (!dispatch && order[0] != "first") {
+			t.Fatal(order, scores, err)
 		}
 	}
 }

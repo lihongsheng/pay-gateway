@@ -681,8 +681,6 @@ definitions:
     type: object
   github_com_lihongsheng_pay-gateway_plugin_routing_domain_entity.ThenAction:
     properties:
-      account_mode:
-        type: string
       accounts:
         items:
           type: string
@@ -692,20 +690,33 @@ definitions:
           format: int64
           type: integer
         type: object
-      channel_mode:
-        type: string
       channels:
         items:
           type: string
         type: array
+      dispatch:
+        enum:
+        - TOP_SCORE
+        - WEIGHTED_RANDOM
+        type: string
       enable_dynamic_score:
         type: boolean
+      mode:
+        enum:
+        - AUTO_ASSIGN
+        - SPECIFY_ACCOUNT
+        - SPECIFY_METHOD
+        - SPECIFY_CHANNEL
+        - SPECIFY_METHOD_CHANNEL
+        type: string
       payment_methods:
         items:
           type: string
         type: array
       score_expr:
         type: string
+    required:
+    - mode
     type: object
   github_com_lihongsheng_pay-gateway_plugin_routing_dto.AvailableAccount:
     properties:
@@ -714,6 +725,8 @@ definitions:
       accountName:
         type: string
       accountNo:
+        type: string
+      channel:
         type: string
     type: object
   github_com_lihongsheng_pay-gateway_plugin_routing_dto.ConditionLogicDefinition:
@@ -886,6 +899,8 @@ definitions:
         items:
           $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.ConditionLogicDefinition'
         type: array
+      defaultChannelWeight:
+        type: integer
       definitionSchema:
         additionalProperties: {}
         type: object
@@ -899,6 +914,8 @@ definitions:
         items:
           $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.FieldDefinition'
         type: array
+      maxChannelWeight:
+        type: integer
       operators:
         items:
           $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.OperatorDefinition'

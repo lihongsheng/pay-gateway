@@ -20,8 +20,8 @@ func TestActiveRoutesFromMySQL(t *testing.T) {
 	const query = "SELECT .* FROM .pay_routing_rule. WHERE mch_no = .* AND app_no = .* AND deleted_at IS NULL AND rule_status = .* ORDER BY priority DESC,rule_no ASC"
 	const tree = `{"condition":"AND","rules":[{"id":"currency","operator":"equal","value":"CNY"}]}`
 	rows := sqlmock.NewRows([]string{"rule_no", "mch_no", "app_no", "then_action", "engine", "engine_version", "schema_version", "rule_json", "rule_dsl"}).
-		AddRow("first", "m", "a", `{"account_mode":"SPECIFY","accounts":["two"]}`, "expr", "v1", 1, tree, "").
-		AddRow("second", "m", "a", `{"account_mode":"SPECIFY","accounts":["one"]}`, "builtin", "v1", 1, tree, "")
+		AddRow("first", "m", "a", `{"mode":"SPECIFY_ACCOUNT","accounts":["two"]}`, "expr", "v1", 1, tree, "").
+		AddRow("second", "m", "a", `{"mode":"SPECIFY_ACCOUNT","accounts":["one"]}`, "builtin", "v1", 1, tree, "")
 	sql.ExpectQuery(query).WithArgs("m", "a", enum.RuleStatusActive).WillReturnRows(rows)
 	decision, err := router.Decide(t.Context(), q)
 	require.NoError(t, err)

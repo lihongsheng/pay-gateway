@@ -78,6 +78,7 @@ type RoutingRulePageResult struct {
 
 // AvailableAccount 可用收单账号
 type AvailableAccount struct {
+	Channel      string `json:"channel"`
 	AccountNo    string `json:"accountNo"`
 	AccountEmail string `json:"accountEmail"`
 	AccountName  string `json:"accountName"`
