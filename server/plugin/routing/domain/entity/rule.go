@@ -2,8 +2,9 @@ package entity
 
 import (
 	"errors"
-	"github.com/lihongsheng/pay-gateway/plugin/routing/enum"
 	"time"
+
+	"github.com/lihongsheng/pay-gateway/plugin/routing/enum"
 )
 
 type Rule struct {
@@ -14,11 +15,9 @@ type Rule struct {
 	RuleName              string
 	RuleDesc              string
 	RuleStatus            enum.RuleStatus
-	RuleAttribute         string
-	ConditionLogic        string
 	RuleJSON              string
 	RuleDSL               string
-	RuleAttributeValue    string
+	ThenJSON              string
 	Priority              int
 	CreateBy              int
 	UpdateBy              int

@@ -2,6 +2,7 @@ package domain
 
 import (
 	"encoding/json"
+
 	"github.com/lihongsheng/pay-gateway/plugin/routing/dto"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/enum"
 	"github.com/lihongsheng/pay-gateway/shared/rules"
@@ -40,75 +41,15 @@ func (s *RuleSchemaService) GetSchema() *dto.RuleSchema {
 		Channels:      channels,
 		Engines:       []dto.OptionItem{{Label: "内置规则引擎", Value: "builtin"}, {Label: "Expr", Value: "expr"}},
 		SchemaVersion: 1, EngineVersion: "v1", DefinitionSchema: definition,
-		RuntimeFields: []dto.FieldDefinition{
+		Fields: []dto.FieldDefinition{
 			{ID: "currency", Label: "支付币种", Type: "string", Input: "select", Operators: []string{"equal", "not_equal", "in", "not_in"}, Values: currencies()},
 			choice("country", "账单国家"), choice("device", "设备"), choice("payment_method", "支付方式"),
 			numeric("order_amount_minor", "订单金额（最小货币单位）"),
 			numeric("account.[].success_bps", "今日成功率（基点）"),
 		},
-		Fields:               s.GetFieldDefinitions(),
-		Operators:            s.GetOperatorDefinitions(),
-		Conditions:           s.GetConditionDefinitions(),
-		RuleStatusOptions:    s.GetRuleStatusOptions(),
-		RuleAttributeOptions: s.GetRuleAttributeOptions(),
-	}
-}
-
-// GetFieldDefinitions 条件字段定义
-func (s *RuleSchemaService) GetFieldDefinitions() []dto.FieldDefinition {
-	return []dto.FieldDefinition{
-		{
-			ID:        "merchant_category",
-			Label:     "商户经验类别",
-			Type:      string(enum.FieldTypeInteger),
-			Input:     string(enum.InputTypeText),
-			Operators: []string{"equal", "not_equal", "in", "not_in"},
-		},
-		{
-			ID:        "merchant_account",
-			Label:     "商户账号",
-			Type:      string(enum.FieldTypeString),
-			Input:     string(enum.InputTypeText),
-			Operators: []string{"equal", "not_equal", "in", "not_in"},
-		},
-		{
-			ID:        "currency",
-			Label:     "支付币种",
-			Type:      string(enum.FieldTypeString),
-			Input:     string(enum.InputTypeSelect),
-			Values:    currencies(),
-			Operators: []string{"equal", "not_equal", "in", "not_in", "is_null", "is_not_null"},
-		},
-		{
-			ID:        "merchant_region",
-			Label:     "商户经营区域",
-			Type:      string(enum.FieldTypeString),
-			Input:     string(enum.InputTypeText),
-			Operators: []string{"equal", "not_equal", "contains", "begins_with", "is_null", "is_not_null"},
-		},
-		{
-			ID:         "account.[].day_amount",
-			Label:      "账户日金额",
-			Type:       string(enum.FieldTypeDouble),
-			Input:      string(enum.InputTypeText),
-			Operators:  []string{"equal", "not_equal", "less", "less_or_equal", "greater", "greater_or_equal"},
-			Validation: &dto.FieldValidation{Min: ptrFloat64(0), Step: ptrFloat64(0.01)},
-		},
-		{
-			ID:         "order_amount",
-			Label:      "订单金额",
-			Type:       string(enum.FieldTypeDouble),
-			Input:      string(enum.InputTypeText),
-			Operators:  []string{"equal", "not_equal", "less", "less_or_equal", "greater", "greater_or_equal"},
-			Validation: &dto.FieldValidation{Min: ptrFloat64(0), Step: ptrFloat64(0.01)},
-		},
-		{
-			ID:        "app_id",
-			Label:     "应用ID",
-			Type:      string(enum.FieldTypeInteger),
-			Input:     string(enum.InputTypeText),
-			Operators: []string{"equal", "not_equal", "in", "not_in"},
-		},
+		Operators:         s.GetOperatorDefinitions(),
+		Conditions:        s.GetConditionDefinitions(),
+		RuleStatusOptions: s.GetRuleStatusOptions(),
 	}
 }
 
@@ -141,58 +82,11 @@ func (s *RuleSchemaService) GetRuleStatusOptions() []dto.StatusOption {
 	for _, status := range statuses {
 		result = append(result, dto.StatusOption{
 			Label: status.Label(),
-			Value: int(status),
+			Value: status.String(),
 			Type:  status.TagType(),
 		})
 	}
 	return result
-}
-
-// GetRuleAttributeOptions 规则属性选项
-func (s *RuleSchemaService) GetRuleAttributeOptions() []dto.AttributeOption {
-	attrs := enum.AllRuleAttributes()
-	result := make([]dto.AttributeOption, 0, len(attrs))
-	for _, attr := range attrs {
-		result = append(result, dto.AttributeOption{
-			Label: attr.Label(),
-			Value: attr,
-		})
-	}
-	return result
-}
-
-// GetFieldById 根据 field id 获取字段定义
-func (s *RuleSchemaService) GetFieldById(id string) *dto.FieldDefinition {
-	for _, field := range s.GetFieldDefinitions() {
-		if field.ID == id {
-			return &field
-		}
-	}
-	return nil
-}
-
-// GetValidFieldIds 获取所有合法的 field id 列表
-func (s *RuleSchemaService) GetValidFieldIds() []string {
-	fields := s.GetFieldDefinitions()
-	ids := make([]string, 0, len(fields))
-	for _, field := range fields {
-		ids = append(ids, field.ID)
-	}
-	return ids
-}
-
-// ─── 私有数据源 ───────────────────────────────────────────
-
-func merchantCategories() []dto.OptionItem {
-	return []dto.OptionItem{
-		{Label: "服饰鞋包", Value: 1},
-		{Label: "3C数码", Value: 2},
-		{Label: "家居日用", Value: 3},
-		{Label: "美妆个护", Value: 4},
-		{Label: "运动户外", Value: 5},
-		{Label: "图书文娱", Value: 6},
-		{Label: "家电家装", Value: 7},
-	}
 }
 
 func currencies() []dto.OptionItem {

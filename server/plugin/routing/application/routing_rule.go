@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 
 	"github.com/lihongsheng/pay-gateway/plugin/routing/domain/entity"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/dto"
@@ -24,8 +23,8 @@ type RoutingRuleService interface {
 	Update(ctx context.Context, req *dto.RoutingRuleCreateRequest) (string, error)
 	// 切换规则状态
 	ToggleStatus(ctx context.Context, req *dto.RoutingRuleStatusRequest, scope string) error
-	// 获取可用单商户收单账号
-	ListAvailableSingleAccounts(ctx context.Context, ruleID int64, merchant, app string) ([]dto.AvailableAccount, error)
+	// 获取可用收单账号
+	ListAvailableAccounts(ctx context.Context, ruleID int64, merchant, app string) ([]dto.AvailableAccount, error)
 }
 
 type routingRuleService struct {
@@ -63,7 +62,10 @@ func (s *routingRuleService) Page(ctx context.Context, req *dto.RoutingRuleQuery
 	// 转换为响应格式
 	rows := make([]dto.RoutingRuleResponse, 0, len(rules))
 	for _, r := range rules {
-		resp := toResponse(r)
+		resp, err := toResponse(r)
+		if err != nil {
+			return nil, err
+		}
 		rows = append(rows, *resp)
 	}
 
@@ -83,7 +85,7 @@ func (s *routingRuleService) GetByID(ctx context.Context, id int64, scope string
 	if err := rule.CheckScope(scope); err != nil {
 		return nil, err
 	}
-	return toResponse(rule), nil
+	return toResponse(rule)
 }
 
 // Create 新增路由规则
@@ -105,27 +107,23 @@ func (s *routingRuleService) Create(ctx context.Context, req *dto.RoutingRuleCre
 		return "", errors.New("规则JSON序列化失败")
 	}
 
-	// 序列化动作（存入 rule_attribute_value）
-	attrVal := buildRuleAttributeValue(req)
-	attrValJSON, err := json.Marshal(attrVal)
+	thenJSON, err := json.Marshal(req.Then)
 	if err != nil {
-		return "", errors.New("规则属性值序列化失败")
+		return "", errors.New("执行动作序列化失败")
 	}
 
 	rule := &entity.Rule{
 		Engine: req.Engine, EngineVersion: req.EngineVersion, SchemaVersion: req.SchemaVersion,
-		RuleNo:             ruleNo,
-		MchNo:              req.MchNo,
-		AppNo:              req.AppNo,
-		RuleName:           req.RuleName,
-		RuleDesc:           req.RuleDesc,
-		RuleStatus:         enum.RuleStatusInactive, // 新建默认未激活
-		RuleAttribute:      req.RuleAttribute,
-		ConditionLogic:     "AND",
-		RuleJSON:           string(ruleJSON),
-		RuleDSL:            dsl,
-		RuleAttributeValue: string(attrValJSON),
-		Priority:           req.Priority,
+		RuleNo:     ruleNo,
+		MchNo:      req.MchNo,
+		AppNo:      req.AppNo,
+		RuleName:   req.RuleName,
+		RuleDesc:   req.RuleDesc,
+		RuleStatus: enum.RuleStatusInactive, // 新建默认未激活
+		RuleJSON:   string(ruleJSON),
+		RuleDSL:    dsl,
+		ThenJSON:   string(thenJSON),
+		Priority:   req.Priority,
 	}
 
 	if err := s.ruleRepo.Create(ctx, rule); err != nil {
@@ -161,11 +159,9 @@ func (s *routingRuleService) Update(ctx context.Context, req *dto.RoutingRuleCre
 		return "", errors.New("规则JSON序列化失败")
 	}
 
-	// 序列化动作
-	attrVal := buildRuleAttributeValue(req)
-	attrValJSON, err := json.Marshal(attrVal)
+	thenJSON, err := json.Marshal(req.Then)
 	if err != nil {
-		return "", errors.New("规则属性值序列化失败")
+		return "", errors.New("执行动作序列化失败")
 	}
 
 	existing.Engine, existing.EngineVersion, existing.SchemaVersion = req.Engine, req.EngineVersion, req.SchemaVersion
@@ -173,10 +169,9 @@ func (s *routingRuleService) Update(ctx context.Context, req *dto.RoutingRuleCre
 	existing.AppNo = req.AppNo
 	existing.RuleName = req.RuleName
 	existing.RuleDesc = req.RuleDesc
-	existing.RuleAttribute = req.RuleAttribute
 	existing.RuleJSON = string(ruleJSON)
 	existing.RuleDSL = dsl
-	existing.RuleAttributeValue = string(attrValJSON)
+	existing.ThenJSON = string(thenJSON)
 	existing.Priority = req.Priority
 
 	if err := s.ruleRepo.Update(ctx, existing); err != nil {
@@ -204,18 +199,19 @@ func (s *routingRuleService) ToggleStatus(ctx context.Context, req *dto.RoutingR
 	}
 
 	if targetStatus == enum.RuleStatusActive {
-		if existing.Engine == "legacy" {
-			return errors.New("请先编辑旧规则并选择执行引擎")
+		program, err := compileRule(existing)
+		if err != nil {
+			return err
 		}
-		if _, err := compileRule(existing); err != nil {
+		if err = s.checkAccounts(ctx, existing.MchNo, existing.AppNo, existing.ID, program.then.Accounts); err != nil {
 			return err
 		}
 	}
 	return s.ruleRepo.UpdateStatus(ctx, req.ID, targetStatus)
 }
 
-// ListAvailableSingleAccounts 获取可用单商户收单账号
-func (s *routingRuleService) ListAvailableSingleAccounts(ctx context.Context, ruleID int64, merchant, app string) ([]dto.AvailableAccount, error) {
+// ListAvailableAccounts 获取可用收单账号
+func (s *routingRuleService) ListAvailableAccounts(ctx context.Context, ruleID int64, merchant, app string) ([]dto.AvailableAccount, error) {
 	if ruleID > 0 {
 		rule, err := s.ruleRepo.GetByID(ctx, ruleID)
 		if err != nil {
@@ -246,15 +242,6 @@ func (s *routingRuleService) validateRule(ctx context.Context, req *dto.RoutingR
 	if req.RuleName == "" {
 		return "", errors.New("规则名称不能为空")
 	}
-	if req.RuleAttribute == "" {
-		return "", errors.New("规则属性不能为空")
-	}
-	switch req.RuleAttribute {
-	case "single_merchant", "multi_merchant":
-		// valid
-	default:
-		return "", fmt.Errorf("不支持的规则属性: %s", req.RuleAttribute)
-	}
 
 	// 校验规则 JSON 结构
 	if req.Engine == "" {
@@ -263,66 +250,57 @@ func (s *routingRuleService) validateRule(ctx context.Context, req *dto.RoutingR
 		}
 		req.Engine = "builtin"
 	}
-	if req.Engine == "legacy" {
-		return "", errors.New("请先选择可用的规则引擎")
-	}
 	if req.Rules == nil {
 		return "", errors.New("请填写规则条件")
 	}
 
-	// 单商户规则必须指定账号
-	if req.RuleAttribute == "single_merchant" {
-		if len(req.Actions) != 1 || req.Actions[0].PaypalAccountNo == "" {
-			return "", errors.New("单商户规则必须指定一个收单账号")
-		}
-		accounts, err := s.accounts.Available(ctx, req.MchNo, req.AppNo, req.ID)
-		if err != nil {
-			return "", err
-		}
-		for _, a := range accounts {
-			if a.AccountNo == req.Actions[0].PaypalAccountNo {
-				return validateEngine(req)
-			}
-		}
-		return "", errors.New("收单账号不可用")
+	dsl, err := validateEngine(req)
+	if err != nil {
+		return "", err
 	}
-
-	return validateEngine(req)
+	if err = s.checkAccounts(ctx, req.MchNo, req.AppNo, req.ID, req.Then.Accounts); err != nil {
+		return "", err
+	}
+	return dsl, nil
 }
 
-// buildRuleAttributeValue 从请求构建规则属性值
-func buildRuleAttributeValue(req *dto.RoutingRuleCreateRequest) enum.RuleAttributeValue {
-	attrVal := enum.RuleAttributeValue{Ranking: req.Ranking}
-
-	switch req.RuleAttribute {
-	case "single_merchant":
-		for _, action := range req.Actions {
-			if action.PaypalAccountNo != "" {
-				attrVal.Account = append(attrVal.Account, action.PaypalAccountNo)
-			}
-		}
-	case "multi_merchant":
-		// 多商户不需要指定账号
+func (s *routingRuleService) checkAccounts(ctx context.Context, merchant, app string, id int64, selected []string) error {
+	if len(selected) == 0 {
+		return nil
 	}
-
-	return attrVal
+	if s.accounts == nil {
+		return errors.New("收单账号不可用")
+	}
+	accounts, err := s.accounts.Available(ctx, merchant, app, id)
+	if err != nil {
+		return err
+	}
+	available := make(map[string]bool, len(accounts))
+	for _, a := range accounts {
+		available[a.AccountNo] = true
+	}
+	for _, no := range selected {
+		if !available[no] {
+			return errors.New("所选收单账号不可用或已被其他规则绑定")
+		}
+	}
+	return nil
 }
 
 // toResponse 将数据库模型转换为前端响应格式
-func toResponse(m *entity.Rule) *dto.RoutingRuleResponse {
+func toResponse(m *entity.Rule) (*dto.RoutingRuleResponse, error) {
 	resp := &dto.RoutingRuleResponse{
 		Engine: m.Engine, EngineVersion: m.EngineVersion, SchemaVersion: m.SchemaVersion,
-		ID:            m.ID,
-		RuleNo:        m.RuleNo,
-		MchNo:         m.MchNo,
-		AppNo:         m.AppNo,
-		RuleName:      m.RuleName,
-		RuleDesc:      m.RuleDesc,
-		RuleStatus:    m.RuleStatus.String(),
-		RuleAttribute: m.RuleAttribute,
-		Priority:      m.Priority,
-		CreateTime:    m.CreatedAt.Format("2006-01-02 15:04:05"),
-		UpdateTime:    m.UpdatedAt.Format("2006-01-02 15:04:05"),
+		ID:         m.ID,
+		RuleNo:     m.RuleNo,
+		MchNo:      m.MchNo,
+		AppNo:      m.AppNo,
+		RuleName:   m.RuleName,
+		RuleDesc:   m.RuleDesc,
+		RuleStatus: m.RuleStatus.String(),
+		Priority:   m.Priority,
+		CreateTime: m.CreatedAt.Format("2006-01-02 15:04:05"),
+		UpdateTime: m.UpdatedAt.Format("2006-01-02 15:04:05"),
 	}
 
 	// 解析 RuleJSON
@@ -333,31 +311,8 @@ func toResponse(m *entity.Rule) *dto.RoutingRuleResponse {
 		}
 	}
 
-	// 解析 RuleAttributeValue 为 actions
-	if m.RuleAttributeValue != "" && m.RuleAttributeValue != "{}" {
-		var attrVal enum.RuleAttributeValue
-		if err := json.Unmarshal([]byte(m.RuleAttributeValue), &attrVal); err == nil {
-			resp.Ranking = attrVal.Ranking
-			var actions []dto.RuleAction
-			actionType := "select_paypal_account"
-			if m.RuleAttribute == "single_merchant" && len(attrVal.Account) > 0 {
-				for _, acc := range attrVal.Account {
-					actions = append(actions, dto.RuleAction{
-						ActionType:       actionType,
-						AccountAttribute: m.RuleAttribute,
-						PaypalAccountNo:  acc,
-					})
-				}
-			} else {
-				actions = append(actions, dto.RuleAction{
-					ActionType:       actionType,
-					AccountAttribute: m.RuleAttribute,
-					PaypalAccountNo:  "",
-				})
-			}
-			resp.Actions = actions
-		}
+	if err := json.Unmarshal([]byte(m.ThenJSON), &resp.Then); err != nil {
+		return nil, errors.New("路由执行动作解析失败")
 	}
-
-	return resp
+	return resp, nil
 }

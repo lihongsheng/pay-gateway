@@ -300,6 +300,20 @@
             {
               "type": "object",
               "additionalProperties": false,
+              "required": ["type", "accountNos"],
+              "properties": {
+                "type": { "const": "require_accounts" },
+                "accountNos": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": { "$ref": "#/$defs/accountNo" }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
               "required": [
                 "type"
               ],

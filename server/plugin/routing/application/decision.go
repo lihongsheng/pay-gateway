@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sync"
 
 	"github.com/lihongsheng/pay-gateway/plugin/routing/domain/entity"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/dto"
-	"github.com/lihongsheng/pay-gateway/plugin/routing/enum"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/repo"
 	"github.com/lihongsheng/pay-gateway/shared/rules"
 )
@@ -24,11 +24,11 @@ func validateEngine(req *dto.RoutingRuleCreateRequest) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	attr, err := json.Marshal(buildRuleAttributeValue(req))
+	then, err := json.Marshal(req.Then)
 	if err != nil {
 		return "", err
 	}
-	program, err := compileRule(&entity.Rule{Engine: req.Engine, EngineVersion: req.EngineVersion, SchemaVersion: req.SchemaVersion, RuleAttribute: req.RuleAttribute, RuleAttributeValue: string(attr), RuleJSON: string(tree)})
+	program, err := compileRule(&entity.Rule{Engine: req.Engine, EngineVersion: req.EngineVersion, SchemaVersion: req.SchemaVersion, ThenJSON: string(then), RuleJSON: string(tree)})
 	if err != nil {
 		return "", err
 	}
@@ -37,21 +37,17 @@ func validateEngine(req *dto.RoutingRuleCreateRequest) (string, error) {
 
 func compileRule(row *entity.Rule) (*routeProgram, error) {
 	action := rules.Action{Type: "select_matches"}
-	var attr enum.RuleAttributeValue
-	if row.RuleAttributeValue != "" {
-		if err := json.Unmarshal([]byte(row.RuleAttributeValue), &attr); err != nil {
-			return nil, err
-		}
+	var then entity.ThenAction
+	if err := json.Unmarshal([]byte(row.ThenJSON), &then); err != nil {
+		return nil, err
 	}
-	switch row.RuleAttribute {
-	case "single_merchant":
-		if len(attr.Account) != 1 {
-			return nil, errors.New("指定账号无效")
-		}
-		action = rules.Action{Type: "require_account", AccountNo: attr.Account[0]}
-	case "multi_merchant":
-	default:
-		return nil, errors.New("规则属性无效")
+	if err := then.Validate(); err != nil {
+		return nil, err
+	}
+	if len(then.Accounts) == 1 {
+		action = rules.Action{Type: "require_account", AccountNo: then.Accounts[0]}
+	} else if len(then.Accounts) > 1 {
+		action = rules.Action{Type: "require_accounts", AccountNos: then.Accounts}
 	}
 	raw, err := json.Marshal(map[string]any{"scene": "routing", "engine": row.Engine, "engineVersion": row.EngineVersion, "schemaVersion": row.SchemaVersion, "rules": json.RawMessage(row.RuleJSON), "action": action})
 	if err != nil {
@@ -61,7 +57,7 @@ func compileRule(row *entity.Rule) (*routeProgram, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newRouteProgram(program, action, attr.Ranking)
+	return newRouteProgram(program, action, then)
 }
 
 // Router caches immutable programs by exact content, never by rule number alone.
@@ -126,6 +122,7 @@ func (r *Router) Decide(ctx context.Context, q rules.RouteRequest) (rules.Decisi
 			result.Candidate = candidate.Number
 			if result.Status == rules.Hit {
 				a := program.action
+				a.AccountNos = slices.Clone(a.AccountNos)
 				result.Action = &a
 			}
 			d.Results = append(d.Results, result)
@@ -140,12 +137,7 @@ func (r *Router) Decide(ctx context.Context, q rules.RouteRequest) (rules.Decisi
 				continue
 			}
 			action = result.Action
-			if action.Type == "select_matches" || action.AccountNo == candidate.Number {
-				matches = append(matches, candidate)
-			}
-		}
-		if action != nil && action.Type == "require_account" && len(matches) == 0 {
-			return fail(errors.New("指定收单账号不可用"))
+			matches = append(matches, candidate)
 		}
 		if len(matches) > 0 {
 			d.Status = rules.Hit

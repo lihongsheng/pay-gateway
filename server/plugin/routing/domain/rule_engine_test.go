@@ -11,9 +11,14 @@ import (
 type testEngine struct{ *rules.RuleEngine }
 
 func newTestEngine() *testEngine {
-	fields := map[string][]string{}
-	for _, f := range NewRuleSchemaService().GetFieldDefinitions() {
-		fields[f.ID] = f.Operators
+	// These fixtures exercise the shared editor independently of the live payment schema.
+	choices := []string{"equal", "not_equal", "in", "not_in"}
+	numeric := []string{"equal", "not_equal", "less", "less_or_equal", "greater", "greater_or_equal"}
+	fields := map[string][]string{
+		"merchant_category": choices, "merchant_account": choices, "app_id": choices,
+		"currency":              {"equal", "not_equal", "in", "not_in", "is_null", "is_not_null"},
+		"merchant_region":       {"equal", "not_equal", "contains", "begins_with", "is_null", "is_not_null"},
+		"account.[].day_amount": numeric, "order_amount": numeric,
 	}
 	return &testEngine{rules.NewRuleEngine(fields)}
 }

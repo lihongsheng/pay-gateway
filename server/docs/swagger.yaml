@@ -679,11 +679,33 @@ definitions:
     - id
     - version
     type: object
-  github_com_lihongsheng_pay-gateway_plugin_routing_dto.AttributeOption:
+  github_com_lihongsheng_pay-gateway_plugin_routing_domain_entity.ThenAction:
     properties:
-      label:
+      account_mode:
         type: string
-      value: {}
+      accounts:
+        items:
+          type: string
+        type: array
+      base_weights:
+        additionalProperties:
+          format: int64
+          type: integer
+        type: object
+      channel_mode:
+        type: string
+      channels:
+        items:
+          type: string
+        type: array
+      enable_dynamic_score:
+        type: boolean
+      payment_methods:
+        items:
+          type: string
+        type: array
+      score_expr:
+        type: string
     type: object
   github_com_lihongsheng_pay-gateway_plugin_routing_dto.AvailableAccount:
     properties:
@@ -748,11 +770,6 @@ definitions:
     type: object
   github_com_lihongsheng_pay-gateway_plugin_routing_dto.RoutingRuleCreateRequest:
     properties:
-      actions:
-        description: 执行动作列表
-        items:
-          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.RuleAction'
-        type: array
       appNo:
         description: 应用编号
         type: string
@@ -769,11 +786,6 @@ definitions:
       priority:
         description: 优先级
         type: integer
-      ranking:
-        $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_enum.Ranking'
-      ruleAttribute:
-        description: 规则属性 single_merchant/multi_merchant
-        type: string
       ruleDesc:
         description: 规则描述
         type: string
@@ -787,8 +799,9 @@ definitions:
         type: object
       schemaVersion:
         type: integer
+      then:
+        $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_domain_entity.ThenAction'
     required:
-    - ruleAttribute
     - ruleName
     type: object
   github_com_lihongsheng_pay-gateway_plugin_routing_dto.RoutingRulePageResult:
@@ -804,10 +817,6 @@ definitions:
     type: object
   github_com_lihongsheng_pay-gateway_plugin_routing_dto.RoutingRuleResponse:
     properties:
-      actions:
-        items:
-          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.RuleAction'
-        type: array
       appNo:
         type: string
       createTime:
@@ -822,11 +831,6 @@ definitions:
         type: string
       priority:
         type: integer
-      ranking:
-        $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_enum.Ranking'
-      ruleAttribute:
-        description: single_merchant/multi_merchant
-        type: string
       ruleDesc:
         type: string
       ruleName:
@@ -841,6 +845,8 @@ definitions:
         type: object
       schemaVersion:
         type: integer
+      then:
+        $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_domain_entity.ThenAction'
       updateTime:
         type: string
     type: object
@@ -866,27 +872,9 @@ definitions:
       inactive:
         description: 未激活
         type: integer
-      multiMerchant:
-        description: 多商户规则
-        type: integer
-      singleMerchant:
-        description: 单商户规则
-        type: integer
       total:
         description: 规则总数
         type: integer
-    type: object
-  github_com_lihongsheng_pay-gateway_plugin_routing_dto.RuleAction:
-    properties:
-      accountAttribute:
-        description: 账号属性
-        type: string
-      actionType:
-        description: 动作类型 select_paypal_account
-        type: string
-      paypalAccountNo:
-        description: PayPal 账号（单商户时指定）
-        type: string
     type: object
   github_com_lihongsheng_pay-gateway_plugin_routing_dto.RuleSchema:
     properties:
@@ -915,17 +903,9 @@ definitions:
         items:
           $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.OperatorDefinition'
         type: array
-      ruleAttributeOptions:
-        items:
-          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.AttributeOption'
-        type: array
       ruleStatusOptions:
         items:
           $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.StatusOption'
-        type: array
-      runtimeFields:
-        items:
-          $ref: '#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.FieldDefinition'
         type: array
       schemaVersion:
         type: integer
@@ -937,28 +917,6 @@ definitions:
       type:
         type: string
       value:
-        type: integer
-    type: object
-  github_com_lihongsheng_pay-gateway_plugin_routing_enum.Ranking:
-    properties:
-      base_weights:
-        additionalProperties:
-          format: int64
-          type: integer
-        type: object
-      channel_mode:
-        type: string
-      channels:
-        items:
-          type: string
-        type: array
-      enable_dynamic_score:
-        type: boolean
-      payment_methods:
-        items:
-          type: string
-        type: array
-      score_expr:
         type: string
     type: object
   github_com_lihongsheng_pay-gateway_shared_checkout.Amount:
@@ -2431,7 +2389,7 @@ paths:
               type: object
       security:
       - BearerAuth: []
-      summary: 获取可用单商户收单账号
+      summary: 获取可用收单账号
       tags:
       - RoutingRule
   /private/v1/plugin/routing/rule/search:
@@ -2469,10 +2427,6 @@ paths:
         in: query
         name: pageSize
         type: integer
-      - description: 规则属性 single_merchant/multi_merchant
-        in: query
-        name: ruleAttribute
-        type: string
       - description: 规则名称（模糊搜索）
         in: query
         name: ruleName

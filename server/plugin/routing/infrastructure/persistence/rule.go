@@ -3,10 +3,9 @@ package persistence
 import (
 	"context"
 	"fmt"
-	"github.com/lihongsheng/pay-gateway/plugin/routing/domain/entity"
-
 	"time"
 
+	"github.com/lihongsheng/pay-gateway/plugin/routing/domain/entity"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/dto"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/enum"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/repo/model"
@@ -94,20 +93,6 @@ func (r *routingRuleRepoImpl) Summary(ctx context.Context, req *dto.RoutingRuleQ
 	// 未激活
 	summary.Inactive = summary.Total - summary.Active
 
-	// 单商户规则
-	if err := baseQuery.
-		Where("rule_attribute = ? AND deleted_at IS NULL", "single_merchant").
-		Count(&summary.SingleMerchant).Error; err != nil {
-		return nil, err
-	}
-
-	// 多商户规则
-	if err := baseQuery.
-		Where("rule_attribute = ? AND deleted_at IS NULL", "multi_merchant").
-		Count(&summary.MultiMerchant).Error; err != nil {
-		return nil, err
-	}
-
 	return &summary, nil
 }
 
@@ -161,9 +146,6 @@ func (r *routingRuleRepoImpl) buildQuery(ctx context.Context, req *dto.RoutingRu
 		status := enum.RuleStatusFromString(req.RuleStatus)
 		query = query.Where("rule_status = ?", status)
 	}
-	if req.RuleAttribute != "" {
-		query = query.Where("rule_attribute = ?", req.RuleAttribute)
-	}
 	if req.MchNo != "" {
 		query = query.Where("mch_no = ?", req.MchNo)
 	}
@@ -182,53 +164,44 @@ func (r *routingRuleRepoImpl) buildQuery(ctx context.Context, req *dto.RoutingRu
 
 func toRow(v *entity.Rule) *model.PayRoutingRule {
 	return &model.PayRoutingRule{ID: v.ID, Engine: v.Engine, EngineVersion: v.EngineVersion, SchemaVersion: v.SchemaVersion,
-		RuleNo:         v.RuleNo,
-		RuleName:       v.RuleName,
-		RuleDesc:       v.RuleDesc,
-		RuleStatus:     v.RuleStatus,
-		RuleAttribute:  v.RuleAttribute,
-		ConditionLogic: v.ConditionLogic,
-		RuleJSON:       v.RuleJSON, RuleDSL: v.RuleDSL,
-		RuleAttributeValue: v.RuleAttributeValue,
-		Priority:           v.Priority,
-		CreateBy:           v.CreateBy,
-		UpdateBy:           v.UpdateBy,
-		Remark:             v.Remark,
-		MchNo:              v.MchNo,
-		AppNo:              v.AppNo,
-		CreatedAt:          v.CreatedAt,
-		UpdatedAt:          v.UpdatedAt,
-		DeletedAt:          v.DeletedAt}
+		RuleNo:     v.RuleNo,
+		RuleName:   v.RuleName,
+		RuleDesc:   v.RuleDesc,
+		RuleStatus: v.RuleStatus,
+		RuleJSON:   v.RuleJSON, RuleDSL: v.RuleDSL,
+		ThenJSON:  v.ThenJSON,
+		Priority:  v.Priority,
+		CreateBy:  v.CreateBy,
+		UpdateBy:  v.UpdateBy,
+		Remark:    v.Remark,
+		MchNo:     v.MchNo,
+		AppNo:     v.AppNo,
+		CreatedAt: v.CreatedAt,
+		UpdatedAt: v.UpdatedAt,
+		DeletedAt: v.DeletedAt}
 }
 func toEntity(v *model.PayRoutingRule) *entity.Rule {
-	engine, dsl := v.Engine, v.RuleDSL
-	// Recompile retired v1 rules from the editor tree. Never execute the old DSL.
-	if engine == "grule" && v.EngineVersion == "v1" {
-		engine, dsl = "expr", ""
-	}
-	return &entity.Rule{ID: v.ID, Engine: engine, EngineVersion: v.EngineVersion, SchemaVersion: v.SchemaVersion,
-		RuleNo:         v.RuleNo,
-		RuleName:       v.RuleName,
-		RuleDesc:       v.RuleDesc,
-		RuleStatus:     v.RuleStatus,
-		RuleAttribute:  v.RuleAttribute,
-		ConditionLogic: v.ConditionLogic,
-		RuleJSON:       v.RuleJSON, RuleDSL: dsl,
-		RuleAttributeValue: v.RuleAttributeValue,
-		Priority:           v.Priority,
-		CreateBy:           v.CreateBy,
-		UpdateBy:           v.UpdateBy,
-		Remark:             v.Remark,
-		MchNo:              v.MchNo,
-		AppNo:              v.AppNo,
-		CreatedAt:          v.CreatedAt,
-		UpdatedAt:          v.UpdatedAt,
-		DeletedAt:          v.DeletedAt}
+	return &entity.Rule{ID: v.ID, Engine: v.Engine, EngineVersion: v.EngineVersion, SchemaVersion: v.SchemaVersion,
+		RuleNo:     v.RuleNo,
+		RuleName:   v.RuleName,
+		RuleDesc:   v.RuleDesc,
+		RuleStatus: v.RuleStatus,
+		RuleJSON:   v.RuleJSON, RuleDSL: v.RuleDSL,
+		ThenJSON:  v.ThenJSON,
+		Priority:  v.Priority,
+		CreateBy:  v.CreateBy,
+		UpdateBy:  v.UpdateBy,
+		Remark:    v.Remark,
+		MchNo:     v.MchNo,
+		AppNo:     v.AppNo,
+		CreatedAt: v.CreatedAt,
+		UpdatedAt: v.UpdatedAt,
+		DeletedAt: v.DeletedAt}
 }
 
 func (r *routingRuleRepoImpl) Active(ctx context.Context, merchant, app string) ([]*entity.Rule, error) {
 	var rows []*model.PayRoutingRule
-	err := r.db.WithContext(ctx).Where("mch_no = ? AND app_no = ? AND deleted_at IS NULL AND rule_status = ? AND engine <> ?", merchant, app, enum.RuleStatusActive, "legacy").Order("priority DESC,rule_no ASC").Find(&rows).Error
+	err := r.db.WithContext(ctx).Where("mch_no = ? AND app_no = ? AND deleted_at IS NULL AND rule_status = ?", merchant, app, enum.RuleStatusActive).Order("priority DESC,rule_no ASC").Find(&rows).Error
 	if err != nil {
 		return nil, err
 	}

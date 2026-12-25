@@ -5,15 +5,16 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/lihongsheng/pay-gateway/plugin/routing/domain/entity"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/enum"
 	"github.com/lihongsheng/pay-gateway/shared/rules"
 )
 
 type routeProgram struct {
 	*rules.Program
-	action  rules.Action
-	ranking enum.Ranking
-	score   *rules.ScoreProgram
+	action rules.Action
+	then   entity.ThenAction
+	score  *rules.ScoreProgram
 }
 
 func routeInput(order rules.Order, c rules.Candidate) rules.InputCtx {
@@ -44,14 +45,8 @@ func factors(c rules.Candidate, weight int64) map[string]float64 {
 	}
 }
 
-func newRouteProgram(p *rules.Program, a rules.Action, r enum.Ranking) (*routeProgram, error) {
-	plan := &routeProgram{Program: p, action: a, ranking: r}
-	if r.ChannelMode != "" && r.ChannelMode != "AUTO" && r.ChannelMode != "SPECIFY_CHANNEL" {
-		return nil, errors.New("未知渠道模式")
-	}
-	if r.ChannelMode == "SPECIFY_CHANNEL" && len(r.Channels) == 0 {
-		return nil, errors.New("请指定支付渠道")
-	}
+func newRouteProgram(p *rules.Program, a rules.Action, r entity.ThenAction) (*routeProgram, error) {
+	plan := &routeProgram{Program: p, action: a, then: r}
 	for _, m := range r.PaymentMethods {
 		if !rules.ValidChoice("payment_method", m) {
 			return nil, errors.New("无效支付方式")
@@ -83,13 +78,16 @@ func newRouteProgram(p *rules.Program, a rules.Action, r enum.Ranking) (*routePr
 
 // Rank only accounts admitted by both the payment plugin and the matched condition.
 func (p *routeProgram) rank(order rules.Order, matches []rules.Candidate) ([]string, map[string]float64, error) {
-	cfg := p.ranking
+	cfg := p.then
 	if len(cfg.PaymentMethods) > 0 && (!order.PaymentMethod.Known || !slices.Contains(cfg.PaymentMethods, order.PaymentMethod.Value)) {
 		return nil, nil, errors.New("当前支付方式不在命中规则范围内")
 	}
 	scores := make(map[string]float64, len(matches))
 	ordered := make([]string, 0, len(matches))
 	for _, c := range matches {
+		if len(cfg.Accounts) > 0 && !slices.Contains(cfg.Accounts, c.Number) {
+			continue
+		}
 		if cfg.ChannelMode == "SPECIFY_CHANNEL" && !slices.Contains(cfg.Channels, c.Channel) {
 			continue
 		}
@@ -106,7 +104,7 @@ func (p *routeProgram) rank(order rules.Order, matches []rules.Candidate) ([]str
 		ordered = append(ordered, c.Number)
 	}
 	if len(ordered) == 0 {
-		return nil, nil, errors.New("命中规则无可用渠道")
+		return nil, nil, errors.New("命中规则后没有同时满足账号和渠道限制的可用收单账号")
 	}
 	slices.SortStableFunc(ordered, func(a, b string) int { return cmp.Compare(scores[b], scores[a]) })
 	return ordered, scores, nil

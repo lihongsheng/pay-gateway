@@ -31,9 +31,10 @@ type Node struct {
 	Value     json.RawMessage `json:"value,omitempty"` // decode by field type, never via float64
 }
 type Action struct {
-	Type      string `json:"type"`
-	AccountNo string `json:"accountNo,omitempty"`
-	Reason    string `json:"reason,omitempty"`
+	Type       string   `json:"type"`
+	AccountNo  string   `json:"accountNo,omitempty"`
+	AccountNos []string `json:"accountNos,omitempty"`
+	Reason     string   `json:"reason,omitempty"`
 }
 
 type Optional[T any] struct {

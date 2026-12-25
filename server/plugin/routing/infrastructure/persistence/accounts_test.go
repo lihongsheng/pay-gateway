@@ -30,7 +30,7 @@ func TestAccountDirectory(t *testing.T) {
 }
 func TestBoundAccounts(t *testing.T) {
 	accounts := []contract.Account{{Number: "one"}, {Number: "two", Name: "second"}}
-	list, err := filterAccounts(accounts, []string{`{"account":["one"]}`})
+	list, err := filterAccounts(accounts, []string{`{"account_mode":"SPECIFY","accounts":["one"]}`})
 	if err != nil || len(list) != 1 || list[0].AccountNo != "two" || list[0].AccountName != "second" {
 		t.Fatal(list, err)
 	}

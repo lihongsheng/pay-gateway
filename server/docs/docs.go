@@ -1962,7 +1962,7 @@ const docTemplate = `{
                 "tags": [
                     "RoutingRule"
                 ],
-                "summary": "获取可用单商户收单账号",
+                "summary": "获取可用收单账号",
                 "parameters": [
                     {
                         "type": "string",
@@ -2069,12 +2069,6 @@ const docTemplate = `{
                         "type": "integer",
                         "description": "每页条数",
                         "name": "pageSize",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "规则属性 single_merchant/multi_merchant",
-                        "name": "ruleAttribute",
                         "in": "query"
                     },
                     {
@@ -4184,13 +4178,46 @@ const docTemplate = `{
                 }
             }
         },
-        "github_com_lihongsheng_pay-gateway_plugin_routing_dto.AttributeOption": {
+        "github_com_lihongsheng_pay-gateway_plugin_routing_domain_entity.ThenAction": {
             "type": "object",
             "properties": {
-                "label": {
+                "account_mode": {
                     "type": "string"
                 },
-                "value": {}
+                "accounts": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "base_weights": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                },
+                "channel_mode": {
+                    "type": "string"
+                },
+                "channels": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "enable_dynamic_score": {
+                    "type": "boolean"
+                },
+                "payment_methods": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "score_expr": {
+                    "type": "string"
+                }
             }
         },
         "github_com_lihongsheng_pay-gateway_plugin_routing_dto.AvailableAccount": {
@@ -4290,17 +4317,9 @@ const docTemplate = `{
         "github_com_lihongsheng_pay-gateway_plugin_routing_dto.RoutingRuleCreateRequest": {
             "type": "object",
             "required": [
-                "ruleAttribute",
                 "ruleName"
             ],
             "properties": {
-                "actions": {
-                    "description": "执行动作列表",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.RuleAction"
-                    }
-                },
                 "appNo": {
                     "description": "应用编号",
                     "type": "string"
@@ -4323,13 +4342,6 @@ const docTemplate = `{
                     "description": "优先级",
                     "type": "integer"
                 },
-                "ranking": {
-                    "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_enum.Ranking"
-                },
-                "ruleAttribute": {
-                    "description": "规则属性 single_merchant/multi_merchant",
-                    "type": "string"
-                },
                 "ruleDesc": {
                     "description": "规则描述",
                     "type": "string"
@@ -4346,6 +4358,9 @@ const docTemplate = `{
                 },
                 "schemaVersion": {
                     "type": "integer"
+                },
+                "then": {
+                    "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_domain_entity.ThenAction"
                 }
             }
         },
@@ -4369,12 +4384,6 @@ const docTemplate = `{
         "github_com_lihongsheng_pay-gateway_plugin_routing_dto.RoutingRuleResponse": {
             "type": "object",
             "properties": {
-                "actions": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.RuleAction"
-                    }
-                },
                 "appNo": {
                     "type": "string"
                 },
@@ -4396,13 +4405,6 @@ const docTemplate = `{
                 "priority": {
                     "type": "integer"
                 },
-                "ranking": {
-                    "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_enum.Ranking"
-                },
-                "ruleAttribute": {
-                    "description": "single_merchant/multi_merchant",
-                    "type": "string"
-                },
                 "ruleDesc": {
                     "type": "string"
                 },
@@ -4422,6 +4424,9 @@ const docTemplate = `{
                 },
                 "schemaVersion": {
                     "type": "integer"
+                },
+                "then": {
+                    "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_domain_entity.ThenAction"
                 },
                 "updateTime": {
                     "type": "string"
@@ -4459,34 +4464,9 @@ const docTemplate = `{
                     "description": "未激活",
                     "type": "integer"
                 },
-                "multiMerchant": {
-                    "description": "多商户规则",
-                    "type": "integer"
-                },
-                "singleMerchant": {
-                    "description": "单商户规则",
-                    "type": "integer"
-                },
                 "total": {
                     "description": "规则总数",
                     "type": "integer"
-                }
-            }
-        },
-        "github_com_lihongsheng_pay-gateway_plugin_routing_dto.RuleAction": {
-            "type": "object",
-            "properties": {
-                "accountAttribute": {
-                    "description": "账号属性",
-                    "type": "string"
-                },
-                "actionType": {
-                    "description": "动作类型 select_paypal_account",
-                    "type": "string"
-                },
-                "paypalAccountNo": {
-                    "description": "PayPal 账号（单商户时指定）",
-                    "type": "string"
                 }
             }
         },
@@ -4530,22 +4510,10 @@ const docTemplate = `{
                         "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.OperatorDefinition"
                     }
                 },
-                "ruleAttributeOptions": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.AttributeOption"
-                    }
-                },
                 "ruleStatusOptions": {
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.StatusOption"
-                    }
-                },
-                "runtimeFields": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.FieldDefinition"
                     }
                 },
                 "schemaVersion": {
@@ -4563,39 +4531,6 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "value": {
-                    "type": "integer"
-                }
-            }
-        },
-        "github_com_lihongsheng_pay-gateway_plugin_routing_enum.Ranking": {
-            "type": "object",
-            "properties": {
-                "base_weights": {
-                    "type": "object",
-                    "additionalProperties": {
-                        "type": "integer",
-                        "format": "int64"
-                    }
-                },
-                "channel_mode": {
-                    "type": "string"
-                },
-                "channels": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "enable_dynamic_score": {
-                    "type": "boolean"
-                },
-                "payment_methods": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "score_expr": {
                     "type": "string"
                 }
             }

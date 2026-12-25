@@ -50,7 +50,6 @@ export function useRuleSchema() {
   const fields = computed(() => schema.value?.fields ?? []);
   const operators = computed(() => schema.value?.operators ?? []);
   const ruleStatusOptions = computed(() => schema.value?.ruleStatusOptions ?? []);
-  const ruleAttributeOptions = computed(() => schema.value?.ruleAttributeOptions ?? []);
 
   const fetchSchema = async () => {
     // 强制重新加载
@@ -67,7 +66,6 @@ export function useRuleSchema() {
     fetchSchema,
     fields,
     operators,
-    ruleStatusOptions,
-    ruleAttributeOptions
+    ruleStatusOptions
   };
 }

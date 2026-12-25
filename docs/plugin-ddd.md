@@ -39,7 +39,7 @@ pay_center 的 router 在 domain/repositories 定义业务接口，infrastructur
 
 1. 提供方在 contract 声明 Accounts.Enabled(ctx, merchant, app)，仅返回账号编号和名称。禁止输出密钥、渠道配置、数据库记录或连接句柄。
 2. 提供方在 Provide 阶段用 plugin.Provide[contract.Accounts](ctx, adapter) 注册实现。实例只属于本次初始化。该阶段只构造独立适配器，重复注册返回错误，不能解析其他插件。
-3. 全部注册完成后，宿主封闭注册表并逐一调用 InitServices。消费方用 plugin.Resolve[contract.Accounts](ctx) 获取实现，将其包装成自己 repo.AccountReader 的实现后传给 application。只在装配时解析，业务逻辑不查注册表。强依赖缺失应返回启动错误。当前账号查询是可选依赖，缺失时返回空列表并拒绝指定账号保存，多商户规则仍可使用。
+3. 全部注册完成后，宿主封闭注册表并逐一调用 InitServices。消费方用 plugin.Resolve[contract.Accounts](ctx) 获取实现，将其包装成自己 repo.AccountReader 的实现后传给 application。只在装配时解析，业务逻辑不查注册表。强依赖缺失应返回启动错误。当前账号查询是可选依赖，缺失时返回空列表并拒绝指定账号保存，自动分配账号的规则仍可使用。
 4. 新增规则按商户、应用查找，编辑时先校验原规则归属，并排除其他规则已绑定的账号。平台可指定商户，商户身份由 JWT 关联的商户记录确定。商户解析失败拒绝访问。查询无范围时返回空列表。保存时再次核验，禁止跨商户改写规则。该校验不提供并发唯一性保证，若要求并发互斥，需在数据库事务中使用唯一约束或锁。
 5. 同步读取使用窄接口，异步通知使用业务事件。避免循环调用和跨插件共享事务。若两方都需要同一能力，拆出独立契约或用事件协作。
 

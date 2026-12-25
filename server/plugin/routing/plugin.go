@@ -24,7 +24,6 @@ func (p) Version() string { return "0.1.0" }
 func (p) Models() []interface{} {
 	return []interface{}{
 		&routingModel.PayRoutingRule{},
-		&routingModel.PayRoutingRuleCondition{},
 		&routingModel.PayRoutingRuleLog{},
 		&routingModel.PayRoutingRuleOrderLog{},
 	}
@@ -75,7 +74,7 @@ func (p) RegisterRoute(private *gin.RouterGroup) {
 	private.POST("rule/status", routingApi.ToggleRoutingRuleStatus)
 
 	// 可用收单账号
-	private.GET("rule/available-accounts", routingApi.ListAvailableSingleAccounts)
+	private.GET("rule/available-accounts", routingApi.ListAvailableAccounts)
 }
 
 // InitServices 初始化路由插件服务层

@@ -12,9 +12,7 @@
           </el-descriptions-item>
           <el-descriptions-item label="商户编号">{{ detail.mchNo || '-' }}</el-descriptions-item>
           <el-descriptions-item label="应用编号">{{ detail.appNo || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="规则属性">
-            {{ getOptionLabel(ruleAttributeOptions, detail.ruleAttribute) }}
-          </el-descriptions-item>
+          <el-descriptions-item label="执行引擎">{{ detail.engine }}</el-descriptions-item>
           <el-descriptions-item label="优先级">{{ detail.priority ?? '-' }}</el-descriptions-item>
           <el-descriptions-item label="创建时间">{{ detail.createTime || '-' }}</el-descriptions-item>
           <el-descriptions-item label="规则描述">
@@ -22,40 +20,23 @@
           </el-descriptions-item>
         </el-descriptions>
 
-        <el-card header="匹配条件" class="detail-section" shadow="never">
+        <el-card header="WHEN · 匹配条件" class="detail-section" shadow="never">
           <RuleBuilder
             v-if="detail.rules && detail.rules.condition"
             :model-value="detail.rules"
-            :external-schema="detail.engine === 'legacy' ? schema : { ...schema, fields: schema?.runtimeFields || [] }"
+            :external-schema="schema"
             :disabled="true"
           />
           <el-empty v-else description="暂无条件" :image-size="70" />
         </el-card>
 
-        <el-card header="执行动作" class="detail-section" shadow="never">
-          <el-table :data="detail.actions || []" size="small">
-            <el-table-column label="动作类型" min-width="160">
-              <template #default="{ row }">
-                {{ row.actionType === 'select_paypal_account' ? '选择收单账号' : row.actionType || '-' }}
-              </template>
-            </el-table-column>
-            <el-table-column label="账号属性" min-width="150">
-              <template #default="{ row }">
-                {{ getOptionLabel(ruleAttributeOptions, row.accountAttribute || detail.ruleAttribute) }}
-              </template>
-            </el-table-column>
-            <el-table-column label="收单账号" min-width="180">
-              <template #default="{ row }">
-                {{ row.paypalAccountNo || '自动分配' }}
-              </template>
-            </el-table-column>
-          </el-table>
+        <el-card header="THEN · 执行动作" class="detail-section" shadow="never">
           <el-descriptions :column="1" border>
-            <el-descriptions-item label="规则引擎">{{ detail.engine }}</el-descriptions-item>
-            <el-descriptions-item label="支付方式">{{ detail.ranking?.payment_methods?.join('、') || '全部' }}</el-descriptions-item>
-            <el-descriptions-item label="支付渠道">{{ detail.ranking?.channel_mode === 'SPECIFY_CHANNEL' ? detail.ranking.channels.join('、') : '自动选择' }}</el-descriptions-item>
-            <el-descriptions-item label="渠道基础权重">{{ Object.entries(detail.ranking?.base_weights || {}).map(([code, weight]) => code + ' ' + weight).join('、') || '默认 0' }}</el-descriptions-item>
-            <el-descriptions-item label="评分公式">{{ detail.ranking?.enable_dynamic_score ? detail.ranking.score_expr : 'base_weight + success_rate / 100' }}</el-descriptions-item>
+            <el-descriptions-item label="收单账号">{{ detail.then?.accounts?.join('、') || '自动分配' }}</el-descriptions-item>
+            <el-descriptions-item label="支付方式">{{ detail.then?.payment_methods?.join('、') || '全部支付方式' }}</el-descriptions-item>
+            <el-descriptions-item label="支付渠道">{{ detail.then?.channel_mode === 'SPECIFY_CHANNEL' ? detail.then.channels.join('、') : '自动选择' }}</el-descriptions-item>
+            <el-descriptions-item label="渠道基础权重">{{ Object.entries(detail.then?.base_weights || {}).map(([code, weight]) => code + ' ' + weight).join('、') || '默认 0' }}</el-descriptions-item>
+            <el-descriptions-item label="评分公式">{{ detail.then?.enable_dynamic_score ? detail.then.score_expr : 'base_weight + success_rate / 100' }}</el-descriptions-item>
           </el-descriptions>
         </el-card>
       </template>
@@ -82,7 +63,7 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
     set: (val) => { if (!val) emit('close'); }
   });
 
-  const { schema, ruleStatusOptions, ruleAttributeOptions } = useRuleSchema();
+  const { schema, ruleStatusOptions } = useRuleSchema();
   const loading = ref(false);
   const detail = reactive({ ...(props.data || {}) });
 

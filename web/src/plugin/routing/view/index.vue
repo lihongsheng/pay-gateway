@@ -5,9 +5,7 @@
         v-for="item in summaryCards"
         :key="item.key"
         :xs="24"
-        :sm="12"
-        :md="6"
-        :lg="4"
+        :sm="8"
       >
         <el-card
           :body-style="{ padding: '16px 18px' }"
@@ -73,16 +71,18 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="规则属性" width="130">
+        <el-table-column label="执行动作" min-width="225" :show-overflow-tooltip="false">
           <template #default="{ row }">
-            {{ getOptionLabel(row.ruleAttribute, 'ruleAttribute') }}
+            <el-space wrap :size="4">
+              <el-tag v-for="tag in actionTags(row.then)" :key="tag" size="small" effect="plain">{{ tag }}</el-tag>
+            </el-space>
           </template>
         </el-table-column>
         <el-table-column prop="ruleDesc" label="规则描述" min-width="220" />
         <el-table-column label="执行引擎" width="142">
             <template #default="{ row }">
-              <el-tag :type="row.engine === 'legacy' ? 'info' : 'primary'" effect="plain">
-                {{ row.engine === 'legacy' ? '旧规则 · 未执行' : row.engine + ' / ' + row.engineVersion }}
+              <el-tag type="primary" effect="plain">
+                {{ row.engine + ' / ' + row.engineVersion }}
               </el-tag>
             </template>
           </el-table-column>
@@ -131,6 +131,7 @@
 </template>
 
 <script setup>
+  import { actionTags } from '../form/then-action.js';
 import ConfirmDrawer from '@/components/ConfirmDrawer.vue'
   import { computed, ref, onMounted } from 'vue';
   import { ElMessage } from 'element-plus';
@@ -163,10 +164,10 @@ import ConfirmDrawer from '@/components/ConfirmDrawer.vue'
   const detailVisible = ref(false);
   const detailData = ref(null);
 
-  const { ruleStatusOptions, ruleAttributeOptions } = useRuleSchema();
+  const { ruleStatusOptions } = useRuleSchema();
 
-  const getOptionLabel = (value, type = 'ruleStatus') => {
-    const options = type === 'ruleAttribute' ? ruleAttributeOptions.value : ruleStatusOptions.value;
+  const getOptionLabel = (value) => {
+    const options = ruleStatusOptions.value;
     return options?.find((item) => item.value === value)?.label ?? value ?? '-';
   };
 
@@ -203,22 +204,6 @@ import ConfirmDrawer from '@/components/ConfirmDrawer.vue'
       desc: '允许编辑',
       type: 'info',
       onClick: () => selectSummary('inactive', { ruleStatus: 'inactive' })
-    },
-    {
-      key: 'single',
-      label: '单商户规则',
-      value: summary.value.singleMerchant ?? 0,
-      desc: '绑定账号',
-      type: 'warning',
-      onClick: () => selectSummary('single', { ruleAttribute: 'single_merchant' })
-    },
-    {
-      key: 'multi',
-      label: '多商户规则',
-      value: summary.value.multiMerchant ?? 0,
-      desc: '自动分配',
-      type: 'danger',
-      onClick: () => selectSummary('multi', { ruleAttribute: 'multi_merchant' })
     }
   ]);
 
@@ -314,8 +299,6 @@ import ConfirmDrawer from '@/components/ConfirmDrawer.vue'
     --summary-primary: var(--el-color-primary);
     --summary-success: var(--el-color-success);
     --summary-info: var(--el-color-info);
-    --summary-warning: var(--el-color-warning);
-    --summary-danger: var(--el-color-danger);
   }
 
   .summary-card {
@@ -358,14 +341,6 @@ import ConfirmDrawer from '@/components/ConfirmDrawer.vue'
 
   .summary-card.is-info {
     --summary-color: var(--summary-info);
-  }
-
-  .summary-card.is-warning {
-    --summary-color: var(--summary-warning);
-  }
-
-  .summary-card.is-danger {
-    --summary-color: var(--summary-danger);
   }
 
   .summary-head {

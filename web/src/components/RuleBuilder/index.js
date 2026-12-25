@@ -1,5 +1,5 @@
 import { ref, onMounted } from 'vue'
-import { getRoutingSchema } from '@/views/plugin/routing/api/routing'
+import { getRoutingSchema } from '@/plugin/routing/api/routing'
 import RuleBuilder from './RuleBuilder.vue'
 
 // 导出 RuleBuilder 组件
@@ -8,7 +8,6 @@ export { RuleBuilder }
 // 全局缓存，避免重复请求
 let cachedSchema = null
 let cachedStatusOptions = null
-let cachedAttributeOptions = null
 
 /**
  * useRuleSchema - 获取路由规则 Schema（字段、操作符、状态选项等）
@@ -17,14 +16,12 @@ let cachedAttributeOptions = null
 export function useRuleSchema() {
   const schema = ref(cachedSchema || {})
   const ruleStatusOptions = ref(cachedStatusOptions || [])
-  const ruleAttributeOptions = ref(cachedAttributeOptions || [])
   const loading = ref(false)
 
   const fetchSchema = async () => {
     if (cachedSchema) {
       schema.value = cachedSchema
       ruleStatusOptions.value = cachedStatusOptions
-      ruleAttributeOptions.value = cachedAttributeOptions
       return
     }
 
@@ -47,15 +44,6 @@ export function useRuleSchema() {
       }))
       cachedStatusOptions = ruleStatusOptions.value
 
-      // 提取属性选项
-      const attrList = data.ruleAttributeOptions || []
-      ruleAttributeOptions.value = attrList.map((item) => ({
-        label: item.label,
-        value: typeof item.value === 'number'
-          ? (item.value === 1 ? 'single_merchant' : item.value === 2 ? 'multi_merchant' : String(item.value))
-          : String(item.value)
-      }))
-      cachedAttributeOptions = ruleAttributeOptions.value
     } catch (e) {
       console.error('获取规则 Schema 失败:', e)
     } finally {
@@ -69,7 +57,6 @@ export function useRuleSchema() {
     schema,
     loading,
     ruleStatusOptions,
-    ruleAttributeOptions,
     refresh: fetchSchema
   }
 }

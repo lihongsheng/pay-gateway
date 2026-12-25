@@ -37,16 +37,6 @@
         />
       </el-select>
     </el-form-item>
-    <el-form-item label="规则属性">
-      <el-select v-model="form.ruleAttribute" clearable placeholder="全部">
-        <el-option
-          v-for="item in ruleAttributeOptions"
-          :key="item.value"
-          :label="item.label"
-          :value="item.value"
-        />
-      </el-select>
-    </el-form-item>
   </SearchCard>
 </template>
 
@@ -58,14 +48,13 @@ import SearchCard from '@/components/SearchCard.vue'
 
   const emit = defineEmits(['search']);
 
-  const { ruleStatusOptions, ruleAttributeOptions } = useRuleSchema();
+  const { ruleStatusOptions } = useRuleSchema();
 
   const [form, resetFields] = useFormData({
     dateShortcut: '',
     dateRange: [],
     ruleName: '',
-    ruleStatus: '',
-    ruleAttribute: ''
+    ruleStatus: ''
   });
 
   const shortcutDays = {
@@ -99,8 +88,9 @@ import SearchCard from '@/components/SearchCard.vue'
     const where = { ...form };
     const params = buildParams();
     if (params) {
-      where.params = params;
+      Object.assign(where, params);
     }
+    delete where.dateShortcut;
     delete where.dateRange;
     emit('search', where);
   };

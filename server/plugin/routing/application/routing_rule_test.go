@@ -27,14 +27,14 @@ func TestScopedAccounts(t *testing.T) {
 	ctx := context.Background()
 	reader := &readerStub{}
 	svc := NewRoutingRuleService(reader, rulesStub{})
-	if _, err := svc.ListAvailableSingleAccounts(ctx, 1, "other", "a"); err == nil {
+	if _, err := svc.ListAvailableAccounts(ctx, 1, "other", "a"); err == nil {
 		t.Fatal("foreign rule accepted")
 	}
-	if _, err := svc.ListAvailableSingleAccounts(ctx, 0, "", "a"); err != nil || reader.calls != 0 {
+	if _, err := svc.ListAvailableAccounts(ctx, 0, "", "a"); err != nil || reader.calls != 0 {
 		t.Fatal("unscoped lookup")
 	}
 	for _, id := range []int64{0, 1} {
-		list, err := svc.ListAvailableSingleAccounts(ctx, id, "m", "a")
+		list, err := svc.ListAvailableAccounts(ctx, id, "m", "a")
 		if err != nil || len(list) != 1 || list[0].AccountNo != "allowed" {
 			t.Fatal(list, err)
 		}

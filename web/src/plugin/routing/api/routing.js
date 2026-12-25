@@ -33,6 +33,6 @@ export const updateRoutingRule = (id, data) =>
 export const toggleRoutingRuleStatus = (id, ruleStatus) =>
   request.post('/private/v1/plugin/routing/rule/status', { id, ruleStatus }).then(res => res.msg)
 
-// 获取可用的单商户收单账号列表
-export const listAvailableSingleAccounts = (params) =>
+// 获取可用的收单账号列表
+export const listAvailableAccounts = (params) =>
   request.get('/private/v1/plugin/routing/rule/available-accounts', { params }).then(res => res.data)

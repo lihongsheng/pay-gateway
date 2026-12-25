@@ -14,7 +14,7 @@
             <div class="card-title">
               <span class="section-bar"></span>
               <span>基础信息</span>
-              <em>填写规则的基本属性</em>
+              <em>优先级越高，越先匹配</em>
             </div>
           </div>
           <div class="card-body">
@@ -43,6 +43,7 @@
                 <el-form-item label="应用" prop="appNo">
                   <el-select
                     v-model="form.appNo"
+                    @change="form.then.accounts = []"
                     filterable
                     clearable
                     style="width: 100%"
@@ -71,23 +72,6 @@
                 </el-form-item>
               </el-col>
               <el-col :xs="24" :md="6">
-                <el-form-item label="规则属性" prop="ruleAttribute">
-                  <el-select
-                    v-model="form.ruleAttribute"
-                    style="width: 100%"
-                    placeholder="请选择规则属性"
-                    @change="handleAttributeChange"
-                  >
-                    <el-option
-                      v-for="item in ruleAttributeOptions"
-                      :key="item.value"
-                      :label="item.label"
-                      :value="item.value"
-                    />
-                  </el-select>
-                </el-form-item>
-              </el-col>
-              <el-col :xs="24" :md="6">
                 <el-form-item label="优先级">
                   <el-input-number
                     v-model="form.priority"
@@ -98,13 +82,13 @@
                   />
                 </el-form-item>
               </el-col>
-              <el-col :span="24">
+              <el-col :xs="24" :md="18">
                 <el-form-item label="规则描述" prop="ruleDesc">
                   <el-input
                     v-model.trim="form.ruleDesc"
                     maxlength="500"
                     show-word-limit
-                    :rows="4"
+                    :rows="2"
                     type="textarea"
                     placeholder="请输入规则描述，说明规则的用途和匹配逻辑..."
                   />
@@ -118,123 +102,113 @@
           <div class="card-head">
             <div class="card-title">
               <span class="section-bar"></span>
-              <span>规则配置</span>
-              <em>设置匹配条件与执行动作</em>
+              <span class="phase">WHEN</span><span>匹配条件</span>
+              <em>支持多层 AND / OR 组合</em>
             </div>
           </div>
           <div class="card-body rule-builder-section">
             <el-form-item label="执行引擎">
               <el-select v-model="form.engine" :disabled="!isPlatform" style="max-width: 260px">
-                <el-option v-if="form.engine === 'legacy'" label="旧规则（未接入选路）" value="legacy" disabled />
                 <el-option v-for="engine in schema?.engines || []" :key="engine.value"
                   :label="engine.label" :value="engine.value" />
               </el-select>
             </el-form-item>
-            <el-alert v-if="form.engine === 'legacy'" type="warning" :closable="false"
-              title="请由平台选择新引擎并核对条件。旧金额字段不会自动换算，保存后需重新启用。" />
-            <el-alert v-else type="info" :closable="false"
+            <el-alert type="info" :closable="false"
               title="按优先级从高到低采用首条匹配规则。人民币 100 元填 10000 分，成功率 95% 填 9500 基点。无请求时成功率未知。" />
             <div class="builder-block">
-              <div class="builder-title">
-                <span>匹配条件</span>
-                <em>支持多层嵌套的 AND/OR 条件组合</em>
-              </div>
               <RuleBuilder
                 v-model="form.rules"
-                :external-schema="builderSchema"
+                :external-schema="schema"
                 :disabled="false"
               />
             </div>
+          </div>
+        </section>
 
-            <div class="then-divider"><span>THEN</span></div>
-
-            <div class="builder-block action-block">
-              <div class="builder-title">
-                <span>执行动作</span>
-                <em>命中规则后的收单账号选择方式</em>
-              </div>
+        <section ref="thenSection" class="edit-card">
+          <div class="card-head">
+            <div class="card-title">
+              <span class="section-bar"></span>
+              <span class="phase">THEN</span><span>执行动作</span>
+              <em>各项限制同时生效，按评分从高到低选择可用账号</em>
+            </div>
+          </div>
+          <div class="card-body action-block">
               <div class="action-row">
                 <div class="action-label">收单账号</div>
-                <el-select
-                  :model-value="form.ruleAttribute === 'single_merchant' ? '指定为' : '自动分配'"
-                  disabled
-                  class="action-operator"
-                >
-                  <el-option label="指定为" value="指定为" />
-                  <el-option label="自动分配" value="自动分配" />
+                <el-select v-model="form.then.account_mode" class="action-operator" aria-label="收单账号模式"
+                  @change="form.then.accounts = []">
+                  <el-option label="自动分配" value="AUTO" />
+                  <el-option label="指定账号" value="SPECIFY" />
                 </el-select>
-                <el-select
-                  v-if="form.ruleAttribute === 'single_merchant'"
-                  v-model="form.actions[0].paypalAccountNo"
-                  filterable
-                  clearable
-                  class="action-value"
-                  placeholder="请选择单商户收单账号"
-                >
-                  <el-option
-                    v-for="account in availableAccounts"
-                    :key="account.accountNo"
-                    :label="`${account.accountNo} / ${account.accountName || account.accountEmail || account.accountNo}`"
-                    :value="account.accountNo"
-                  />
+                <el-select v-if="form.then.account_mode === 'SPECIFY'" v-model="form.then.accounts"
+                  filterable multiple clearable class="action-value" :loading="accountsLoading" :disabled="!form.appNo"
+                  :placeholder="form.appNo ? '请选择收单账号，可多选' : '请先选择应用'">
+                  <el-option v-for="account in availableAccounts" :key="account.accountNo"
+                    :label="[account.accountNo, account.accountName || account.accountEmail].filter(Boolean).join(' / ')"
+                    :value="account.accountNo" />
                 </el-select>
-                <el-input
-                  v-else
-                  model-value="按账号可用性、额度和评分自动分配"
-                  disabled
-                  class="action-value"
-                />
+                <span v-else class="action-hint">按账号可用性、额度和评分自动分配</span>
               </div>
               <div class="action-row">
                 <div class="action-label">支付方式</div>
-                <el-select v-model="form.ranking.payment_methods" multiple clearable placeholder="全部支付方式" class="action-value">
+                <el-select v-model="specifyMethods" class="action-operator" aria-label="支付方式模式"
+                  @change="form.then.payment_methods = []">
+                  <el-option label="全部支付方式" :value="false" />
+                  <el-option label="指定支付方式" :value="true" />
+                </el-select>
+                <el-select v-if="specifyMethods" v-model="form.then.payment_methods" filterable multiple clearable
+                  placeholder="请选择支付方式，可多选" class="action-value">
                   <el-option v-for="item in paymentMethods" :key="item.value" v-bind="item" />
                 </el-select>
+                <span v-else class="action-hint">允许所有可用支付方式</span>
               </div>
               <div class="action-row">
                 <div class="action-label">支付渠道</div>
-                <el-select v-model="form.ranking.channel_mode" class="action-operator">
+                <el-select v-model="form.then.channel_mode" class="action-operator" aria-label="支付渠道模式"
+                  @change="form.then.channels = []">
                   <el-option label="自动选择" value="AUTO" />
-                  <el-option label="指定渠道" value="SPECIFY_CHANNEL" />
+                  <el-option label="指定支付渠道" value="SPECIFY_CHANNEL" />
                 </el-select>
-                <el-select v-if="form.ranking.channel_mode === 'SPECIFY_CHANNEL'" v-model="form.ranking.channels"
-                  multiple clearable placeholder="选择允许的渠道" class="action-value">
+                <el-select v-if="form.then.channel_mode === 'SPECIFY_CHANNEL'" v-model="form.then.channels"
+                  filterable multiple clearable placeholder="请选择支付渠道，可多选" class="action-value">
                   <el-option v-for="item in schema?.channels" :key="item.value" v-bind="item" />
                 </el-select>
+                <span v-else class="action-hint">所有可用渠道参与评分</span>
               </div>
               <details class="weight-settings">
                 <summary>渠道基础权重（默认 0）</summary>
                 <div class="weight-grid">
                   <label v-for="item in schema?.channels" :key="item.value">
                     {{ item.label }}
-                    <el-input-number v-model="form.ranking.base_weights[item.value]" :precision="0"
+                    <el-input-number v-model="form.then.base_weights[item.value]" :precision="0"
                       :min="0" :max="10000" controls-position="right" placeholder="0" />
                   </label>
                 </div>
               </details>
               <div class="action-row">
                 <div class="action-label">自定义评分</div>
-                <el-switch v-model="form.ranking.enable_dynamic_score" />
-                <el-input v-if="form.ranking.enable_dynamic_score" v-model="form.ranking.score_expr"
+                <el-switch v-model="form.then.enable_dynamic_score" />
+                <el-input v-if="form.then.enable_dynamic_score" v-model="form.then.score_expr"
                   type="textarea" :rows="2" placeholder="clamp(base_weight + success_rate / 100, 0, 120)" />
               </div>
               <p class="score-hint">
                 默认按基础权重 + 当日成功率（百分制）降序排列。
-                <template v-if="form.ranking.enable_dynamic_score">
+                <template v-if="form.then.enable_dynamic_score">
                   可用 base_weight、success_rate（基点）、total_requests、success_requests、四则运算和 clamp(值, 下限, 上限)。
                 </template>
               </p>
-            </div>
           </div>
         </section>
       </el-form>
     </div>
 
-    </ActionDrawer>
+  </ActionDrawer>
 </template>
 
 <script setup>
-import ActionDrawer from '@/components/ActionDrawer.vue'
+  import { createThen, serializeThen, validateThen } from './then-action.js';
+  import ActionDrawer from '@/components/ActionDrawer.vue'
   import { computed, reactive, ref, onUnmounted, onMounted, watch } from 'vue';
   import { ElMessage } from 'element-plus';
   import { scrollToFirstFormError } from './user-form-data.js';
@@ -242,7 +216,7 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
     addRoutingRule,
     updateRoutingRule,
     getRoutingRule,
-    listAvailableSingleAccounts
+    listAvailableAccounts
   } from '../api/routing';
   import { mchList } from '@/plugin/mch/api/merchant';
   import { appList } from '@/plugin/payment/api/payment';
@@ -289,34 +263,25 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
     unmounted = true;
   });
 
-  const { schema, loading: schemaLoading, ruleAttributeOptions } = useRuleSchema();
+  const { schema, loading: schemaLoading } = useRuleSchema();
 
-  const defaultRanking = () => ({
-    payment_methods: [], channel_mode: 'AUTO', channels: [], base_weights: {},
-    enable_dynamic_score: false, score_expr: 'base_weight + success_rate / 100'
-  });
+  const accountsLoading = ref(false);
+  const specifyMethods = ref(false);
+  const thenSection = ref(null);
   const paymentMethods = computed(() =>
-    schema.value?.runtimeFields?.find(field => field.id === 'payment_method')?.values ?? []
+    schema.value?.fields?.find(field => field.id === 'payment_method')?.values ?? []
   );
-
-  const createAction = () => ({
-    actionType: 'select_paypal_account',
-    accountAttribute: 'multi_merchant',
-    paypalAccountNo: ''
-  });
 
   const form = reactive({
     engine: isPlatform.value ? 'expr' : 'builtin',
-    ranking: defaultRanking(),
+    then: createThen(),
     id: void 0,
     mchNo: '',
     appNo: '',
     ruleName: '',
     ruleDesc: '',
-    ruleAttribute: 'multi_merchant',
     priority: 100,
-    rules: createGroupRule(),
-    actions: [createAction()]
+    rules: createGroupRule()
   });
 
   const rules = reactive({
@@ -324,7 +289,6 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
     appNo: [{ required: true, message: '请选择应用', trigger: 'change' }],
     ruleName: [{ required: true, message: '请输入规则名称', trigger: 'blur' }],
     ruleDesc: [{ required: true, message: '请输入规则描述', trigger: 'blur' }],
-    ruleAttribute: [{ required: true, message: '请选择规则属性', trigger: 'change' }]
   });
 
   // ─── 商户/应用加载 ───────────────────────────────────────────
@@ -368,6 +332,7 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
 
   const handleMchChange = (mchNo) => {
     form.appNo = '';
+    form.then.accounts = [];
     loadAppList(mchNo);
   };
 
@@ -401,140 +366,46 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
   const loadAvailableAccounts = async () => {
     const request = ++accountRequest;
     availableAccounts.value = [];
-    if (!form.appNo || form.ruleAttribute !== 'single_merchant') return;
+    accountsLoading.value = false;
+    if (!form.appNo || form.then.account_mode !== 'SPECIFY') return;
+    accountsLoading.value = true;
     try {
-      const data = await listAvailableSingleAccounts({
+      const data = await listAvailableAccounts({
         ruleId: form.id, mchNo: form.mchNo, appNo: form.appNo
       });
       if (unmounted || request !== accountRequest) return;
       availableAccounts.value = data ?? [];
-      const selected = form.actions?.[0];
-      if (selected && !availableAccounts.value.some(a => a.accountNo === selected.paypalAccountNo)) {
-        selected.paypalAccountNo = '';
-      }
     } catch (e) {
       if (!unmounted && request === accountRequest) ElMessage.error(e.message);
+    } finally {
+      if (request === accountRequest) accountsLoading.value = false;
     }
   };
-  watch(() => [form.appNo, form.mchNo], loadAvailableAccounts);
-
-  /**
-   * 旧操作符名 → 新操作符名映射
-   */
-  const OPERATOR_MAP = {
-    eq: 'equal',
-    ne: 'not_equal',
-    gt: 'greater',
-    gte: 'greater_or_equal',
-    lt: 'less',
-    lte: 'less_or_equal',
-    contains: 'contains',
-    is_empty: 'is_null',
-    is_not_empty: 'is_not_null'
-  };
-
-  const normalizeOperator = (op) => {
-    if (!op) return 'equal';
-    return OPERATOR_MAP[op] || op;
-  };
+  watch(() => [form.appNo, form.mchNo, form.then.account_mode], loadAvailableAccounts);
 
   const assignData = (data) => {
     form.id = data.id;
-    form.engine = data.engine || 'legacy';
-    form.ranking = { ...defaultRanking(), ...data.ranking };
+    form.engine = data.engine;
+    form.then = createThen(data.then);
+    specifyMethods.value = form.then.payment_methods.length > 0;
     form.mchNo = data.mchNo ?? '';
     form.appNo = data.appNo ?? '';
     form.ruleName = data.ruleName ?? '';
     form.ruleDesc = data.ruleDesc ?? '';
-    form.ruleAttribute = data.ruleAttribute ?? 'multi_merchant';
     form.priority = data.priority ?? 100;
 
-    if (data.rules && data.rules.condition) {
-      form.rules = data.rules;
-    } else if (data.conditionGroups?.length) {
-      form.rules = convertLegacyToRuleJson(data);
-    } else {
-      form.rules = createGroupRule();
-    }
-
-    form.actions = (data.actions?.length ? data.actions : [createAction()]).map((item) => ({
-      ...createAction(),
-      ...item,
-      accountAttribute: form.ruleAttribute
-    }));
-    if (!form.actions.length) {
-      form.actions = [createAction()];
-    }
+    form.rules = data.rules ?? createGroupRule();
 
     if (form.mchNo) {
       loadAppList(form.mchNo);
     } else if (!isPlatform.value) {
       loadAppListForMch();
     }
-    handleAttributeChange();
   };
-
-  const convertLegacyToRuleJson = (data) => {
-    const groups = data.conditionGroups || [];
-    const outerLogic = data.conditionLogic || 'AND';
-
-    if (groups.length === 0) {
-      return createGroupRule();
-    }
-
-    const convertCondition = (c) => {
-      const operator = normalizeOperator(c.operator);
-      let value = c.fieldValue ?? '';
-      if ((operator === 'in' || operator === 'not_in') && typeof value === 'string' && value.includes(',')) {
-        value = value.split(',').map((v) => v.trim()).filter(Boolean);
-      }
-      return { id: c.fieldKey, operator, value };
-    };
-
-    if (groups.length === 1) {
-      const group = groups[0];
-      return {
-        condition: group.logic || outerLogic,
-        rules: (group.conditions || []).map(convertCondition)
-      };
-    }
-
-    return {
-      condition: outerLogic,
-      rules: groups.map((group) => ({
-        condition: group.logic || 'AND',
-        rules: (group.conditions || []).map(convertCondition)
-      }))
-    };
-  };
-
-  const handleAttributeChange = () => {
-    form.actions = [
-      {
-        ...createAction(),
-        accountAttribute: form.ruleAttribute,
-        paypalAccountNo:
-          form.ruleAttribute === 'single_merchant'
-            ? form.actions?.[0]?.paypalAccountNo || ''
-            : ''
-      }
-    ];
-    if (form.ruleAttribute === 'single_merchant') {
-      loadAvailableAccounts();
-    }
-  };
-
-  const builderSchema = computed(() => {
-    if (!schema.value || form.engine === 'legacy') return schema.value;
-    return { ...schema.value, fields: schema.value.runtimeFields };
-  });
 
   const validateConfig = () => {
-    if (form.engine === 'legacy') return '请先由平台选择执行引擎';
-    if (form.ranking.channel_mode === 'SPECIFY_CHANNEL' && !form.ranking.channels.length) return '请选择支付渠道';
-    if (form.ranking.enable_dynamic_score && !form.ranking.score_expr.trim()) return '请填写评分公式';
     const checkFields = (group) => group.rules.every((node) =>
-      node.condition ? checkFields(node) : builderSchema.value?.fields?.some((field) =>
+      node.condition ? checkFields(node) : schema.value?.fields?.some((field) =>
         field.id === node.id && field.operators.includes(node.operator)
       )
     );
@@ -543,9 +414,17 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
     if (errors.length > 0) {
       return errors[0];
     }
-    if (form.ruleAttribute === 'single_merchant' && !form.actions[0]?.paypalAccountNo) {
-      return '请选择单商户收单账号';
+  };
+
+  const validateActions = () => {
+    if (specifyMethods.value && !form.then.payment_methods.length) return '请选择支付方式';
+    if (form.then.account_mode === 'SPECIFY') {
+      if (accountsLoading.value) return '正在加载收单账号，请稍后保存';
+      if (form.then.accounts.some(no => !availableAccounts.value.some(a => a.accountNo === no))) {
+        return '所选收单账号不可用，请重新选择';
+      }
     }
+    return validateThen(form.then);
   };
 
   const handleSave = () => {
@@ -554,10 +433,12 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
         scrollToFirstFormError(formRef, invalidFields, '.el-drawer__body');
         return;
       }
-      const error = validateConfig();
+      const conditionError = validateConfig();
+      const error = conditionError || validateActions();
       if (error) {
         ElMessage.error(error);
-        document.querySelector('.el-drawer__body .rule-builder-section')?.scrollIntoView?.({
+        const section = conditionError ? document.querySelector('.el-drawer__body .rule-builder-section') : thenSection.value;
+        section?.scrollIntoView?.({
           behavior: 'smooth',
           block: 'center'
         });
@@ -566,22 +447,15 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
       loading.value = true;
       const payload = {
         engine: form.engine,
-        ranking: {
-          ...form.ranking,
-          channels: form.ranking.channel_mode === 'AUTO' ? [] : form.ranking.channels,
-          base_weights: Object.fromEntries(Object.entries(form.ranking.base_weights).filter(([, value]) => Number.isInteger(value))),
-          score_expr: form.ranking.enable_dynamic_score ? form.ranking.score_expr : undefined
-        },
+        then: serializeThen(form.then),
         engineVersion: schema.value.engineVersion,
         schemaVersion: schema.value.schemaVersion,
         mchNo: form.mchNo,
         appNo: form.appNo,
         ruleName: form.ruleName,
         ruleDesc: form.ruleDesc,
-        ruleAttribute: form.ruleAttribute,
         priority: form.priority,
-        rules: form.rules,
-        actions: form.actions
+        rules: form.rules
       };
       const saveOrUpdate = isUpdate.value
         ? updateRoutingRule(form.id, payload)
@@ -601,8 +475,6 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
     });
   };
 
-
-
   // 编辑模式：加载详情数据
   if (props.data?.id) {
     detailLoading.value = true;
@@ -617,8 +489,6 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
         detailLoading.value = false;
         ElMessage.error(e.message);
       });
-  } else {
-    handleAttributeChange();
   }
 </script>
 
@@ -627,8 +497,6 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
     padding: 0 4px;
     overflow-y: auto;
   }
-
-
 
   .edit-card {
     margin-bottom: 16px;
@@ -685,46 +553,15 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
     padding-top: 22px;
   }
 
-  .builder-block {
-    position: relative;
+  .phase {
+    color: var(--el-color-primary);
+    font-size: 13px;
+    letter-spacing: .06em;
   }
 
-  .builder-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 14px;
-    color: var(--el-text-color-primary);
-    font-weight: 600;
-  }
-
-  .builder-title em {
+  .action-hint {
     color: var(--el-text-color-secondary);
-    font-size: 12px;
-    font-style: normal;
-    font-weight: 400;
-  }
-
-  .then-divider {
-    display: flex;
-    align-items: center;
-    max-width: 920px;
-    margin: 28px 0 24px;
-    color: var(--el-text-color-placeholder);
-    font-size: 12px;
-    font-weight: 700;
-  }
-
-  .then-divider::before,
-  .then-divider::after {
-    flex: 1;
-    height: 1px;
-    background: var(--el-border-color-lighter);
-    content: '';
-  }
-
-  .then-divider span {
-    padding: 0 14px;
+    font-size: 13px;
   }
 
   .action-row + .action-row, .weight-settings {
@@ -738,7 +575,7 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
 
   .weight-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
     gap: 12px;
     margin-top: 12px;
   }
@@ -755,7 +592,7 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
 
   .action-row {
     display: flex;
-    max-width: 720px;
+    max-width: 100%;
     align-items: center;
     gap: 12px;
   }
@@ -766,11 +603,13 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
   }
 
   .action-operator {
-    width: 140px;
+    width: 164px;
+    flex-shrink: 0;
   }
 
   .action-value {
-    width: 320px;
+    flex: 1;
+    min-width: 0;
   }
 
   :deep(.el-form-item__label) {
@@ -779,6 +618,9 @@ import ActionDrawer from '@/components/ActionDrawer.vue'
   }
 
   @media (max-width: 768px) {
+    .card-title { flex-wrap: wrap; }
+    .card-title em { width: 100%; }
+    .action-value { flex: auto; }
     .card-head {
       align-items: flex-start;
       flex-direction: column;

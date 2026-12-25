@@ -213,8 +213,8 @@ func ToggleRoutingRuleStatus(c *gin.Context) {
 	response.OKMsg(c, "状态更新成功")
 }
 
-// ListAvailableSingleAccounts
-// @Summary   获取可用单商户收单账号
+// ListAvailableAccounts
+// @Summary   获取可用收单账号
 // @Tags      RoutingRule
 // @Security  BearerAuth
 // @Produce   json
@@ -223,7 +223,7 @@ func ToggleRoutingRuleStatus(c *gin.Context) {
 // @Param     ruleId  query  int  false  "规则ID（排除已绑定的账号）"
 // @Success   200  {object}  response.Body{data=[]dto.AvailableAccount}
 // @Router    /private/v1/plugin/routing/rule/available-accounts [get]
-func ListAvailableSingleAccounts(c *gin.Context) {
+func ListAvailableAccounts(c *gin.Context) {
 	var ruleID int64
 	if ruleIdStr := c.Query("ruleId"); ruleIdStr != "" {
 		var err error
@@ -240,7 +240,7 @@ func ListAvailableSingleAccounts(c *gin.Context) {
 	if merchant == "" {
 		merchant = c.Query("mchNo")
 	}
-	result, err := ruleService.ListAvailableSingleAccounts(c.Request.Context(), ruleID, merchant, c.Query("appNo"))
+	result, err := ruleService.ListAvailableAccounts(c.Request.Context(), ruleID, merchant, c.Query("appNo"))
 	if err != nil {
 		zap.L().Error("获取可用收单账号失败", zap.Error(err))
 		response.Fail(c, "查询失败")

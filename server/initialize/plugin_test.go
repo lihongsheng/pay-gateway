@@ -32,7 +32,7 @@ func TestPluginModels(t *testing.T) {
 	for table, owner := range map[string]string{
 		"plugin_example_notes": "example", "payment_order_outbox": "payment",
 		"risk_policies": "risk", "risk_cases": "risk",
-		"pay_routing_rule": "routing", "pay_routing_rule_condition": "routing",
+		"pay_routing_rule":     "routing",
 		"pay_routing_rule_log": "routing", "pay_routing_rule_order_log": "routing",
 	} {
 		if owners[table] != owner {

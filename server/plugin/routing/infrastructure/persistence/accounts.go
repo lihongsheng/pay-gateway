@@ -4,9 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+
 	"github.com/lihongsheng/pay-gateway/plugin/payment/contract"
+	"github.com/lihongsheng/pay-gateway/plugin/routing/domain/entity"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/dto"
-	"github.com/lihongsheng/pay-gateway/plugin/routing/enum"
 	"github.com/lihongsheng/pay-gateway/plugin/routing/repo/model"
 	"gorm.io/gorm"
 )
@@ -28,23 +29,23 @@ func (a Accounts) Available(ctx context.Context, mch, app string, except int64) 
 	if err != nil {
 		return nil, err
 	}
-	var attributes []string
-	err = a.DB.WithContext(ctx).Model(&model.PayRoutingRule{}).Where("mch_no=? AND app_no=? AND deleted_at IS NULL AND id<>? AND rule_attribute=?", mch, app, except, "single_merchant").Pluck("rule_attribute_value", &attributes).Error
+	var actions []string
+	err = a.DB.WithContext(ctx).Model(&model.PayRoutingRule{}).Where("mch_no=? AND app_no=? AND deleted_at IS NULL AND id<>?", mch, app, except).Pluck("then_action", &actions).Error
 	if err != nil {
 		return nil, err
 	}
-	return filterAccounts(accounts, attributes)
+	return filterAccounts(accounts, actions)
 }
 
-func filterAccounts(accounts []contract.Account, attributes []string) ([]dto.AvailableAccount, error) {
+func filterAccounts(accounts []contract.Account, actions []string) ([]dto.AvailableAccount, error) {
 	out := []dto.AvailableAccount{}
 	used := map[string]bool{}
-	for _, raw := range attributes {
-		var attr enum.RuleAttributeValue
-		if err := json.Unmarshal([]byte(raw), &attr); err != nil {
+	for _, raw := range actions {
+		var action entity.ThenAction
+		if err := json.Unmarshal([]byte(raw), &action); err != nil {
 			return nil, err
 		}
-		for _, n := range attr.Account {
+		for _, n := range action.Accounts {
 			used[n] = true
 		}
 	}
