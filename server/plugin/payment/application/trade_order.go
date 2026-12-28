@@ -202,6 +202,10 @@ func (t *tradeOrderService) EntityToParamResponseDetail(ctx context.Context, req
 	}
 	var res []*dto.TradeOrderDetail
 	for _, v := range req {
+		accountName := ""
+		if account := paymentAccount[v.PaymentAccountNo]; account != nil {
+			accountName = account.Name
+		}
 		tmp := &dto.TradeOrderDetail{
 			MchNo:          v.MchNo,
 			MchName:        mch[v.MchNo].MchName,
@@ -210,7 +214,7 @@ func (t *tradeOrderService) EntityToParamResponseDetail(ctx context.Context, req
 			TradeNo:        v.TradeNo,
 			OrderNo:        v.OrderNo,
 			AccountNo:      v.PaymentAccountNo,
-			AccountName:    paymentAccount[v.PaymentAccountNo].Name,
+			AccountName:    accountName,
 			PaymentMethod:  v.PaymentMethod,
 			PaymentProduct: v.PaymentProduct,
 			OutMchTradeNo:  v.OutMchTradeNo,

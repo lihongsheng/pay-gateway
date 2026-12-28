@@ -112,7 +112,10 @@ func (t *tradeRefundService) Detail(ctx context.Context, mchNO string, appNO str
 		return nil, err
 	}
 	details, err := t.ModelToParamResponse(ctx, []*model.RefundOrder{m})
-	return details[0], err
+	if err != nil {
+		return nil, err
+	}
+	return details[0], nil
 }
 
 func (t *tradeRefundService) ModelToParamResponse(ctx context.Context, req []*model.RefundOrder) ([]*admin.RefundOrderDetail, error) {
@@ -199,11 +202,13 @@ func (t *tradeRefundService) getLink(ctx context.Context, req []*model.RefundOrd
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	if len(paymentAccounts) == 0 {
-		return nil, nil, nil, errors.New("支付账户不存在")
-	}
 	for _, v := range paymentAccounts {
 		paymentAccount[v.AccountNo] = v
+	}
+	for _, no := range paymentAccountNos {
+		if paymentAccount[no] == nil {
+			return nil, nil, nil, errors.New("支付账户不存在")
+		}
 	}
 	return mch, app, paymentAccount, nil
 }

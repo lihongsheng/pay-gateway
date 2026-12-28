@@ -104,16 +104,23 @@ func (s *paymentAccountService) Save(ctx context.Context, app *dto.PaymentAccoun
 }
 
 func (s *paymentAccountService) GetByAccountNo(ctx context.Context, accNo string) (*entity.PaymentAccount, error) {
-	application, err := s.appRepo.GetByAppNoFormCache(ctx, accNo)
+	account, err := s.paymentAccountRepo.GetByAccountNoFormCache(ctx, accNo)
 	if err != nil {
 		return nil, err
+	}
+	application, err := s.appRepo.GetByAppNoFormCache(ctx, account.AppNo)
+	if err != nil {
+		return nil, err
+	}
+	if account.MchNo != application.MchNo {
+		return nil, repo.ErrNotFound
 	}
 	_, err = s.mchRepo.GetByMchNo(ctx, application.MchNo)
 	if err != nil {
 		return nil, err
 	}
 
-	return s.paymentAccountRepo.GetByAccountNoFormCache(ctx, accNo)
+	return account, nil
 }
 
 func (s *paymentAccountService) GetAccountByAppNo(ctx context.Context, appNo string) ([]*dto.PaymentAccountDetail, error) {
