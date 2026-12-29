@@ -17,12 +17,18 @@ func NewRuleSchemaService() *RuleSchemaService {
 	return &RuleSchemaService{}
 }
 
-// GetSchema 返回完整的规则 schema 定义
-func (s *RuleSchemaService) GetSchema() *dto.RuleSchema {
+// 内嵌规则定义随程序发布，解析失败时立即暴露资源错误，避免编辑器展示残缺的定义。
+func mustDecodeDefinition(raw json.RawMessage) map[string]any {
 	var definition map[string]any
-	if err := json.Unmarshal(rules.Schema(), &definition); err != nil {
+	if err := json.Unmarshal(raw, &definition); err != nil {
 		panic(err)
 	}
+	return definition
+}
+
+// GetSchema 返回完整的规则 schema 定义
+func (s *RuleSchemaService) GetSchema() *dto.RuleSchema {
+	definition := mustDecodeDefinition(rules.Schema())
 	choice := func(id, label string) dto.FieldDefinition {
 		options := rules.Choices(id)
 		values := make([]dto.OptionItem, 0, len(options))

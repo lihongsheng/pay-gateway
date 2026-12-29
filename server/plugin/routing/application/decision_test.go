@@ -77,14 +77,13 @@ func TestStoredRouteDSL(t *testing.T) {
 			map[string]any{"id": "currency", "operator": "in", "value": []string{"CNY", "EUR"}},
 			map[string]any{"id": "order_amount_minor", "operator": "not_in", "value": []int{0, 500}},
 		}}}
-		dsl, err := validateEngine(req)
-		if err != nil || dsl == "" {
+		row, err := validateEngine(req)
+		if err != nil || row.RuleDSL == "" {
 			t.Fatalf("%s: %v", engine, err)
 		}
-		if engine != "builtin" && (!strings.Contains(dsl, "Fns.In") || !strings.Contains(dsl, "Fns.NotIn")) {
-			t.Fatal(dsl)
+		if engine != "builtin" && (!strings.Contains(row.RuleDSL, "Fns.In") || !strings.Contains(row.RuleDSL, "Fns.NotIn")) {
+			t.Fatal(row.RuleDSL)
 		}
-		row := &entity.Rule{Engine: engine, EngineVersion: "v1", SchemaVersion: 1, ThenJSON: `{"mode":"SPECIFY_METHOD","payment_methods":["Wechat"]}`, RuleDSL: dsl, RuleJSON: `{"condition":"OR","rules":[{"id":"currency","operator":"in","value":["CNY","EUR"]},{"id":"order_amount_minor","operator":"not_in","value":[0,500]}]}`}
 		p, err := compileRule(row)
 		if err != nil {
 			t.Fatal(engine, err)

@@ -58,6 +58,31 @@ pay_center 的 router 在 domain/repositories 定义业务接口，infrastructur
 - 对外 HTTP 请求使用 `httptest.NewServer` 模拟商户回调，入站请求使用 `httptest.NewRequest` 与 `httptest.NewRecorder`。参考 [收银台联测](../server/integration/checkout_test.go)，用实际服务和仓储验证订单状态变化与重复支付。
 - 队列发送方使用 `queue.Publisher` 替身，验证抢占成功、消息确认和投递失败后的记录保留。离线回归不设置 MySQL 演练或消息代理连接环境变量。
 
+## 插件覆盖率
+
+CI 按插件分别检查各层的 Go 语句覆盖率。任何一层低于门槛，或者报告缺少已登记的层，检查都会失败。
+
+| 层级 | 统计目录 | 最低覆盖率 |
+| --- | --- | ---: |
+| 领域 | `domain/` 及子目录 | 95% |
+| 仓储 | `repo/`（含模型）、`infrastructure/persistence/`、收银台的 `infrastructure/themes.go` | 90% |
+| 应用服务 | `application/`、`service/` | 90% |
+
+从 `server` 目录执行以下命令可复现检查。使用与 CI 一致的依赖时，将环境变量 `GOWORK` 设为 `off`。竞态检测需要启用 CGO 并安装适用的 C 编译器。
+
+~~~sh
+go test -race -count=1 -timeout 120s -covermode=atomic -coverpkg=github.com/lihongsheng/pay-gateway/plugin/... -coverprofile=plugin.out ./plugin/...
+go run ./cmd/plugincoverage plugin.out
+go tool cover -html=plugin.out -o plugin.html
+~~~
+
+同一代码块在多个测试包中执行只计一次。报告按已执行语句数除以全部语句数计算，无法证明每个条件分支都执行过。HTTP 入口和第三方渠道适配器参加插件测试，不纳入以上三层的百分比。
+
+- 支付和退款分别断言请求是否到达渠道、订单是否更新、幂等重试是否产生重复副作用。
+- 风控和路由分别验证规则损坏、执行取消和跨商户数据，确认失败后没有放行动作或可选账号。
+- 并发领取通知的用例使用单连接 SQLite 验证条件更新。MySQL 多连接竞争需要单独在隔离库演练。
+- 新增插件时，在 [覆盖率检查工具](../server/cmd/plugincoverage/main.go) 的 `required` 中登记实际存在的层。新增目录布局时同步更新 `group` 和对应测试。
+
 ## 交付检查
 
 在 server 目录执行以下离线回归。新增插件将目录加入 TestPluginBoundaries，同时覆盖授权、缺失依赖、跨商户、事务失败和重复事件。

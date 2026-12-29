@@ -13,26 +13,29 @@ import (
 	"github.com/lihongsheng/pay-gateway/shared/rules"
 )
 
-func validateEngine(req *dto.RoutingRuleCreateRequest) (string, error) {
+// 编译和保存共用同一份条件与动作快照，确保落库内容与已校验的 DSL 一致。
+func validateEngine(req *dto.RoutingRuleCreateRequest) (*entity.Rule, error) {
 	if req.EngineVersion == "" {
 		req.EngineVersion = "v1"
 	}
 	if req.SchemaVersion == 0 {
 		req.SchemaVersion = 1
 	}
-	tree, err := json.Marshal(req.Rules)
-	if err != nil {
-		return "", err
+	tree, treeErr := json.Marshal(req.Rules)
+	then, thenErr := json.Marshal(req.Then)
+	if err := errors.Join(treeErr, thenErr); err != nil {
+		return nil, err
 	}
-	then, err := json.Marshal(req.Then)
-	if err != nil {
-		return "", err
+	row := &entity.Rule{
+		Engine: req.Engine, EngineVersion: req.EngineVersion, SchemaVersion: req.SchemaVersion,
+		RuleJSON: string(tree), ThenJSON: string(then),
 	}
-	program, err := compileRule(&entity.Rule{Engine: req.Engine, EngineVersion: req.EngineVersion, SchemaVersion: req.SchemaVersion, ThenJSON: string(then), RuleJSON: string(tree)})
+	program, err := compileRule(row)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	return program.DSL(), nil
+	row.RuleDSL = program.DSL()
+	return row, nil
 }
 
 func compileRule(row *entity.Rule) (*routeProgram, error) {
@@ -106,6 +109,15 @@ func (r *Router) Decide(ctx context.Context, q rules.RouteRequest) (rules.Decisi
 	if err != nil {
 		return fail(err)
 	}
+	// 命中和默认排序共用错误处理，保留各自的决策状态和匹配轨迹。
+	rank := func(program *routeProgram, candidates []rules.Candidate) (rules.Decision, error) {
+		accounts, scores, err := program.rank(q.Order, candidates, q.Dispatch)
+		if err != nil {
+			return fail(err)
+		}
+		d.Accounts, d.Scores = accounts, scores
+		return d, nil
+	}
 	for _, row := range rows {
 		if row == nil || row.MchNo != q.Merchant || row.AppNo != q.App {
 			return fail(errors.New("路由范围不匹配"))
@@ -142,11 +154,7 @@ func (r *Router) Decide(ctx context.Context, q rules.RouteRequest) (rules.Decisi
 		if len(matches) > 0 {
 			d.Status = rules.Hit
 			d.Action = action
-			d.Accounts, d.Scores, err = program.rank(q.Order, matches, q.Dispatch)
-			if err != nil {
-				return fail(err)
-			}
-			return d, nil
+			return rank(program, matches)
 		}
 		if unknown {
 			d.Status = rules.Unknown
@@ -157,10 +165,5 @@ func (r *Router) Decide(ctx context.Context, q rules.RouteRequest) (rules.Decisi
 			return d, errors.New("路由条件数据不完整")
 		}
 	}
-	// No rule matched. Keep the miss trace, then rank all eligible accounts with the default formula.
-	d.Accounts, d.Scores, err = (&routeProgram{}).rank(q.Order, q.Candidates, q.Dispatch)
-	if err != nil {
-		return fail(err)
-	}
-	return d, nil
+	return rank(&routeProgram{}, q.Candidates)
 }

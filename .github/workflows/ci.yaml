@@ -46,32 +46,30 @@ jobs:
     if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'release'
     name: Backend go
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        go-version: [1.22]
+    env:
+      # 只使用 go.mod 锁定的 SDK，避免依赖本机工作区中的同级仓库。
+      GOWORK: "off"
+    defaults:
+      run:
+        working-directory: server
+        shell: bash
     steps:
-      - name: Set up Go ${{ matrix.go-version }}
-        uses: actions/setup-go@v1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
         with:
-          go-version: ${{ matrix.go-version }}
-        id: go
-
-      - name: Check out branch
-        uses: actions/checkout@v2
-
-      - name: Download dependencies
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Build and test backend
         run: |
-          go get -v -t -d ./...
-          if [ -f Gopkg.toml ]; then
-              curl https://raw.githubusercontent.com/golang/dep/master/install.sh | sh
-              dep ensure
-          fi
-        working-directory: ./server
-
-      - name: Test and Build
+          go build -o "$RUNNER_TEMP/gateway" ./cmd/server
+          go test ./...
+      - name: Check plugin races and statement coverage
         run: |
-          go build -v -race
-        working-directory: ./server
+          # 跨包统计应用层测试调用到的领域逻辑和仓储实现。
+          go test -race -count=1 -timeout 120s -covermode=atomic \
+            -coverpkg=github.com/lihongsheng/pay-gateway/plugin/... \
+            -coverprofile="$RUNNER_TEMP/plugin.out" ./plugin/...
+          go run ./cmd/plugincoverage "$RUNNER_TEMP/plugin.out" | tee -a "$GITHUB_STEP_SUMMARY"
 
   devops-test:
     if: github.ref == 'refs/heads/test'

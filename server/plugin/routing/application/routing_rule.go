@@ -90,7 +90,7 @@ func (s *routingRuleService) GetByID(ctx context.Context, id int64, scope string
 
 // Create 新增路由规则
 func (s *routingRuleService) Create(ctx context.Context, req *dto.RoutingRuleCreateRequest) (string, error) {
-	dsl, err := s.validateRule(ctx, req)
+	rule, err := s.validateRule(ctx, req)
 	if err != nil {
 		return "", err
 	}
@@ -101,30 +101,8 @@ func (s *routingRuleService) Create(ctx context.Context, req *dto.RoutingRuleCre
 		return "", err
 	}
 
-	// 序列化规则 JSON
-	ruleJSON, err := json.Marshal(req.Rules)
-	if err != nil {
-		return "", errors.New("规则JSON序列化失败")
-	}
-
-	thenJSON, err := json.Marshal(req.Then)
-	if err != nil {
-		return "", errors.New("执行动作序列化失败")
-	}
-
-	rule := &entity.Rule{
-		Engine: req.Engine, EngineVersion: req.EngineVersion, SchemaVersion: req.SchemaVersion,
-		RuleNo:     ruleNo,
-		MchNo:      req.MchNo,
-		AppNo:      req.AppNo,
-		RuleName:   req.RuleName,
-		RuleDesc:   req.RuleDesc,
-		RuleStatus: enum.RuleStatusInactive, // 新建默认未激活
-		RuleJSON:   string(ruleJSON),
-		RuleDSL:    dsl,
-		ThenJSON:   string(thenJSON),
-		Priority:   req.Priority,
-	}
+	rule.RuleNo = ruleNo
+	rule.RuleStatus = enum.RuleStatusInactive
 
 	if err := s.ruleRepo.Create(ctx, rule); err != nil {
 		return "", err
@@ -148,31 +126,16 @@ func (s *routingRuleService) Update(ctx context.Context, req *dto.RoutingRuleCre
 		return "", err
 	}
 
-	dsl, err := s.validateRule(ctx, req)
+	rule, err := s.validateRule(ctx, req)
 	if err != nil {
 		return "", err
 	}
 
-	// 序列化规则 JSON
-	ruleJSON, err := json.Marshal(req.Rules)
-	if err != nil {
-		return "", errors.New("规则JSON序列化失败")
-	}
-
-	thenJSON, err := json.Marshal(req.Then)
-	if err != nil {
-		return "", errors.New("执行动作序列化失败")
-	}
-
-	existing.Engine, existing.EngineVersion, existing.SchemaVersion = req.Engine, req.EngineVersion, req.SchemaVersion
-	existing.MchNo = req.MchNo
-	existing.AppNo = req.AppNo
-	existing.RuleName = req.RuleName
-	existing.RuleDesc = req.RuleDesc
-	existing.RuleJSON = string(ruleJSON)
-	existing.RuleDSL = dsl
-	existing.ThenJSON = string(thenJSON)
-	existing.Priority = req.Priority
+	// 保留已有编号、状态和审计字段，只替换本次校验通过的可编辑内容。
+	existing.Engine, existing.EngineVersion, existing.SchemaVersion = rule.Engine, rule.EngineVersion, rule.SchemaVersion
+	existing.AppNo, existing.RuleName, existing.RuleDesc = rule.AppNo, rule.RuleName, rule.RuleDesc
+	existing.RuleJSON, existing.RuleDSL, existing.ThenJSON = rule.RuleJSON, rule.RuleDSL, rule.ThenJSON
+	existing.Priority = rule.Priority
 
 	if err := s.ruleRepo.Update(ctx, existing); err != nil {
 		return "", err
@@ -232,36 +195,38 @@ func (s *routingRuleService) ListAvailableAccounts(ctx context.Context, ruleID i
 }
 
 // validateRule 校验规则
-func (s *routingRuleService) validateRule(ctx context.Context, req *dto.RoutingRuleCreateRequest) (string, error) {
+func (s *routingRuleService) validateRule(ctx context.Context, req *dto.RoutingRuleCreateRequest) (*entity.Rule, error) {
 	if req.MchNo == "" {
-		return "", errors.New("请选择商户")
+		return nil, errors.New("请选择商户")
 	}
 	if req.AppNo == "" {
-		return "", errors.New("请选择应用")
+		return nil, errors.New("请选择应用")
 	}
 	if req.RuleName == "" {
-		return "", errors.New("规则名称不能为空")
+		return nil, errors.New("规则名称不能为空")
 	}
 
 	// 校验规则 JSON 结构
 	if req.Engine == "" {
 		if req.ID > 0 {
-			return "", errors.New("编辑规则时请明确选择引擎")
+			return nil, errors.New("编辑规则时请明确选择引擎")
 		}
 		req.Engine = "builtin"
 	}
 	if req.Rules == nil {
-		return "", errors.New("请填写规则条件")
+		return nil, errors.New("请填写规则条件")
 	}
 
-	dsl, err := validateEngine(req)
+	rule, err := validateEngine(req)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if err = s.checkAccounts(ctx, req.MchNo, req.AppNo, req.ID, req.Then.Accounts); err != nil {
-		return "", err
+		return nil, err
 	}
-	return dsl, nil
+	rule.MchNo, rule.AppNo = req.MchNo, req.AppNo
+	rule.RuleName, rule.RuleDesc, rule.Priority = req.RuleName, req.RuleDesc, req.Priority
+	return rule, nil
 }
 
 func (s *routingRuleService) checkAccounts(ctx context.Context, merchant, app string, id int64, selected []string) error {

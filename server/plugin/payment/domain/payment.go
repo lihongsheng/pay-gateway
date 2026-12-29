@@ -288,10 +288,7 @@ func (s *paymentService) invokeChannelPayment(ctx context.Context, req *public.P
 	if err != nil {
 		return nil, err
 	}
-	payReq, err := s.buildChannelPayOrder(req, appInfo, account, tradeNo, selfCallback)
-	if err != nil {
-		return nil, err
-	}
+	payReq := buildChannelPayOrder(req, tradeNo, selfCallback)
 	log.WithCtx(ctx).Info("支付请求", zap.Any("payReq", payReq))
 	return payDri.Pay(ctx, payReq)
 }
@@ -369,7 +366,9 @@ func buildModel(req *public.PaymentOrder, appInfo *model.Application, account *e
 	}
 	return result
 }
-func (s *paymentService) buildChannelPayOrder(req *public.PaymentOrder, appInfo *model.Application, account *entity.PaymentAccount, tradeNo string, selfCallback string) (*dto.PayOrder, error) {
+
+// buildChannelPayOrder 只映射已校验的订单字段，渠道订单号使用网关交易号。
+func buildChannelPayOrder(req *public.PaymentOrder, tradeNo string, selfCallback string) *dto.PayOrder {
 	request := &dto.PayOrder{
 		Order: dto.Order{
 			OrderNo: tradeNo,
@@ -393,14 +392,13 @@ func (s *paymentService) buildChannelPayOrder(req *public.PaymentOrder, appInfo 
 		},
 		RedirectUrl:    req.RedirectUrl,
 		TimeExpire:     req.TimeExpire,
-		NotifyUrl:      "",
+		NotifyUrl:      selfCallback,
 		PassBackParams: req.PassBackParams,
 		SettleInfo:     nil,
 		SceneInfo:      nil,
 		RiskFund:       nil,
 		AlipayExtra:    nil,
 	}
-	request.NotifyUrl = selfCallback
 	if req.Order.Goods != nil {
 		for _, v := range req.Order.Goods {
 			request.Order.Goods = append(request.Order.Goods, dto.Goods{
@@ -427,7 +425,7 @@ func (s *paymentService) buildChannelPayOrder(req *public.PaymentOrder, appInfo 
 			}
 		}
 	}
-	return request, nil
+	return request
 }
 func (s *paymentService) getPaymentLockKey(orderNo, appNo string) string {
 	return fmt.Sprintf(enum.CacheLockPayment, orderNo, appNo)

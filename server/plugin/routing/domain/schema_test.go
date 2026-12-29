@@ -7,6 +7,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// 使用独立的损坏资源，不修改共享引擎内嵌的规则定义。
+func TestMalformedEditorDefinition(t *testing.T) {
+	require.Panics(t, func() { mustDecodeDefinition([]byte("{")) })
+}
+
 func TestEditorFieldsAndOperators(t *testing.T) {
 	s := NewRuleSchemaService().GetSchema()
 	require.Equal(t, entity.DefaultChannelWeight, s.DefaultChannelWeight)
