@@ -56,7 +56,7 @@ func TestOrderPhase1(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	id := fmt.Sprint(time.Now().UnixNano())
 	order := func(mch string) *entity.PaymentOrder {
-		return &entity.PaymentOrder{MchNo: mch, AppNo: "app", OrderNo: id, TradeNo: mch + id, Currency: "CNY", PaymentAmount: 100, CreatedAt: now, PaymentOrderProducts: []entity.Product{{ProductName: mch, Quantity: 1}}}
+		return &entity.PaymentOrder{Status: payment.Status_Created, MchNo: mch, AppNo: "app", OrderNo: id, TradeNo: mch + id, Currency: "CNY", PaymentAmount: 100, CreatedAt: now, PaymentOrderProducts: []entity.Product{{ProductName: mch, Quantity: 1}}}
 	}
 	var wg sync.WaitGroup
 	winners := make(chan *entity.PaymentOrder, 12)
@@ -65,7 +65,7 @@ func TestOrderPhase1(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			o := order("one")
-			if p.Reserve(ctx, o) == nil {
+			if p.Save(ctx, o) == nil && p.Reserve(ctx, o) == nil {
 				winners <- o
 			}
 		}()
@@ -83,7 +83,9 @@ func TestOrderPhase1(t *testing.T) {
 	if !errors.Is(p.UpdateStatus(ctx, &bad, payment.Status_Pending, map[string]interface{}{"status": payment.Status_Success}), ErrOrderChanged) {
 		t.Fatal("foreign update")
 	}
-	must(p.Reserve(ctx, order("two")))
+	other := order("two")
+	must(p.Save(ctx, other))
+	must(p.Reserve(ctx, other))
 	got, err := p.GetModel(ctx, public.QueryPaymentRequest{MchNo: o.MchNo, AppNo: o.AppNo, OrderNo: id}, nil)
 	must(err)
 	if got == nil || len(got.PaymentOrderProducts) != 1 || got.PaymentOrderProducts[0].ProductName != "one" {
@@ -124,12 +126,14 @@ func TestOrderPhase1(t *testing.T) {
 	must(db.Model(&model.OrderOutbox{}).Where("available_at > ?", now).Update("available_at", now).Error)
 	sink.fail = false
 	must(Dispatch(ctx, db, sink, "pay", "refund"))
-	if sink.count != 4 {
-		t.Fatalf("expected 4 outbox records, got %d", sink.count)
+	// 两笔支付各有建单、占单事件，另有支付和退款成功事件。
+	if sink.count != 6 {
+		t.Fatalf("expected 6 outbox records, got %d", sink.count)
 	}
 	second := order("one")
 	second.OrderNo += "2"
 	second.TradeNo += "2"
+	must(p.Save(ctx, second))
 	must(p.Reserve(ctx, second))
 	q := &dto.SearchRequest{UseCursor: true, PageSize: 1, MchNo: "one", StartTime: now, EndTime: now.Add(time.Second)}
 	page, e := p.SearchModel(ctx, q)

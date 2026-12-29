@@ -246,12 +246,16 @@ func (p *paymentOrderRepoImpl) GetOrderWithCache(ctx context.Context, req public
 	return r, nil
 }
 
-// Save 仅创建收银台订单，实际支付前还需要通过 Reserve 取得调用渠道的处理权。
+// Save 创建初始支付单，实际支付前还需要通过 Reserve 取得调用渠道的处理权。
 func (p *paymentOrderRepoImpl) Save(ctx context.Context, order *entity.PaymentOrder) error {
 	if order.ID != 0 {
 		return ErrOrderChanged
 	}
-	return p.insert(ctx, order)
+	err := p.insert(ctx, order)
+	if IsOrderConflict(err) {
+		return repo.ErrOrderChanged
+	}
+	return err
 }
 func (p *paymentOrderRepoImpl) insert(ctx context.Context, order *entity.PaymentOrder) error {
 	if order.MchNo == "" || order.AppNo == "" || order.OrderNo == "" {
@@ -283,15 +287,10 @@ func (p *paymentOrderRepoImpl) invalidate(ctx context.Context, o *entity.Payment
 	}
 }
 
-// Reserve 通过唯一键竞争新订单的处理权。已有订单则用旧状态做条件更新，成功后才能调用渠道。
+// Reserve 用主键和旧状态竞争渠道调用权，禁止在占单时隐式建单。
 func (p *paymentOrderRepoImpl) Reserve(ctx context.Context, o *entity.PaymentOrder) error {
-	if o.ID == 0 {
-		o.Status = payment.Status_Pending
-		err := p.insert(ctx, o)
-		if IsOrderConflict(err) {
-			return repo.ErrOrderChanged
-		}
-		return err
+	if o == nil || o.ID == 0 {
+		return repo.ErrOrderChanged
 	}
 	if o.Status != payment.Status_Created && o.Status != payment.Status_TempFailed {
 		return ErrOrderChanged

@@ -386,11 +386,15 @@ func (s *paymentService) Payment(ctx context.Context, req *public.PaymentOrder, 
 	if req.AccountNo == "" && appInfo.MultiChannel == enum2.MultiChannel_Enable {
 		return nil, errors.NewError(errors.ErrPayChannelNotSupport, "多渠道模式下请指定支付渠道")
 	}
-	result, _, err := s.domain.PaymentService.Payment(ctx, nil, req, appInfo, func(account *entity.PaymentAccount) (string, error) {
+	payOrder, err := preparePaymentOrder(ctx, s.paymentOrderRepo, req)
+	if err != nil {
+		return nil, err
+	}
+	result, _, err := s.domain.PaymentService.Payment(ctx, payOrder, req, appInfo, func(account *entity.PaymentAccount) (string, error) {
 		return getSelfCallbackUrl(appInfo, account, req.Order.OrderNo, enum2.PaymentNotify, s.config)
 	})
 	if err != nil {
-		l.Error("GetUserOpenID", zap.Error(err), zap.Any("req", req))
+		l.Error("Payment", zap.Error(err), zap.String("order_no", req.Order.OrderNo))
 		return nil, err
 	}
 	return result, nil

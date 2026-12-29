@@ -127,7 +127,7 @@ func TestReserveOrderTransaction(t *testing.T) {
 	}
 }
 
-func TestReserveMySQLErrors(t *testing.T) {
+func TestSaveMySQLErrors(t *testing.T) {
 	for _, code := range []uint16{1062, 1213} {
 		t.Run(fmt.Sprint(code), func(t *testing.T) {
 			db, sql := testkit.MySQL(t)
@@ -136,7 +136,9 @@ func TestReserveMySQLErrors(t *testing.T) {
 			sql.ExpectExec("INSERT INTO .payment_order.").WillReturnError(cause)
 			sql.ExpectRollback()
 			order := &entity.PaymentOrder{MchNo: "m", AppNo: "a", OrderNo: "o", TradeNo: "tr"}
-			err := NewPaymentOrderRepo(db, nil).Reserve(t.Context(), order)
+			orders := NewPaymentOrderRepo(db, nil)
+			require.ErrorIs(t, orders.Reserve(t.Context(), order), repo.ErrOrderChanged)
+			err := orders.Save(t.Context(), order)
 			if code == 1062 {
 				require.ErrorIs(t, err, repo.ErrOrderChanged)
 			} else {

@@ -83,7 +83,8 @@ func TestWalletAuthorizationAndFailedChannel(t *testing.T) {
 	publisher := &limitPublisher{}
 	adapters := map[channel.Channel]repo.AggregateUser{}
 	pay := &publicPayments{err: context.Canceled}
-	svc := NewAggregateService(appLookup{merchant: "m"}, nil, accounts, adapters, publisher, pay, accounts, cfg)
+	orders := &walletOrders{}
+	svc := NewAggregateService(appLookup{merchant: "m"}, orders, accounts, adapters, publisher, pay, accounts, cfg)
 	token := func(app string) string {
 		v, err := genAggregateToken(dto.AggregateToken{AppNo: app}, cfg.Plugin.PaymentConfig)
 		require.NoError(t, err)
@@ -120,6 +121,8 @@ func TestWalletAuthorizationAndFailedChannel(t *testing.T) {
 	require.True(t, publisher.limit.UserLimit)
 	req.Token = auth.Token
 	_, err = svc.Payment(ctx, req, "")
+	require.Equal(t, 1, orders.saves)
+	require.NotZero(t, orders.row.ID)
 	require.ErrorIs(t, err, context.Canceled)
 	_, err = svc.Query(ctx, req.Token, "order")
 	require.ErrorIs(t, err, context.Canceled)

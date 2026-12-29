@@ -15,7 +15,7 @@ func TestPaymentDriverUnavailableAfterReservation(t *testing.T) {
 	orders := &paymentStore{}
 	deps := Dependencies{PaymentAccountRepo: accountPort{account: testAccount()}, Channels: channelPort{err: context.Canceled}, Risk: testGate{action: "approved"}, PaymentOrderRepo: orders}
 	svc := NewPaymentService(deps, accountPort{account: testAccount()})
-	_, order, err := svc.Payment(t.Context(), nil, paymentRequest(), testApp(), callbackURL)
+	_, order, err := svc.Payment(t.Context(), createdOrder(), paymentRequest(), testApp(), callbackURL)
 	require.ErrorIs(t, err, context.Canceled)
 	require.True(t, order.IsPending())
 	require.Zero(t, orders.updates)

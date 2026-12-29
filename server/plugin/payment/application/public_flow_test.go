@@ -94,7 +94,8 @@ func TestPublicPaymentAndRefundScope(t *testing.T) {
 			pay := &publicPayments{err: tc.failure}
 			ref := &publicRefunds{err: tc.failure}
 			group := &domain.ServiceGroup{PaymentService: pay, RefundService: ref}
-			p := paymentService{domain: group, config: walletConfig().Plugin.PaymentConfig}
+			orders := &walletOrders{}
+			p := paymentService{domain: group, paymentOrderRepo: orders, config: walletConfig().Plugin.PaymentConfig}
 			r := refundService{domain: group}
 			check := func(err error) {
 				t.Helper()
@@ -107,6 +108,13 @@ func TestPublicPaymentAndRefundScope(t *testing.T) {
 			q := validOrder(tc.app)
 			result, err := p.Payment(ctx, q, "req")
 			check(err)
+			if tc.app == "app" {
+				require.Equal(t, 1, orders.saves)
+				require.NotZero(t, orders.row.ID)
+				require.Equal(t, "m", orders.row.MchNo)
+			} else {
+				require.Zero(t, orders.saves)
+			}
 			query := &public.QueryPaymentRequest{AppNo: tc.app, OrderNo: "o"}
 			check(p.Close(ctx, query))
 			detail, err := p.Query(ctx, query)

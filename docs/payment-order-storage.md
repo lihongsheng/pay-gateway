@@ -6,6 +6,8 @@
 
 ### 第一阶段上线说明
 
+- 直连和聚合支付由应用层按商户号、应用号、商户订单号查单，仅在明确查无记录时创建 `Created` 订单。并发建单遇到唯一键冲突后重读原单。收银台支付凭令牌加载已创建的订单，缺单直接返回错误。
+- 领域层只接受有主键的订单，核对交易要素和状态后执行风控与选路。风控拒绝或选路失败时保留原状态。只有 `Created` 或 `TempFailed` 订单可以通过条件更新切换到 `Pending`，更新成功的请求才可调用渠道。首次建单与占单分别产生状态事件。
 - 安装及已安装服务启动时，支付插件在 AutoMigrate 后调用 [EnsureOrderIndexes](../server/plugin/payment/infrastructure/persistence/migrate.go)，按 [001_order_indexes.sql](../server/plugin/payment/infrastructure/persistence/001_order_indexes.sql) 补齐索引。以代码为准，实际退款号采用 `uk_ro_refund` 唯一索引，另为消费记录建立 `uk_payment_event(event_id,event_type,consumer)`。MySQL 8.0.16 及以上支持本次使用的 CHECK 约束。建议使用已验证的 8.0.46。
 - 升级前核查支付和退款业务键、消费记录三列组合的重复值及空业务键。生产大表先在副本演练，预建同名同定义索引与约束，单实例先升级，禁止旧版写路径与新版并行下单。冲突会阻止启动，MySQL 已完成的 DDL 会保留；人工核对后重启即可续跑。不要直接删除冲突订单。
 - 订单列表保留原页码模式。需要按时间倒序游标翻页时，首屏传 `use_cursor=true`，后续保持原筛选范围，并将上页最后一条的 `created_at` 和字符串 `id` 分别传给 `before_time`、`before_id`。兼容原接口的结束时间闭区间。

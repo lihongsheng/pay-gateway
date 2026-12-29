@@ -256,7 +256,7 @@ func (p) InitServices(ctx plugin.InitContext) error {
 	if !ok {
 		return fmt.Errorf("risk gate unavailable")
 	}
-	domainService := domain.NewServiceGroup(domain.Dependencies{Risk: risk, Policy: policy, PaymentOrderRepo: svcApp.PaymentOrderRepo, PaymentAccountRepo: svcApp.PaymentAccountRepo, RefundRepo: svcApp.RefundRepo, RouterRepo: svcApp.RouterRepo, Channels: svcApp.Channels, Config: svcApp.Config, Test: ctx.Config.Env.IsTest()})
+	domainService := domain.NewServiceGroup(domain.Dependencies{Risk: risk, Policy: policy, PaymentOrderRepo: svcApp.PaymentOrderRepo, PaymentAccountRepo: svcApp.PaymentAccountRepo, RefundRepo: svcApp.RefundRepo, RouterRepo: svcApp.RouterRepo, Channels: svcApp.Channels, Config: svcApp.Config})
 	enter.Init(svcApp, domainService, ctx.Config)
 	// 填充注册阶段发布的同一个收银台对象，使已解析该契约的插件也能使用装配好的服务。
 	port, _ := plugin.Resolve[contract.Checkout](ctx)

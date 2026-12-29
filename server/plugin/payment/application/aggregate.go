@@ -201,12 +201,6 @@ func (a *aggregateService) GetRedirectUrl(ctx context.Context, req *public.Aggre
 	if err := req.Validate(); err != nil {
 		return "", err
 	}
-	if a.config.Env.IsTest() && req.FilterAccountNo == "" && req.OrderNo == "T1772159917" {
-		req.FilterAccountNo = "P4966c7e946c00,P6b5e44d8e7c00"
-	}
-	if a.config.Env.IsTest() && req.FilterAccountNo == "" && req.OrderNo == "T17721599111" {
-		req.FilterAccountNo = "P4966c7e946c00"
-	}
 	var appInfo *model.Application
 	var amount *public.Amount
 	var err error
@@ -305,7 +299,11 @@ func (a *aggregateService) Payment(ctx context.Context, req *public.AggregateOrd
 		l.Error("AggregatePayment", zap.Error(err))
 		return nil, err
 	}
-	r, _, err := a.domainPayment.Payment(ctx, nil, order, appInfo, func(account *entity.PaymentAccount) (string, error) {
+	payOrder, err := preparePaymentOrder(ctx, a.orders, order)
+	if err != nil {
+		return nil, err
+	}
+	r, _, err := a.domainPayment.Payment(ctx, payOrder, order, appInfo, func(account *entity.PaymentAccount) (string, error) {
 		return getSelfCallbackUrl(appInfo, account, order.Order.OrderNo, notify, a.config.Plugin.PaymentConfig)
 	})
 	if err != nil {

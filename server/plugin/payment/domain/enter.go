@@ -15,7 +15,6 @@ type Dependencies struct {
 	RouterRepo         repo.RouterRepo
 	Config             config.Config
 	Channels           repo.Channels
-	Test               bool
 }
 type ServiceGroup struct {
 	PaymentService

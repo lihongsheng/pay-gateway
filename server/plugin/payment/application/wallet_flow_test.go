@@ -40,6 +40,7 @@ func (s *walletOrders) Save(_ context.Context, o *entity.PaymentOrder) error {
 	if s.winner != nil {
 		return repo.ErrOrderChanged
 	}
+	o.ID = 1
 	s.row = o
 	return nil
 }
@@ -188,6 +189,7 @@ func TestAggregateWalletBoundary(t *testing.T) {
 	accounts := &walletAccounts{app: "a"}
 	pay := &walletPayments{}
 	orders := &walletOrders{row: &entity.PaymentOrder{
+		ID:      1,
 		OrderNo: "order", AppNo: "a", MchNo: "m", Country: "CN", Currency: "CNY", PaymentAmount: 500,
 		TimeExpire: time.Now().Unix() + 600, Status: payment.Status_Created,
 	}}

@@ -191,7 +191,9 @@ func TestPaymentPreflightStopsBeforeReservation(t *testing.T) {
 				req.Order.Subject = ""
 			}
 			svc := NewPaymentService(Dependencies{Risk: tc.gate, PaymentOrderRepo: store}, router)
-			_, _, err := svc.Payment(t.Context(), nil, req, testApp(), callback)
+			order := createdOrder()
+			order.OrderSubject = req.Order.Subject
+			_, _, err := svc.Payment(t.Context(), order, req, testApp(), callback)
 			require.ErrorContains(t, err, tc.want)
 			require.Zero(t, store.reservations)
 		})

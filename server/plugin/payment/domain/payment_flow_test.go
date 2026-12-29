@@ -18,6 +18,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func createdOrder() *entity.PaymentOrder {
+	o := pendingOrder()
+	o.ID = 1
+	o.OrderSubject = "book"
+	o.TimeExpire = time.Now().Add(time.Hour).Unix()
+	o.Status = payment.Status_Created
+	o.PaymentAccountNo = ""
+	o.Retry = enum.MaxRetryPaymentDefault
+	return o
+}
+
 func paymentRequest() *public.PaymentOrder {
 	return &public.PaymentOrder{
 		MchNo: "merchant", AppNo: "app", PaymentMethod: payment.Payment_Wechat, PaymentProduct: payment.PaymentProduct_JSAPI,
@@ -62,14 +73,12 @@ func TestPaymentChannelOutcomes(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			store := &paymentStore{updateErr: tc.writeErr}
 			d := &paymentDriver{response: tc.response, err: tc.driverErr}
+			store.order = createdOrder()
 			if tc.retry != 0 {
-				store.order = pendingOrder()
 				store.order.Status = payment.Status_TempFailed
-				store.order.OrderSubject = "book"
-				store.order.TimeExpire = time.Now().Add(time.Hour).Unix()
 				store.order.Retry = tc.retry
 			}
-			resp, order, err := makePayment(store, d).Payment(t.Context(), nil, paymentRequest(), testApp(), callbackURL)
+			resp, order, err := makePayment(store, d).Payment(t.Context(), store.order, paymentRequest(), testApp(), callbackURL)
 			if tc.message != "" {
 				require.ErrorContains(t, err, tc.message)
 				require.Nil(t, resp)
@@ -115,7 +124,7 @@ func TestPaymentReservationConflict(t *testing.T) {
 				s.winner = &model.PaymentOrder{OrderNo: "order", TradeNo: "winner", PaymentAmount: tc.amount, Currency: "CNY"}
 			}
 			d := &paymentDriver{}
-			res, _, err := makePayment(s, d).Payment(t.Context(), nil, paymentRequest(), testApp(), callbackURL)
+			res, _, err := makePayment(s, d).Payment(t.Context(), createdOrder(), paymentRequest(), testApp(), callbackURL)
 			require.Nil(t, d.request)
 			if tc.reuse {
 				require.NoError(t, err)
@@ -132,6 +141,7 @@ func TestPaymentReservationConflict(t *testing.T) {
 func TestPaymentReplayAndValidation(t *testing.T) {
 	svc := NewPaymentService(Dependencies{}, nil)
 	order := pendingOrder()
+	order.ID = 1
 	res, _, err := svc.Payment(t.Context(), order, paymentRequest(), testApp(), nil)
 	require.NoError(t, err)
 	require.Equal(t, "trade", res.TradeNo)
@@ -146,8 +156,10 @@ func TestPaymentReplayAndValidation(t *testing.T) {
 		_, _, err := svc.Payment(t.Context(), order, q, testApp(), nil)
 		require.Error(t, err)
 	}
-	_, _, err = makePayment(&paymentStore{readErr: context.Canceled}, nil).Payment(t.Context(), nil, paymentRequest(), testApp(), nil)
-	require.ErrorIs(t, err, context.Canceled)
+	for _, missing := range []*entity.PaymentOrder{nil, {}} {
+		_, _, err = svc.Payment(t.Context(), missing, paymentRequest(), testApp(), nil)
+		require.ErrorContains(t, err, "订单不存在")
+	}
 }
 
 // 仅在渠道关单成功后更新本地状态，并用原状态限制更新范围。

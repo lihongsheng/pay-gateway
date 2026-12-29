@@ -6,7 +6,6 @@ import (
 
 	"github.com/lihongsheng/pay-gateway/plugin/payment/dto"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/dto/public"
-	"github.com/lihongsheng/pay-gateway/plugin/payment/enum"
 	sdkdto "github.com/lihongsheng/payment-sdk/driver/dto"
 	"github.com/lihongsheng/payment-sdk/enum/channel"
 	"github.com/lihongsheng/payment-sdk/enum/payment"
@@ -29,36 +28,6 @@ func TestAccountLimitTruthTable(t *testing.T) {
 	} {
 		got := (&RequestLimitRule{}).Match(&dto.RuleConditions{AccountNO: "acct", FilterAccountNO: tc.excluded, MaxLimit: tc.max, RequestSuccess: tc.success})
 		require.Equal(t, tc.allow, got, "%+v", tc)
-	}
-}
-
-// 仅测试模式下的指定模拟账号触发限制。其他组合必须正常调用驱动，尤其不能影响生产环境。
-func TestPaymentLimitSimulationIsScoped(t *testing.T) {
-	const simulated = "P6b5e44d8e7c00"
-	for _, tc := range []struct {
-		test    bool
-		account string
-		limited bool
-	}{
-		{true, simulated, true}, {false, simulated, false}, {true, "ordinary", false}, {false, "ordinary", false},
-	} {
-		store := &paymentStore{}
-		driver := &paymentDriver{response: &sdkdto.PayResponse{Status: payment.Status_Pending}}
-		account := testAccount()
-		account.AccountNo = tc.account
-		port := accountPort{account: account}
-		svc := NewPaymentService(Dependencies{Test: tc.test, Risk: testGate{action: "approved"}, PaymentOrderRepo: store, PaymentAccountRepo: port, Channels: channelPort{pay: driver}}, port)
-		_, order, err := svc.Payment(t.Context(), nil, paymentRequest(), testApp(), callbackURL)
-		if tc.limited {
-			require.ErrorContains(t, err, "正在重试")
-			require.Nil(t, driver.request)
-			require.Equal(t, payment.Status_TempFailed, order.Status)
-			require.EqualValues(t, enum.MaxRetryPaymentDefault+1, order.Retry)
-		} else {
-			require.NoError(t, err)
-			require.NotNil(t, driver.request)
-			require.Equal(t, payment.Status_Pending, order.Status)
-		}
 	}
 }
 

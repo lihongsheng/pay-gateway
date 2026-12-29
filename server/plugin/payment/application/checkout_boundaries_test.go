@@ -156,8 +156,8 @@ func TestAggregateTokenContentsAndRedirectErrors(t *testing.T) {
 	require.ErrorContains(t, err, "回调地址")
 }
 
-// 现有测试环境的排除账号配置不得进入生产环境，也不能覆盖调用方传入的排除列表。
-func TestAggregateTestFilterScope(t *testing.T) {
+// 聚合支付只排除调用方指定的账号，测试环境和生产环境遵循相同规则。
+func TestAggregateExplicitAccountFilter(t *testing.T) {
 	cfg := walletConfig()
 	token, err := genAggregateToken(dto.AggregateToken{AppNo: "a"}, cfg.Plugin.PaymentConfig)
 	require.NoError(t, err)
@@ -167,10 +167,10 @@ func TestAggregateTestFilterScope(t *testing.T) {
 		no, filter string
 		want       []string
 	}{
-		{config.EnvTest, "T1772159917", "", []string{"P4966c7e946c00", "P6b5e44d8e7c00"}},
-		{config.EnvTest, "T17721599111", "", []string{"P4966c7e946c00"}},
-		{config.EnvTest, "T1772159917", "manual", []string{"manual"}},
-		{config.EnvProd, "T1772159917", "", nil},
+		{config.EnvTest, "order-a", "", nil},
+		{config.EnvTest, "order-b", "first,second", []string{"first", "second"}},
+		{config.EnvProd, "order-a", "manual", []string{"manual"}},
+		{config.EnvProd, "order-b", "", nil},
 	} {
 		cfg.Env = tc.env
 		accounts := &walletAccounts{app: "a"}
@@ -178,6 +178,7 @@ func TestAggregateTestFilterScope(t *testing.T) {
 		q := &public.AggregateRedirectUrlRequest{Token: token, OrderNo: tc.no, FilterAccountNo: tc.filter, PaymentMethod: payment.Payment_Wechat, PaymentProduct: payment.PaymentProduct_JSAPI}
 		_, err := svc.GetRedirectUrl(t.Context(), q, "/wallet")
 		require.NoError(t, err)
+		require.Equal(t, tc.filter, q.FilterAccountNo)
 		require.Equal(t, tc.want, accounts.opts.Excluded)
 	}
 }

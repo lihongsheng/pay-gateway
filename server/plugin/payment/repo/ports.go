@@ -99,9 +99,9 @@ type PaymentAccountRepo interface {
 type PaymentOrderRepo interface {
 	// GetOrderWithCache 按商户、应用和订单标识查询支付实体，缓存未命中时读库。
 	GetOrderWithCache(ctx context.Context, req public.QueryPaymentRequest) (*entity.PaymentOrder, error)
-	// Save 创建收银台订单及初始状态事件，成功后回填主键。
+	// Save 创建支付单及初始状态事件，成功后回填主键，唯一键冲突返回 ErrOrderChanged。
 	Save(ctx context.Context, order *entity.PaymentOrder) error
-	// Reserve 取得调用渠道的处理权，返回 ErrOrderChanged 时应重新查单。
+	// Reserve 仅为已落库的初始或临时失败订单取得调用渠道的处理权，返回 ErrOrderChanged 时应重新查单。
 	Reserve(ctx context.Context, order *entity.PaymentOrder) error
 	// UpdateStatus 仅在旧状态匹配时更新指定字段，状态变化时在同一事务内写入事件。
 	UpdateStatus(ctx context.Context, req *entity.PaymentOrder, old payment.Status, updates map[string]interface{}) error

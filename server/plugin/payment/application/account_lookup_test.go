@@ -29,7 +29,7 @@ func (s appLookup) GetByAppNoFormCache(_ context.Context, no string) (*model.App
 	if no != "app" {
 		return nil, repo.ErrNotFound
 	}
-	return &model.Application{AppNo: no, MchNo: s.merchant}, nil
+	return &model.Application{AppNo: no, MchNo: s.merchant, PaymentTitle: "book"}, nil
 }
 
 type accountLookup struct{ repo.PaymentAccountRepo }
