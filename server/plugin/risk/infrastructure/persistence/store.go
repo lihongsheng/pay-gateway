@@ -103,10 +103,10 @@ func (s Store) Record(ctx context.Context, c entity.Case) (*entity.Case, error) 
 			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id=? AND merchant=? AND app=? AND order_no=?", c.PreviousID, c.Merchant, c.App, c.OrderNo).First(&prior).Error; err != nil {
 				return err
 			}
-			if prior.Status == "rejected" || prior.Status == "denied" {
+			if prior.Status == entity.CaseStatusRejected || prior.Status == entity.CaseStatusDenied {
 				return nil
 			}
-			if prior.Status == "pending" {
+			if prior.Status == entity.CaseStatusPending {
 				if err := tx.Model(&prior).Update("status", "superseded").Error; err != nil {
 					return err
 				}
@@ -144,9 +144,9 @@ func (s Store) Cases(ctx context.Context, keyword string, page int) ([]entity.Ca
 	return out, total, nil
 }
 func (s Store) Review(ctx context.Context, id, user uint, status string) error {
-	if user == 0 || status != "approved" && status != "rejected" {
+	if user == 0 || status != entity.CaseStatusApproved && status != entity.CaseStatusRejected {
 		return errors.New("复核参数无效")
 	}
 	// 将待复核状态写入更新条件，只有首个成功提交的复核人能改变结论。
-	return changed(s.DB.WithContext(ctx).Model(&model.Case{}).Where("id=? AND status=?", id, "pending").Updates(map[string]any{"status": status, "reviewer": user, "reviewed_at": time.Now()}))
+	return changed(s.DB.WithContext(ctx).Model(&model.Case{}).Where("id=? AND status=?", id, entity.CaseStatusPending).Updates(map[string]any{"status": status, "reviewer": user, "reviewed_at": time.Now()}))
 }

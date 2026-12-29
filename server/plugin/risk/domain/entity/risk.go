@@ -6,6 +6,14 @@ import (
 	"time"
 )
 
+// 风控案件的持久化状态，区分规则拒绝和人工驳回。
+const (
+	CaseStatusPending  = "pending"  // 等待复核
+	CaseStatusApproved = "approved" // 人工通过
+	CaseStatusRejected = "rejected" // 人工驳回
+	CaseStatusDenied   = "denied"   // 规则直接拒绝
+)
+
 // Policy 限定商户和应用范围的版本化风控策略。
 type Policy struct {
 	ID         uint            `json:"id"`                              // 记录主键

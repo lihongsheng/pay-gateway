@@ -16,7 +16,7 @@ type paymentGenNotify struct {
 }
 
 func (p *paymentGenNotify) GroupName() string {
-	return "paymentGenNotify"
+	return groupPaymentGenNotify
 }
 func (p *paymentGenNotify) Message(ctx context.Context, msg string) error {
 	ctx, l := log.NewCtx(ctx)
@@ -28,7 +28,7 @@ func (p *paymentGenNotify) Message(ctx context.Context, msg string) error {
 	// 消费支付状态变化，首次成功时建立通知记录，后续重试交给独立的通知消费者。
 	err = enter.ServiceApiApp.PaymentService.GenNotifyHandler(ctx, eventDetail)
 	if err != nil {
-		l.Error("paymentGenNotify", zap.Error(err))
+		l.Error(groupPaymentGenNotify, zap.Error(err))
 	}
 	return err
 }

@@ -15,7 +15,7 @@ type paymentGenExpire struct {
 }
 
 func (p *paymentGenExpire) GroupName() string {
-	return "paymentGenExpire"
+	return groupPaymentGenExpire
 }
 func (p *paymentGenExpire) Message(ctx context.Context, msg string) error {
 	ctx, l := log.NewCtx(ctx)
@@ -27,7 +27,7 @@ func (p *paymentGenExpire) Message(ctx context.Context, msg string) error {
 	// 状态事件只提供订单线索，由应用层回查订单并决定立即超时还是登记后续检查。
 	err = enter.ServiceApiApp.PaymentService.GenPaymentExpireRecord(ctx, eventDetail)
 	if err != nil {
-		l.Error("paymentGenExpire", zap.Error(err))
+		l.Error(groupPaymentGenExpire, zap.Error(err))
 	}
 	return err
 }

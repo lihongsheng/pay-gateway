@@ -102,7 +102,7 @@ func (s *refundService) Callback(ctx context.Context, req *http.Request, refundT
 		} else if resp.Status == refund.Status_Success {
 			m.SuccessTime = time.Now()
 		}
-		m.StatusFrom = "callback"
+		m.StatusFrom = enum.StatusFromCallback
 		if resp.Amount.Total != 0 && resp.Amount.Total != m.RefundAmount {
 			return nil, nil, errors.NewError(errors.ErrRefundAmountErr, "退款回调金额不符")
 		}
@@ -115,7 +115,7 @@ func (s *refundService) Callback(ctx context.Context, req *http.Request, refundT
 	if m.Status == int64(refund.Status_Success) && payOrder.Status == payment.Status_Success {
 		updatePaymentErr := s.svc.PaymentOrderRepo.UpdateStatus(ctx, payOrder, payOrder.Status, map[string]interface{}{
 			"status":      payment.Status_Refund,
-			"status_from": "refundCallback",
+			"status_from": enum.StatusFromRefundCallback,
 		})
 		if updatePaymentErr != nil {
 			l.Error("更新支付订单状态失败", zap.Error(updatePaymentErr))
@@ -252,7 +252,7 @@ func (s *refundService) buildRefundModel(req *public.RefundRequest, payOrder *en
 		PaymentAmount:    payOrder.PaymentAmount,
 		Currency:         req.Amount.Currency,
 		Status:           int64(refund.Status_Created),
-		StatusFrom:       "api",
+		StatusFrom:       enum.StatusFromAPI,
 		NotifyURL:        req.NotifyUrl,
 		NotifyStatus:     0,
 		OutMchTradeNo:    "",

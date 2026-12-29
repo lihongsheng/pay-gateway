@@ -103,7 +103,7 @@ func (s *paymentService) GenPaymentExpireRecord(ctx context.Context, req event.P
 	if payOrder.IsTimeout() {
 		err := s.paymentOrderRepo.UpdateStatus(ctx, payOrder, payOrder.Status, map[string]interface{}{
 			"status":      payment.Status_TimeOut,
-			"status_from": "consumerExpire",
+			"status_from": enum2.StatusFromConsumerExpire,
 		})
 		if err != nil {
 			l.Error("更新订单状态失败", zap.Error(err), zap.String("order_no", req.OrderNo))

@@ -19,7 +19,7 @@ var PaymentCallback = new(paymentCallback)
 type paymentCallback struct{}
 
 func (p *paymentCallback) GroupName() string {
-	return "paymentCallback"
+	return groupPaymentCallback
 }
 func (p *paymentCallback) Message(ctx context.Context, msg string) error {
 	ctx, l := log.NewCtx(ctx)

@@ -228,7 +228,7 @@ func (p *paymentAccountRepoImpl) buildCreate(appReq *dto.PaymentAccountCreateReq
 		CreatedAt:      time.Now(),
 		ChannelConfig:  appReq.ChannelConfig,
 		ValidateStatus: 0,
-		AccountNo:      "P" + utils.GenDeviceID.Generate0X(),
+		AccountNo:      enum.PaymentAccountNoPrefix + utils.GenDeviceID.Generate0X(),
 		PaymentMethod:  make([]*model.PaymentMethod, 0, len(appReq.PaymentMethod)),
 		MaxLimit:       appReq.MaxLimit,
 	}

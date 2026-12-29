@@ -320,7 +320,7 @@ func (a *aggregateService) buildPayment(app *model.Application, req *public.Aggr
 			OrderNo: req.OrderNo,
 			Amount: public.Amount{
 				Total:    req.Amount,
-				Currency: "CNY",
+				Currency: enum.AggregateCurrency,
 			},
 			Subject:  app.PaymentTitle,
 			Desc:     app.PaymentTitle,

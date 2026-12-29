@@ -12,6 +12,12 @@ import (
 	"gorm.io/gorm"
 )
 
+// 事务消息的持久化类型，写入和投递使用同一组标识。
+const (
+	outboxKindPayment = "payment"
+	outboxKindRefund  = "refund"
+)
+
 var ErrOrderChanged = repo.ErrOrderChanged
 
 // enqueue 使用订单写入时的事务保存事件快照，事务回滚时不会留下待发送的事件。
@@ -44,7 +50,7 @@ func Dispatch(ctx context.Context, db *gorm.DB, publisher queue.Publisher, payme
 			continue
 		}
 		topic := paymentTopic
-		if row.Kind == "refund" {
+		if row.Kind == outboxKindRefund {
 			topic = refundTopic
 		}
 		if err := publisher.Publish(ctx, topic, row.EventID, row.Payload, 0); err != nil {

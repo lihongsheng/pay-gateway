@@ -5,6 +5,13 @@ import (
 	"time"
 )
 
+// 风控决策返回给支付服务的动作。人工复核通过后才能返回 approved。
+const (
+	RiskActionApproved = "approved" // 放行
+	RiskActionReview   = "review"   // 等待人工复核
+	RiskActionDeny     = "deny"     // 拒绝支付
+)
+
 // RiskRequest is built from the verified application and final order, never from rule input.
 type RiskRequest struct {
 	Merchant, App, OrderNo string

@@ -79,7 +79,7 @@ func (s *paymentService) Callback(ctx context.Context, req *http.Request, appInf
 		updates := make(map[string]interface{})
 		updates["out_mch_trade_no"] = detail.TradeNo
 		updates["status"] = detail.Status
-		updates["status_from"] = "callback"
+		updates["status_from"] = enum.StatusFromCallback
 		err = s.svc.PaymentOrderRepo.UpdateStatus(ctx, payOrder, payOrder.Status, updates)
 		if err != nil {
 			return nil, nil, nil, errors.WrapError(errors.ErrCodeSysError, "更新订单状态失败", err)
@@ -121,7 +121,7 @@ func (s *paymentService) Close(ctx context.Context, req public.QueryPaymentReque
 	}
 	err = s.svc.PaymentOrderRepo.UpdateStatus(ctx, payOrder, payOrder.Status, map[string]interface{}{
 		"status":      payment.Status_Close,
-		"status_from": "apiClose",
+		"status_from": enum.StatusFromAPIClose,
 	})
 	if err != nil {
 		zap.L().Error("更新订单为关闭状态失败",
@@ -405,11 +405,11 @@ func (s *paymentService) checkRisk(ctx context.Context, req *public.PaymentOrder
 	}
 	if decision.Status == rules.Hit && decision.Action != nil {
 		switch decision.Action.Type {
-		case "approved":
+		case rules.RiskActionApproved:
 			return nil
-		case "review":
+		case rules.RiskActionReview:
 			return errors.NewError(errors.ErrPayFail, "订单待人工复核，请稍后重试")
-		case "deny":
+		case rules.RiskActionDeny:
 			return errors.NewError(errors.ErrPayFail, "交易未通过风控检查")
 		}
 	}

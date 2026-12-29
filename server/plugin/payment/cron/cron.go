@@ -211,7 +211,7 @@ func (c *Handler) PaymentExpireRecordJob(ctx context.Context) error {
 			if payOrder.IsTimeout() {
 				err := c.svc.PaymentOrderRepo.UpdateStatus(ctx, payOrder, payOrder.Status, map[string]interface{}{
 					"status":      payment.Status_TimeOut,
-					"status_from": "cronExpire",
+					"status_from": enum.StatusFromCronExpire,
 				})
 				if err != nil {
 					l.Error("更新订单为关闭状态失败", zap.Error(err), zap.String("order_no", record.OrderNo))

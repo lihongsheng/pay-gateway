@@ -108,7 +108,7 @@ func (a *applicationRepoImpl) Save(ctx context.Context, app *dto.ApplicationCrea
 		modelApp = &model.Application{
 			AppName:          app.AppName,
 			Secret:           secret,
-			AppNo:            "A" + utils.GenDeviceID.Generate0X(),
+			AppNo:            enum.AppNoPrefix + utils.GenDeviceID.Generate0X(),
 			MchNo:            app.MchNo,
 			Desc:             app.Desc,
 			PaymentTitle:     app.PaymentTitle,

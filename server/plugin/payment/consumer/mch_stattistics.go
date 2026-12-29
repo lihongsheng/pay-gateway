@@ -14,7 +14,7 @@ var MchTotalStatistics = new(mchTotalStatistics)
 type mchTotalStatistics struct{}
 
 func (p *mchTotalStatistics) GroupName() string {
-	return "mchTotalStatistics"
+	return groupMchTotalStatistics
 }
 func (p *mchTotalStatistics) Message(ctx context.Context, msg string) error {
 	ctx, l := log.NewCtx(ctx)
@@ -26,7 +26,7 @@ func (p *mchTotalStatistics) Message(ctx context.Context, msg string) error {
 	// 按商户维度统计首次订单事件，使用独立消费组与平台总量分别去重。
 	err = enter.ServiceApiApp.TradeStatisticsService.MchAllOrderStatistics(ctx, &eventDetail, p.GroupName())
 	if err != nil {
-		l.Error("mchTotalStatistics", zap.Error(err))
+		l.Error(groupMchTotalStatistics, zap.Error(err))
 	}
 	return err
 }

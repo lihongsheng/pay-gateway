@@ -16,7 +16,7 @@ var RouterStatisticsConsumer = new(routerStatisticsConsumer)
 type routerStatisticsConsumer struct{}
 
 func (p *routerStatisticsConsumer) GroupName() string {
-	return "routerStatistics"
+	return groupRouterStatistics
 }
 func (p *routerStatisticsConsumer) Message(ctx context.Context, msg string) error {
 	ctx, l := log.NewCtx(ctx)

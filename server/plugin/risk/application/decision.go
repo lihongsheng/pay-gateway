@@ -59,13 +59,13 @@ func riskDecision(ctx context.Context, programs []*riskProgram, f rules.InputCtx
 			}
 		}
 		// 保留首次命中的动作，后续拒绝可以覆盖复核，复核不能覆盖拒绝。
-		if result.Status == rules.Hit && (d.Action == nil || result.Action.Type == "deny") {
+		if result.Status == rules.Hit && (d.Action == nil || result.Action.Type == rules.RiskActionDeny) {
 			d.Action = result.Action
 			d.Status = rules.Hit
 		}
 	}
 	// 只要还有条件无法判定，就不能排除拒绝的可能。已明确拒绝时仍执行拒绝。
-	if unknown && (d.Action == nil || d.Action.Type != "deny") {
+	if unknown && (d.Action == nil || d.Action.Type != rules.RiskActionDeny) {
 		d.Status = rules.Unknown
 		d.Action = nil
 	}

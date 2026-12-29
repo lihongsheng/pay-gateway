@@ -103,7 +103,7 @@ func (s *Service) Check(ctx context.Context, q rules.RiskRequest) (rules.Decisio
 		return fail(errors.New("复核订单不一致"))
 	}
 	// 人工驳回和规则拒绝都直接生效。已批准的订单仍要检查当前规则。
-	if existing != nil && (existing.Status == "rejected" || existing.Status == "denied") {
+	if existing != nil && (existing.Status == entity.CaseStatusRejected || existing.Status == entity.CaseStatusDenied) {
 		return caseDecision(existing), nil
 	}
 	rows, err := s.Store.List(ctx, q.Merchant, q.App)
@@ -137,12 +137,12 @@ func (s *Service) Check(ctx context.Context, q rules.RiskRequest) (rules.Decisio
 		return d, err
 	}
 	if d.Status == rules.Hit {
-		status := "pending"
-		if d.Action.Type == "deny" {
-			status = "denied"
+		status := entity.CaseStatusPending
+		if d.Action.Type == rules.RiskActionDeny {
+			status = entity.CaseStatusDenied
 		}
 		// 新命中的复核规则需要重新建单，拒绝动作优先于历史批准结果。
-		if existing == nil || status == "denied" || !existing.Covers(d) {
+		if existing == nil || status == entity.CaseStatusDenied || !existing.Covers(d) {
 			var previousID uint
 			if existing != nil {
 				previousID = existing.ID
@@ -155,11 +155,11 @@ func (s *Service) Check(ctx context.Context, q rules.RiskRequest) (rules.Decisio
 				return fail(errors.New("风控记录冲突"))
 			}
 		}
-		if status == "denied" {
+		if status == entity.CaseStatusDenied {
 			return d, nil
 		}
 		// 并发写入后返回的记录可能仍是旧批准，必须再次确认覆盖本次命中项。
-		if existing.Status == "approved" && !existing.Covers(d) {
+		if existing.Status == entity.CaseStatusApproved && !existing.Covers(d) {
 			return fail(errors.New("待重新复核"))
 		}
 	}
@@ -170,12 +170,12 @@ func (s *Service) Check(ctx context.Context, q rules.RiskRequest) (rules.Decisio
 }
 func caseDecision(c *entity.Case) rules.Decision {
 	d := c.Decision
-	action := "deny"
+	action := rules.RiskActionDeny
 	switch c.Status {
-	case "pending":
-		action = "review"
-	case "approved":
-		action = "approved"
+	case entity.CaseStatusPending:
+		action = rules.RiskActionReview
+	case entity.CaseStatusApproved:
+		action = rules.RiskActionApproved
 	}
 	d.Status = rules.Hit
 	d.Action = &rules.Action{Type: action, Reason: c.Reason}

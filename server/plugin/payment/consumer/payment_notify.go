@@ -16,7 +16,7 @@ type paymentNotify struct {
 }
 
 func (p *paymentNotify) GroupName() string {
-	return "paymentNotify"
+	return groupPaymentNotify
 }
 func (p *paymentNotify) Message(ctx context.Context, msg string) error {
 	ctx, l := log.NewCtx(ctx)
@@ -28,7 +28,7 @@ func (p *paymentNotify) Message(ctx context.Context, msg string) error {
 	// 延迟投递和定时补偿共用该入口，服务层先按轮次领取再发送。
 	err = enter.ServiceApiApp.PaymentService.NotifyHandler(ctx, eventDetail)
 	if err != nil {
-		l.Error("paymentNotify", zap.Error(err))
+		l.Error(groupPaymentNotify, zap.Error(err))
 	}
 	return err
 }

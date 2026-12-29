@@ -15,7 +15,7 @@ var RefundGenNotifyHandler = new(refundGenNotify)
 type refundGenNotify struct{}
 
 func (p *refundGenNotify) GroupName() string {
-	return "refundNotify"
+	return groupRefundNotify
 }
 func (p *refundGenNotify) Message(ctx context.Context, msg string) error {
 	ctx, l := log.NewCtx(ctx)
@@ -27,7 +27,7 @@ func (p *refundGenNotify) Message(ctx context.Context, msg string) error {
 	// 按退款成功事件创建首次通知，服务层按退款号判断是否已经生成。
 	err = enter.ServiceApiApp.RefundService.GenNotifyHandler(ctx, eventDetail)
 	if err != nil {
-		l.Error("refundNotify", zap.Error(err))
+		l.Error(groupRefundNotify, zap.Error(err))
 	}
 	return err
 }

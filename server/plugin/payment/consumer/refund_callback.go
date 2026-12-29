@@ -19,7 +19,7 @@ var RefundCallback = &refundCallback{}
 type refundCallback struct{}
 
 func (p *refundCallback) GroupName() string {
-	return "refundCallback"
+	return groupRefundCallback
 }
 
 func (r *refundCallback) Message(ctx context.Context, msg string) error {

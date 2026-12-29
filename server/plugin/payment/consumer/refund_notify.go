@@ -15,7 +15,7 @@ var RefundNotifyHandler = new(refundNotify)
 type refundNotify struct{}
 
 func (p *refundNotify) GroupName() string {
-	return "refundNotify"
+	return groupRefundNotify
 }
 func (p *refundNotify) Message(ctx context.Context, msg string) error {
 	ctx, l := log.NewCtx(ctx)
@@ -27,7 +27,7 @@ func (p *refundNotify) Message(ctx context.Context, msg string) error {
 	// 重试事件携带原通知编号和轮次，重新读取退款记录后再生成商户通知。
 	err = enter.ServiceApiApp.RefundService.NotifyHandler(ctx, eventDetail)
 	if err != nil {
-		l.Error("refundNotify", zap.Error(err))
+		l.Error(groupRefundNotify, zap.Error(err))
 	}
 	return err
 }

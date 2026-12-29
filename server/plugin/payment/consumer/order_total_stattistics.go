@@ -14,7 +14,7 @@ var OrderTotalStatistics = new(orderTotalStatistics)
 type orderTotalStatistics struct{}
 
 func (p *orderTotalStatistics) GroupName() string {
-	return "orderTotalStatistics"
+	return groupOrderTotalStatistics
 }
 func (p *orderTotalStatistics) Message(ctx context.Context, msg string) error {
 	ctx, l := log.NewCtx(ctx)
@@ -26,7 +26,7 @@ func (p *orderTotalStatistics) Message(ctx context.Context, msg string) error {
 	// 平台总量跨商户汇总，消费组名参与去重，不会占用商户统计的处理记录。
 	err = enter.ServiceApiApp.TradeStatisticsService.AllOrderStatistics(ctx, &eventDetail, p.GroupName())
 	if err != nil {
-		l.Error("orderTotalStatistics", zap.Error(err))
+		l.Error(groupOrderTotalStatistics, zap.Error(err))
 	}
 	return err
 }

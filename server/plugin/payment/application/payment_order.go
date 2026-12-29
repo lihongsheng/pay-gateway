@@ -55,7 +55,7 @@ func newPaymentOrder(req *public.PaymentOrder) *entity.PaymentOrder {
 		UserPaymentAmount:    0,
 		Currency:             req.Order.Amount.Currency,
 		Status:               payment.Status_Created,
-		StatusFrom:           "api",
+		StatusFrom:           enum.StatusFromAPI,
 		TimeExpire:           req.TimeExpire,
 		OrderCreate:          req.Order.CreateAt.Unix(),
 		ExtParam:             req.PassBackParams,

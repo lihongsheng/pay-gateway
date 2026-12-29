@@ -210,7 +210,7 @@ func (r *refundRepoImpl) Save(ctx context.Context, refundOrder *model.RefundOrde
 		// 事件的前态来自加锁后读到的记录，与退款变更一起提交，避免只改状态却遗漏通知。
 		evt := event.GetRefundOrderStatusEvent(refundOrder, refund.Status(refundOrder.Status))
 		evt.OldStatus = refund.Status(previous)
-		return enqueue(tx, old.MchNo, "refund", evt.EventId, evt)
+		return enqueue(tx, old.MchNo, outboxKindRefund, evt.EventId, evt)
 	})
 }
 

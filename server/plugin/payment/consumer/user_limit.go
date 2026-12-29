@@ -14,7 +14,7 @@ var UserLimitConsumer = new(userLimitConsumer)
 type userLimitConsumer struct{}
 
 func (p *userLimitConsumer) GroupName() string {
-	return "userLimit"
+	return groupUserLimit
 }
 func (p *userLimitConsumer) Message(ctx context.Context, msg string) error {
 	ctx, l := log.NewCtx(ctx)

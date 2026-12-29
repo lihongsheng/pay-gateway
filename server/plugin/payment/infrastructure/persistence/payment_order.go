@@ -190,7 +190,7 @@ func (p *paymentOrderRepoImpl) UpdateStatus(ctx context.Context, req *entity.Pay
 			if status == payment.Status_TempFailed {
 				evt.EventId = fmt.Sprintf("%s_%d", evt.EventId, req.Retry)
 			}
-			return enqueue(tx, req.MchNo, "payment", evt.EventId, evt)
+			return enqueue(tx, req.MchNo, outboxKindPayment, evt.EventId, evt)
 		}
 		return nil
 	})
@@ -272,7 +272,7 @@ func (p *paymentOrderRepoImpl) insert(ctx context.Context, order *entity.Payment
 		copy.Status = 0
 		copy.SetStatus(order.Status)
 		evt := copy.GetEvents()
-		return enqueue(tx, m.MchNo, "payment", evt.EventId, evt)
+		return enqueue(tx, m.MchNo, outboxKindPayment, evt.EventId, evt)
 	})
 	if err == nil {
 		order.ID = m.ID
