@@ -7,9 +7,9 @@ import (
 
 // User 当前登录用户信息（从 JWT 解析）
 type User struct {
-	UserID    int64           `json:"user_id"`
-	UserType  enum.SystemType `json:"user_type"`
-	HaveMchNo string          `json:"have_mch_no"`
+	UserID    int64           `json:"user_id"`     // 当前登录用户主键
+	UserType  enum.SystemType `json:"user_type"`   // 登录身份所属系统类型，区分平台和商户
+	HaveMchNo string          `json:"have_mch_no"` // 当前登录身份关联的商户编号
 }
 
 // ISMch 是否为商户用户
@@ -22,6 +22,7 @@ func (u User) ISPlatform() bool {
 	return u.UserType == enum.SystemTypePlatform
 }
 
+// Validate 确保商户身份携带有效的商户编号。
 func (u User) Validate() error {
 	if u.ISMch() {
 		if u.HaveMchNo == "" {
@@ -31,6 +32,7 @@ func (u User) Validate() error {
 	return nil
 }
 
+// ISHaveMchID 平台用户直接通过，商户用户必须匹配目标商户编号。
 func (u User) ISHaveMchID(mchNo string) error {
 	if u.ISPlatform() {
 		return nil
@@ -41,6 +43,7 @@ func (u User) ISHaveMchID(mchNo string) error {
 	return nil
 }
 
+// ISHaveMchIDs 平台用户直接通过，商户用户须在给定列表中找到自身编号。
 func (u User) ISHaveMchIDs(mchNos []string) error {
 	if u.ISPlatform() {
 		return nil

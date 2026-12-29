@@ -6,7 +6,9 @@ import (
 	errors2 "github.com/lihongsheng/pay-gateway/plugin/payment/errors"
 )
 
+// RuleEngine 执行支付侧内置账号限制检查。
 type RuleEngine interface {
+	// Evaluate 对每个账号应用内置限制，返回全部通过的账号编号，无候选时返回错误。
 	Evaluate(ctx context.Context, conditions []*dto.RuleConditions) ([]string, error)
 }
 
@@ -43,9 +45,13 @@ func (r *RuleEngineService) Evaluate(ctx context.Context, conditions []*dto.Rule
 	return accountNo, nil
 }
 
+// Rule 定义单个收单账号的准入条件。
 type Rule interface {
+	// Name 返回内置限制规则的标识。
 	Name() string
+	// IsEnabled 返回当前检查是否启用。
 	IsEnabled() bool
+	// Match 判断单个账号是否通过当前限制，返回真表示允许保留。
 	Match(req *dto.RuleConditions) bool
 }
 

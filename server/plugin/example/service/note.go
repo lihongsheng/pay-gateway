@@ -9,8 +9,11 @@ import (
 
 // NoteService 笔记业务接口
 type NoteService interface {
+	// Create 根据标题和正文创建笔记，返回含主键的记录。
 	Create(req dtoExample.NoteCreateReq) (*exampleModel.Note, error)
+	// Delete 按笔记主键删除记录。
 	Delete(id uint) error
+	// List 返回当前笔记列表，不分页。
 	List() ([]exampleModel.Note, error)
 }
 

@@ -13,17 +13,17 @@ import (
 
 // RoutingRuleService 路由规则服务接口
 type RoutingRuleService interface {
-	// 分页查询路由规则
+	// Page 返回规则分页明细及所属商户、应用的状态概览。
 	Page(ctx context.Context, req *dto.RoutingRuleQueryRequest) (*dto.RoutingRulePageResult, error)
-	// 获取路由规则详情
+	// GetByID 在 scope 指定的商户范围内查询规则，平台可传空范围。
 	GetByID(ctx context.Context, id int64, scope string) (*dto.RoutingRuleResponse, error)
-	// 新增路由规则
+	// Create 校验条件、执行动作和账号后保存规则，返回操作提示。
 	Create(ctx context.Context, req *dto.RoutingRuleCreateRequest) (string, error)
-	// 更新路由规则
+	// Update 只修改已停用规则，保留原规则编号与商户归属。
 	Update(ctx context.Context, req *dto.RoutingRuleCreateRequest) (string, error)
-	// 切换规则状态
+	// ToggleStatus 核对商户范围，启用前重新检查规则编译结果与账号可用性。
 	ToggleStatus(ctx context.Context, req *dto.RoutingRuleStatusRequest, scope string) error
-	// 获取可用收单账号
+	// ListAvailableAccounts 返回当前应用可绑定的账号，编辑时排除本规则自身的占用。
 	ListAvailableAccounts(ctx context.Context, ruleID int64, merchant, app string) ([]dto.AvailableAccount, error)
 }
 

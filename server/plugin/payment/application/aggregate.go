@@ -28,13 +28,21 @@ import (
 
 // 聚合扫码支付
 
+// Aggregate 处理聚合收款码、钱包授权和聚合订单。
 type Aggregate interface {
+	// GetApplication 解析聚合码令牌并查询其绑定的应用，参数 appNo 实际传入令牌。
 	GetApplication(ctx context.Context, appNo string) (*model.Application, error)
+	// GetUserOpenID 校验账号与令牌的应用归属，再用授权码换取钱包用户标识。
 	GetUserOpenID(ctx context.Context, req public.AggregateUserOpenIDRequest) (string, error)
+	// GetRedirectUrl 按 basePath 区分聚合码与收银台，选择账号并生成授权跳转地址。
 	GetRedirectUrl(ctx context.Context, req *public.AggregateRedirectUrlRequest, basePath string) (string, error)
+	// Payment 按令牌确定应用并发起支付，notify 指定网关的渠道回调路径。
 	Payment(ctx context.Context, req *public.AggregateOrder, notify string) (*public.PaymentOrderResponse, error)
+	// Query 在令牌对应的应用内按商户订单号查单。
 	Query(ctx context.Context, token string, orderNo string) (*public.PaymentOrderDetail, error)
+	// GenQrCode 按应用编号生成聚合收款链接。
 	GenQrCode(ctx context.Context, appNo string) (string, error)
+	// GenTestQrCode 为指定应用和账号生成测试链接，同时返回测试订单号。
 	GenTestQrCode(ctx context.Context, appNo string, accNo string) (qrLink string, orderNo string, err error)
 }
 

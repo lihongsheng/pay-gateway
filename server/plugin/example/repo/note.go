@@ -9,8 +9,11 @@ import (
 
 // NoteRepo 笔记仓储接口
 type NoteRepo interface {
+	// Create 写入笔记并将生成的主键回填到 n。
 	Create(n *exampleModel.Note) error
+	// Delete 按主键删除笔记，未匹配到记录时沿用数据库返回结果。
 	Delete(id uint) error
+	// List 读取全部笔记，查询失败返回错误。
 	List() ([]exampleModel.Note, error)
 }
 

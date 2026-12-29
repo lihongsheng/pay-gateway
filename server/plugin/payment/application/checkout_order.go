@@ -26,9 +26,13 @@ import (
 
 // CheckoutService 处理商户签名建单和收银台所需的订单查询、支付操作。
 type CheckoutService interface {
+	// Create 处理验签后的建单请求，返回收银台链接及订单有效期。
 	Create(ctx context.Context, req *public.CashierCreateOrder) (*public.CashierCreateOrderResponse, error)
+	// Payment 核对令牌和订单，按所选钱包提交支付或返回已确认的结果。
 	Payment(ctx context.Context, req *public.CashierPaymentOrder) (*public.PaymentOrderResponse, error)
+	// Snapshot 返回已校验的订单摘要，statusOnly 为真时跳过钱包选路。
 	Snapshot(ctx context.Context, req *public.CashierQueryOrder, statusOnly bool) (*checkout.Snapshot, error)
+	// Query 用令牌和商户订单号查询收银台订单详情。
 	Query(ctx context.Context, req *public.CashierQueryOrder) (*public.PaymentOrderDetail, error)
 }
 

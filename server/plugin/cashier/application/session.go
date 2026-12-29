@@ -13,10 +13,12 @@ import (
 )
 
 type Service struct{ Themes repo.Themes }
+
+// Session 向付款人展示的收银台会话，轮询时只提供订单摘要。
 type Session struct {
-	checkout.Summary
-	Methods []payment.Payment `json:"methods"`
-	Theme   *domain.Theme     `json:"theme,omitempty"`
+	checkout.Summary                   // 通过订单归属检查后的展示信息
+	Methods          []payment.Payment `json:"methods"`         // 按路由评分降序排列的钱包支付方式
+	Theme            *domain.Theme     `json:"theme,omitempty"` // 商户或应用主题，轮询时省略
 }
 
 // Present 按已校验订单的商户和应用加载主题。状态轮询只返回摘要，跳过主题和钱包展示。

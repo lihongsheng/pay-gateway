@@ -20,11 +20,17 @@ import (
 	"go.uber.org/zap"
 )
 
+// TradeRefundService 提供后台退款操作和退款明细查询。
 type TradeRefundService interface {
+	// Refund 从后台发起退款，生成独立退款号并复用领域层占额流程。
 	Refund(ctx context.Context, req *admin.Refund) (*public.RefundResponse, error)
+	// Detail 以商户、应用和网关退款交易号查询退款详情。
 	Detail(ctx context.Context, mchNO string, appNO string, refundTradeNo string) (*admin.RefundOrderDetail, error)
+	// Search 按订单标识、状态和时间筛选退款明细。
 	Search(ctx context.Context, req *admin.RefundSearchRequest) ([]*admin.RefundOrderDetail, error)
+	// Count 统计当前筛选条件下的退款记录总数。
 	Count(ctx context.Context, req *admin.RefundSearchRequest) (int64, error)
+	// AvailableRefundAmount 返回原支付金额扣除成功退款后的展示值，实际占额还会计入处理中退款。
 	AvailableRefundAmount(ctx context.Context, mchNO string, appNO string, orderNo string) (int64, error)
 }
 

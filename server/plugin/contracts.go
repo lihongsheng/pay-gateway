@@ -6,7 +6,10 @@ import (
 )
 
 // Provider 在各插件开始解析依赖之前注册可供其他插件调用的实现。
-type Provider interface{ Provide(InitContext) error }
+type Provider interface {
+	// Provide 在服务装配前注册跨插件契约，返回错误会终止初始化。
+	Provide(InitContext) error
+}
 type contracts struct {
 	values map[reflect.Type]any
 	sealed bool

@@ -48,17 +48,25 @@ type InitContext struct {
 
 // Plugin 插件契约
 type Plugin interface {
-	Name() string                       // 唯一名（路由前缀 / 表前缀建议同名）
-	Version() string                    // 版本号
-	Models() []interface{}              // 参与 AutoMigrate 的 Model
-	Menus() []system.SysMenu            // 返回菜单树，通过各节点的 ApiRules 声明接口权限
-	InitServices(ctx InitContext) error // 初始化插件自身服务层（在 SyncOnBoot 之后、RegisterRoute 之前调用）
-	RegisterRoute(g *gin.RouterGroup)   // 仅传入已启用 JWT 和 Casbin 的插件专属路由组
-	SeedTable(db *gorm.DB) error        // 首次安装时执行，启动补种由 seedIfEmpty 判断
+	// Name 返回插件唯一标识，用于构造后台路由前缀。
+	Name() string
+	// Version 返回当前插件版本号。
+	Version() string
+	// Models 列出由安装器迁移的数据库模型，无表时返回 nil。
+	Models() []interface{}
+	// Menus 返回菜单树及各节点的 API 权限，按名称和系统类型匹配。
+	Menus() []system.SysMenu
+	// InitServices 在依赖注册完成后装配服务，失败时停止启动。
+	InitServices(ctx InitContext) error
+	// RegisterRoute 将管理接口挂载到已启用 JWT 和 Casbin 的插件路由组。
+	RegisterRoute(g *gin.RouterGroup)
+	// SeedTable 写入初始业务数据，无模型的插件需自行保证可重复执行。
+	SeedTable(db *gorm.DB) error
 }
 
 // PublicPlugin 仅用于收银台、签名支付和回调等独立于后台登录的接口。
 type PublicPlugin interface {
+	// RegisterPublicRoutes 注册独立于后台登录的接口，由插件按场景校验签名或令牌。
 	RegisterPublicRoutes(group *gin.RouterGroup)
 }
 

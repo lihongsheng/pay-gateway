@@ -25,13 +25,19 @@ import (
 	"go.uber.org/zap"
 )
 
+// RefundService 编排退款、查单和异步通知。
 type RefundService interface {
+	// Refund 校验应用归属并申请退款，返回商户退款号对应的处理结果。
 	Refund(ctx context.Context, req *public.RefundRequest) (*public.RefundResponse, error)
+	// Query 按退款标识查询，必要时向渠道确认最新状态。
 	Query(ctx context.Context, req *public.RefundQueryRequest) (*public.RefundResponse, error)
+	// Callback 按网关退款交易号处理原始渠道回调，返回渠道应答正文。
 	Callback(ctx context.Context, req *http.Request, appNo string, refundTradeNo string) (string, error)
+	// PublishCallback 按渠道决定同步处理、异步投递或提示通过查单确认。
 	PublishCallback(ctx context.Context, req *http.Request, channel string, mchNo string, appNo string, refundTradeNo string) (response string, err error)
-	// GenNotifyHandler 回调其他系统
+	// GenNotifyHandler 退款成功后按退款号去重并首次通知商户。
 	GenNotifyHandler(ctx context.Context, req event.RefundOrderStatusEvent) error
+	// NotifyHandler 按退款号和重试轮次领取任务并重新通知商户。
 	NotifyHandler(ctx context.Context, req event.RefundNotifyRetryEvent) error
 }
 

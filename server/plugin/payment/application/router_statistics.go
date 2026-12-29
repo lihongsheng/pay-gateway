@@ -12,8 +12,11 @@ import (
 	"go.uber.org/zap"
 )
 
+// RouterStatisticsService 按账号维护路由使用的交易和受限指标。
 type RouterStatisticsService interface {
+	// HandlePaymentEvent 将支付状态变化计入账号当日请求量、成功量和限制状态。
 	HandlePaymentEvent(ctx context.Context, event *event2.PaymentOrderStatusEvent) error
+	// HandleUserLimitEvent 记录钱包登录限制并刷新应用当日路由统计缓存。
 	HandleUserLimitEvent(ctx context.Context, event *event2.UserLoginLimitEvent) error
 }
 

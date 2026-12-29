@@ -19,17 +19,29 @@ import (
 	"github.com/lihongsheng/payment-sdk/enum/refund"
 )
 
+// TradeStatisticsService 从订单事件生成并查询交易看板指标。
 type TradeStatisticsService interface {
+	// HandlePaymentEvent 按消费组 tag 去重后累计支付笔数与金额。
 	HandlePaymentEvent(ctx context.Context, event *event2.PaymentOrderStatusEvent, tag string) error
+	// HandleRefundEvent 按消费组 tag 去重，将成功退款归入原支付日。
 	HandleRefundEvent(ctx context.Context, event *event2.RefundOrderStatusEvent, tag string) error
+	// CountGroup 按自然日汇总区间内的平台交易。
 	CountGroup(ctx context.Context, start, end time.Time) ([]*dto.TradeStatistic, error)
+	// CountGroupMch 按商户筛选并按应用和日期汇总交易。
 	CountGroupMch(ctx context.Context, mchNo string, start, end time.Time) ([]*dto.TradeStatistic, error)
+	// CountGroupMchApp 按商户与应用筛选每日交易汇总。
 	CountGroupMchApp(ctx context.Context, mchNo string, appNo string, start, end time.Time) ([]*dto.TradeStatistic, error)
+	// CountGroupMchAppAccount 将应用每日交易进一步拆分到收单账号。
 	CountGroupMchAppAccount(ctx context.Context, mchNo string, appNo string, start, end time.Time) ([]*dto.TradeStatistic, error)
+	// SearchDashboard 按查询条件读取统计明细并批量补充关联名称。
 	SearchDashboard(ctx context.Context, req *dto.MchTradeStatisticRequest) ([]*dto.TradeStatistic, error)
+	// Count 返回符合看板查询条件的统计行数。
 	Count(ctx context.Context, req *dto.MchTradeStatisticRequest) (int64, error)
+	// AllOrderStatistics 按消费组去重，累计平台首次下单量。
 	AllOrderStatistics(ctx context.Context, event *event2.PaymentOrderStatusEvent, tag string) error
+	// MchAllOrderStatistics 按消费组去重，累计订单所属商户的首次下单量。
 	MchAllOrderStatistics(ctx context.Context, event *event2.PaymentOrderStatusEvent, tag string) error
+	// GetAllRequestOrder 返回区间内的请求订单总数，商户号为空时读取平台汇总。
 	GetAllRequestOrder(ctx context.Context, mchNo string, start, end time.Time) (int64, error)
 }
 type tradeStatisticsService struct {

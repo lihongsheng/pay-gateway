@@ -15,10 +15,15 @@ import (
 	"github.com/lihongsheng/payment-sdk/enum/payment"
 )
 
+// TradeOrderService 提供后台支付单检索与详情查询。
 type TradeOrderService interface {
+	// Search 按时间和商户筛选支付单，返回补齐关联名称的当前页。
 	Search(ctx context.Context, req *dto.TradeSearchRequest) ([]*dto.TradeSearchResponse, error)
+	// Count 统计符合条件的支付单总数，不受分页游标影响。
 	Count(ctx context.Context, req *dto.TradeSearchRequest) (int64, error)
+	// Detail 按商户、应用和商户订单号查询交易详情。
 	Detail(ctx context.Context, mchNO string, appNO string, orderNo string) (*dto.TradeOrderDetail, error)
+	// Log 预留按商户和订单查询请求日志的入口，当前返回未实现错误。
 	Log(ctx context.Context, machID int64, orderNo string, user *dto.User) ([]*model.PaymentRequestLog, error)
 }
 

@@ -26,10 +26,15 @@ import (
 	"time"
 )
 
+// PaymentService 处理支付幂等、风控、占单和渠道结果。
 type PaymentService interface {
+	// Payment 传入已有收银台订单或 nil，选路后通过 callback 取得通知地址，占单成功才调用渠道。
 	Payment(ctx context.Context, payOrder *entity.PaymentOrder, req *public.PaymentOrder, appInfo *model.Application, callback func(*entity.PaymentAccount) (string, error)) (*public.PaymentOrderResponse, *entity.PaymentOrder, error)
+	// Query 读取本地订单，仍在处理时通过原收单账号向渠道查单。
 	Query(ctx context.Context, req *public.QueryPaymentRequest, appInfo *model.Application) (*entity.PaymentOrder, error)
+	// Close 按原支付账号关单，渠道不支持时允许仅在本地关闭。
 	Close(ctx context.Context, req public.QueryPaymentRequest, appInfo *model.Application) error
+	// Callback 依据原账号解析回调并校验订单，返回渠道详情、支付订单及账号。
 	Callback(ctx context.Context, req *http.Request, appInfo *model.Application, orderNO string) (detail *dto.CallbackPayDetail, payOrder *entity.PaymentOrder, account *entity.PaymentAccount, err error)
 }
 type paymentService struct {

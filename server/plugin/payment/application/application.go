@@ -10,11 +10,17 @@ import (
 	"github.com/lihongsheng/pay-gateway/plugin/payment/repo/model"
 )
 
+// ApplicationService 管理支付应用配置及商户归属。
 type ApplicationService interface {
+	// Get 按应用编号查询应用配置。
 	Get(ctx context.Context, appNo string) (*model.Application, error)
+	// Save 校验商户和应用参数后创建或更新应用。
 	Save(ctx context.Context, app *dto.ApplicationCreateRequest) (*model.Application, error)
+	// Search 按商户、状态等条件分页查询应用。
 	Search(ctx context.Context, req *dto.ApplicationQueryRequest) ([]*model.Application, error)
+	// Count 按列表的筛选范围统计应用总数。
 	Count(ctx context.Context, req *dto.ApplicationQueryRequest) (int64, error)
+	// ChangeStatus 按应用主键切换状态，商户用户需通过归属检查。
 	ChangeStatus(ctx context.Context, appId int64, status enum.MchStatus, user *dto.User) error
 }
 

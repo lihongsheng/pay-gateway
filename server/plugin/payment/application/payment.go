@@ -26,23 +26,29 @@ import (
 	"go.uber.org/zap"
 )
 
+// CallbackReply 封装支付回调处理后返回给渠道的响应。
 type CallbackReply struct {
-	Body    string
-	Headers http.Header
+	Body    string      // 按渠道协议返回的原始应答正文
+	Headers http.Header // 渠道要求的应答头，可能包含签名信息
 }
 
 // PaymentService 支付服务
-
 type PaymentService interface {
+	// Payment 校验应用与订单后发起支付，请求缺少追踪号时使用 requestID。
 	Payment(ctx context.Context, req *public.PaymentOrder, requestID string) (*public.PaymentOrderResponse, error)
+	// Query 查询支付状态并转换为商户可见的订单详情。
 	Query(ctx context.Context, req *public.QueryPaymentRequest) (*public.PaymentOrderDetail, error)
+	// Close 按应用和订单标识请求关闭未确认的支付单。
 	Close(ctx context.Context, req *public.QueryPaymentRequest) error
+	// Callback 解析原始渠道请求并更新订单，返回应答头和正文，isTest 标识测试回调。
 	Callback(ctx context.Context, req *http.Request, appNo string, orderNo string, isTest bool) (response CallbackReply, err error)
+	// PublishCallback 按渠道决定同步处理或发布回调事件，失败时不返回成功应答。
 	PublishCallback(ctx context.Context, req *http.Request, channel string, mchNo string, appNo string, orderNo string, isTest bool) (response CallbackReply, err error)
-	// GenNotifyHandler 回调其他系统
+	// GenNotifyHandler 支付成功后按订单去重，创建通知记录并首次通知商户。
 	GenNotifyHandler(ctx context.Context, req event.PaymentOrderStatusEvent) error
-	//	CronPushNotifyHandler(ctx context.Context, start time.Time, end time.Time) error
+	// NotifyHandler 领取指定轮次的支付通知，失败时按重试策略安排下一次发送。
 	NotifyHandler(ctx context.Context, req event.PaymentNotifyRetryEvent) error
+	// GenPaymentExpireRecord 按最新订单状态处理超时或登记到期检查任务。
 	GenPaymentExpireRecord(ctx context.Context, req event.PaymentOrderStatusEvent) error
 }
 

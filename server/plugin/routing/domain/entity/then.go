@@ -21,14 +21,14 @@ const (
 
 // ThenAction 只使用一种执行模式。指定账号时，列表顺序就是账号优先级。
 type ThenAction struct {
-	Mode               string           `json:"mode" enums:"AUTO_ASSIGN,SPECIFY_ACCOUNT,SPECIFY_METHOD,SPECIFY_CHANNEL,SPECIFY_METHOD_CHANNEL" binding:"required"`
-	Accounts           []string         `json:"accounts,omitempty"`
-	PaymentMethods     []string         `json:"payment_methods,omitempty"`
-	Channels           []string         `json:"channels,omitempty"`
-	Dispatch           string           `json:"dispatch,omitempty" enums:"TOP_SCORE,WEIGHTED_RANDOM"`
-	BaseWeights        map[string]int64 `json:"base_weights,omitempty"`
-	EnableDynamicScore bool             `json:"enable_dynamic_score,omitempty"`
-	ScoreExpr          string           `json:"score_expr,omitempty"`
+	Mode               string           `json:"mode" enums:"AUTO_ASSIGN,SPECIFY_ACCOUNT,SPECIFY_METHOD,SPECIFY_CHANNEL,SPECIFY_METHOD_CHANNEL" binding:"required"` // 选择自动分配、指定账号、方式、渠道或方式与渠道组合
+	Accounts           []string         `json:"accounts,omitempty"`                                                                                                // 指定账号的有序列表，仅指定账号模式使用，靠前者优先
+	PaymentMethods     []string         `json:"payment_methods,omitempty"`                                                                                         // 允许的支付方式编码，指定方式时必填
+	Channels           []string         `json:"channels,omitempty"`                                                                                                // 允许参与调度的渠道编码，指定渠道时必填
+	Dispatch           string           `json:"dispatch,omitempty" enums:"TOP_SCORE,WEIGHTED_RANDOM"`                                                              // 调度方式，按评分优先或按渠道加权随机
+	BaseWeights        map[string]int64 `json:"base_weights,omitempty"`                                                                                            // 按渠道编码配置的正整数基础权重
+	EnableDynamicScore bool             `json:"enable_dynamic_score,omitempty"`                                                                                    // 是否使用自定义评分公式替代默认评分
+	ScoreExpr          string           `json:"score_expr,omitempty"`                                                                                              // 自定义评分表达式，关闭动态评分时须留空
 }
 
 // Validate 根据模式检查字段组合，避免切换模式后残留的配置影响调度。

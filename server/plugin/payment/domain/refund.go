@@ -25,9 +25,13 @@ import (
 	"time"
 )
 
+// RefundService 控制退款占额、渠道调用和退款状态同步。
 type RefundService interface {
+	// Refund 按原单锁定可退额度，同一退款号重复请求复用已有记录。
 	Refund(ctx context.Context, req *public.RefundRequest, appInfo *model.Application) (*model.RefundOrder, error)
+	// Query 查询退款单，仅对已创建或处理中的记录向渠道查单。
 	Query(ctx context.Context, req *public.RefundQueryRequest, appInfo *model.Application) (*model.RefundOrder, error)
+	// Callback 按退款交易号处理渠道报文，支付回调转入时可复用原支付单和账号。
 	Callback(ctx context.Context, req *http.Request, refundTradeNo string, appInfo *model.Application, payOrder *entity.PaymentOrder, account *entity.PaymentAccount) (*dto.CallbackRefundDetail, *model.RefundOrder, error)
 }
 type refundService struct {

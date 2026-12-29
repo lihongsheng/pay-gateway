@@ -537,12 +537,14 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
+                        "description": "应用名称",
                         "name": "app_name",
                         "in": "query"
                     },
                     {
                         "minLength": 2,
                         "type": "string",
+                        "description": "商户下的应用编号",
                         "name": "app_no",
                         "in": "query"
                     },
@@ -552,25 +554,26 @@ const docTemplate = `{
                             "type": "string"
                         },
                         "collectionFormat": "csv",
+                        "description": "限定查询的应用编号集合",
                         "name": "app_nos",
                         "in": "query"
                     },
                     {
                         "minLength": 2,
                         "type": "string",
-                        "description": "公司编号",
+                        "description": "商户编号，与应用编号共同限定数据范围",
                         "name": "mch_no",
                         "in": "query"
                     },
                     {
                         "type": "integer",
-                        "description": "页大小",
+                        "description": "页码，从 1 开始",
                         "name": "page",
                         "in": "query"
                     },
                     {
                         "type": "integer",
-                        "description": "限制数量",
+                        "description": "每页记录数",
                         "name": "page_size",
                         "in": "query"
                     },
@@ -593,7 +596,7 @@ const docTemplate = `{
                             "MchStatusDisabled",
                             "MchStatusEnabled"
                         ],
-                        "description": "2 停用 1 正常",
+                        "description": "启停状态，1 启用，2 停用",
                         "name": "status",
                         "in": "query"
                     }
@@ -663,41 +666,43 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "支付账号编号",
+                        "description": "收单账号编号",
                         "name": "account_no",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "应用编号",
+                        "description": "商户下的应用编号",
                         "name": "app_no",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "结束时间",
+                        "description": "查询区间结束时间",
                         "name": "end_time",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "商户编号",
+                        "description": "商户编号，与应用编号共同限定数据范围",
                         "name": "mch_no",
                         "in": "query"
                     },
                     {
                         "type": "integer",
+                        "description": "页码，从 1 开始",
                         "name": "page",
                         "in": "query"
                     },
                     {
                         "type": "integer",
+                        "description": "每页记录数",
                         "name": "page_size",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "开始时间",
+                        "description": "查询区间起始时间",
                         "name": "start_time",
                         "in": "query"
                     }
@@ -729,41 +734,43 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "支付账号编号",
+                        "description": "收单账号编号",
                         "name": "account_no",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "应用编号",
+                        "description": "商户下的应用编号",
                         "name": "app_no",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "结束时间",
+                        "description": "查询区间结束时间",
                         "name": "end_time",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "商户编号",
+                        "description": "商户编号，与应用编号共同限定数据范围",
                         "name": "mch_no",
                         "in": "query"
                     },
                     {
                         "type": "integer",
+                        "description": "页码，从 1 开始",
                         "name": "page",
                         "in": "query"
                     },
                     {
                         "type": "integer",
+                        "description": "每页记录数",
                         "name": "page_size",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "开始时间",
+                        "description": "查询区间起始时间",
                         "name": "start_time",
                         "in": "query"
                     }
@@ -795,41 +802,43 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "支付账号编号",
+                        "description": "收单账号编号",
                         "name": "account_no",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "应用编号",
+                        "description": "商户下的应用编号",
                         "name": "app_no",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "结束时间",
+                        "description": "查询区间结束时间",
                         "name": "end_time",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "商户编号",
+                        "description": "商户编号，与应用编号共同限定数据范围",
                         "name": "mch_no",
                         "in": "query"
                     },
                     {
                         "type": "integer",
+                        "description": "页码，从 1 开始",
                         "name": "page",
                         "in": "query"
                     },
                     {
                         "type": "integer",
+                        "description": "每页记录数",
                         "name": "page_size",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "开始时间",
+                        "description": "查询区间起始时间",
                         "name": "start_time",
                         "in": "query"
                     }
@@ -861,41 +870,43 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "支付账号编号",
+                        "description": "收单账号编号",
                         "name": "account_no",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "应用编号",
+                        "description": "商户下的应用编号",
                         "name": "app_no",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "结束时间",
+                        "description": "查询区间结束时间",
                         "name": "end_time",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "商户编号",
+                        "description": "商户编号，与应用编号共同限定数据范围",
                         "name": "mch_no",
                         "in": "query"
                     },
                     {
                         "type": "integer",
+                        "description": "页码，从 1 开始",
                         "name": "page",
                         "in": "query"
                     },
                     {
                         "type": "integer",
+                        "description": "每页记录数",
                         "name": "page_size",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "开始时间",
+                        "description": "查询区间起始时间",
                         "name": "start_time",
                         "in": "query"
                     }
@@ -927,41 +938,43 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "支付账号编号",
+                        "description": "收单账号编号",
                         "name": "account_no",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "应用编号",
+                        "description": "商户下的应用编号",
                         "name": "app_no",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "结束时间",
+                        "description": "查询区间结束时间",
                         "name": "end_time",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "商户编号",
+                        "description": "商户编号，与应用编号共同限定数据范围",
                         "name": "mch_no",
                         "in": "query"
                     },
                     {
                         "type": "integer",
+                        "description": "页码，从 1 开始",
                         "name": "page",
                         "in": "query"
                     },
                     {
                         "type": "integer",
+                        "description": "每页记录数",
                         "name": "page_size",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "开始时间",
+                        "description": "查询区间起始时间",
                         "name": "start_time",
                         "in": "query"
                     }
@@ -993,41 +1006,43 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "支付账号编号",
+                        "description": "收单账号编号",
                         "name": "account_no",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "应用编号",
+                        "description": "商户下的应用编号",
                         "name": "app_no",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "结束时间",
+                        "description": "查询区间结束时间",
                         "name": "end_time",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "商户编号",
+                        "description": "商户编号，与应用编号共同限定数据范围",
                         "name": "mch_no",
                         "in": "query"
                     },
                     {
                         "type": "integer",
+                        "description": "页码，从 1 开始",
                         "name": "page",
                         "in": "query"
                     },
                     {
                         "type": "integer",
+                        "description": "每页记录数",
                         "name": "page_size",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "开始时间",
+                        "description": "查询区间起始时间",
                         "name": "start_time",
                         "in": "query"
                     }
@@ -1397,41 +1412,49 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
+                        "description": "商户下的应用编号",
                         "name": "app_no",
                         "in": "query"
                     },
                     {
                         "type": "string",
+                        "description": "查询区间结束时间",
                         "name": "end_time",
                         "in": "query"
                     },
                     {
                         "type": "string",
+                        "description": "商户编号，与应用编号共同限定数据范围",
                         "name": "mch_no",
                         "in": "query"
                     },
                     {
                         "type": "string",
+                        "description": "商户订单号，在商户和应用范围内定位订单",
                         "name": "order_no",
                         "in": "query"
                     },
                     {
                         "type": "integer",
+                        "description": "页码，从 1 开始",
                         "name": "page",
                         "in": "query"
                     },
                     {
                         "type": "integer",
+                        "description": "每页记录数",
                         "name": "page_size",
                         "in": "query"
                     },
                     {
                         "type": "string",
+                        "description": "商户退款单号，同一退款请求重试时保持不变",
                         "name": "refund_no",
                         "in": "query"
                     },
                     {
                         "type": "string",
+                        "description": "查询区间起始时间",
                         "name": "start_time",
                         "in": "query"
                     },
@@ -1466,11 +1489,13 @@ const docTemplate = `{
                             "Status_TimeOut",
                             "Status_TempFailed"
                         ],
+                        "description": "退款状态筛选条件，零值表示不限",
                         "name": "status",
                         "in": "query"
                     },
                     {
                         "type": "string",
+                        "description": "网关支付交易号",
                         "name": "trade_no",
                         "in": "query"
                     }
@@ -1549,53 +1574,55 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "应用编号",
+                        "description": "商户下的应用编号",
                         "name": "app_no",
                         "in": "query"
                     },
                     {
                         "type": "integer",
+                        "description": "上一页末条订单主键，续页时与 before_time 同传",
                         "name": "before_id",
                         "in": "query"
                     },
                     {
                         "type": "string",
+                        "description": "上一页末条订单创建时间，续页时与 before_id 同传",
                         "name": "before_time",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "结束时间",
+                        "description": "查询区间结束时间",
                         "name": "end_time",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "商户号",
+                        "description": "商户编号，与应用编号共同限定数据范围",
                         "name": "mch_no",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "订单号",
+                        "description": "商户订单号，在商户和应用范围内定位订单",
                         "name": "order_no",
                         "in": "query"
                     },
                     {
                         "type": "integer",
-                        "description": "页码",
+                        "description": "页码，从 1 开始",
                         "name": "page",
                         "in": "query"
                     },
                     {
                         "type": "integer",
-                        "description": "每页大小",
+                        "description": "每页记录数",
                         "name": "page_size",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "开始时间",
+                        "description": "查询区间起始时间",
                         "name": "start_time",
                         "in": "query"
                     },
@@ -1630,18 +1657,19 @@ const docTemplate = `{
                             "Status_TimeOut",
                             "Status_TempFailed"
                         ],
-                        "description": "状态",
+                        "description": "指定支付状态，零值表示不限",
                         "name": "status",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "交易号",
+                        "description": "网关支付交易号",
                         "name": "trade_no",
                         "in": "query"
                     },
                     {
                         "type": "boolean",
+                        "description": "是否按创建时间和主键向前翻页",
                         "name": "use_cursor",
                         "in": "query"
                     }
@@ -2025,61 +2053,61 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "应用编号",
+                        "description": "商户下的应用编号",
                         "name": "appNo",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "开始时间",
+                        "description": "创建日期下界，格式为 YYYY-MM-DD",
                         "name": "beginTime",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "结束时间",
+                        "description": "创建日期上界，格式为 YYYY-MM-DD，包含当日",
                         "name": "endTime",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "商户编号",
+                        "description": "商户编号，与应用编号共同限定数据范围",
                         "name": "mchNo",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "排序字段",
+                        "description": "排序字段，未识别的字段使用默认排序",
                         "name": "orderBy",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "排序方向 asc/desc",
+                        "description": "排序方向，asc 升序或 desc 降序",
                         "name": "orderDir",
                         "in": "query"
                     },
                     {
                         "type": "integer",
-                        "description": "页码",
+                        "description": "页码，从 1 开始",
                         "name": "page",
                         "in": "query"
                     },
                     {
                         "type": "integer",
-                        "description": "每页条数",
+                        "description": "每页记录数",
                         "name": "pageSize",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "规则名称（模糊搜索）",
+                        "description": "按规则名称模糊匹配",
                         "name": "ruleName",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "规则状态 active/inactive",
+                        "description": "规则状态，active 启用或 inactive 停用",
                         "name": "ruleStatus",
                         "in": "query"
                     }
@@ -3892,6 +3920,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "methods": {
+                    "description": "按路由评分降序排列的钱包支付方式",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/payment.Payment"
@@ -3913,7 +3942,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "theme": {
-                    "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_cashier_domain.Theme"
+                    "description": "商户或应用主题，轮询时省略",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_cashier_domain.Theme"
+                        }
+                    ]
                 }
             }
         },
@@ -3921,9 +3955,11 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "brand": {
+                    "description": "收银台品牌名，最多 24 个字符",
                     "type": "string"
                 },
                 "palette": {
+                    "description": "预设配色，未识别时使用 indigo",
                     "type": "string"
                 }
             }
@@ -3932,9 +3968,11 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "content": {
+                    "description": "笔记正文",
                     "type": "string"
                 },
                 "title": {
+                    "description": "笔记标题",
                     "type": "string"
                 }
             }
@@ -3947,12 +3985,12 @@ const docTemplate = `{
             ],
             "properties": {
                 "app_name": {
-                    "description": "应用名字",
+                    "description": "应用名称",
                     "type": "string",
                     "minLength": 2
                 },
                 "customer_domain": {
-                    "description": "自定义域名",
+                    "description": "应用自定义域名地址",
                     "type": "string"
                 },
                 "desc": {
@@ -3960,46 +3998,48 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "id": {
+                    "description": "编辑时传应用主键，新增时为 0",
                     "type": "integer"
                 },
                 "is_customer_domain": {
-                    "description": "是否自定义域名方式 ,0 非 1自定义，当页面选择1时下边是必须输入",
+                    "description": "是否使用自定义域名，1 表示启用",
                     "type": "integer"
                 },
                 "mch_no": {
-                    "description": "Secret           string         ` + "`" + `json:\"secret\" binding:\"required,len=32\"` + "`" + `             // 应用秘密",
+                    "description": "商户编号，与应用编号共同限定数据范围",
                     "type": "string",
                     "minLength": 2
                 },
                 "multi_channel": {
-                    "description": "是否支持单一channel配置多个",
+                    "description": "是否启用多渠道收款",
                     "type": "integer"
                 },
                 "pay_icon": {
-                    "description": "支付的icon",
+                    "description": "付款页面展示的图标",
                     "type": "string"
                 },
                 "payment_title": {
-                    "description": "支付的tiltle",
+                    "description": "付款页面展示的标题",
                     "type": "string"
                 },
                 "proxy_host": {
+                    "description": "出站代理主机",
                     "type": "string"
                 },
                 "proxy_port": {
-                    "description": "端口",
+                    "description": "出站代理端口",
                     "type": "integer"
                 },
                 "proxy_pwd": {
-                    "description": "密码",
+                    "description": "代理认证密码，禁止写入日志",
                     "type": "string"
                 },
                 "proxy_user": {
-                    "description": "用户名",
+                    "description": "代理认证用户名",
                     "type": "string"
                 },
                 "status": {
-                    "description": "2 停用 1 正常",
+                    "description": "启停状态，1 启用，2 停用",
                     "allOf": [
                         {
                             "$ref": "#/definitions/enum.MchStatus"
@@ -4016,10 +4056,11 @@ const docTemplate = `{
             ],
             "properties": {
                 "id": {
+                    "description": "记录主键",
                     "type": "integer"
                 },
                 "status": {
-                    "description": "0 停用 1 正常",
+                    "description": "启停状态，1 启用，2 停用",
                     "allOf": [
                         {
                             "$ref": "#/definitions/enum.MchStatus"
@@ -4040,42 +4081,58 @@ const docTemplate = `{
             ],
             "properties": {
                 "app_no": {
+                    "description": "商户下的应用编号",
                     "type": "string"
                 },
                 "channel": {
+                    "description": "支付渠道编码",
                     "type": "string"
                 },
                 "channel_config": {
+                    "description": "渠道账号配置 JSON，可能包含密钥",
                     "type": "string"
                 },
                 "channel_option": {
-                    "$ref": "#/definitions/iface.ChannelOption"
+                    "description": "SDK 提供的渠道配置表单定义",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/iface.ChannelOption"
+                        }
+                    ]
                 },
                 "extend": {
+                    "description": "渠道扩展配置",
                     "type": "string"
                 },
                 "id": {
+                    "description": "编辑时传账号主键，新增时为 0",
                     "type": "integer"
                 },
                 "max_limit": {
+                    "description": "当日成功支付笔数上限，非正数表示不限",
                     "type": "integer"
                 },
                 "mch_no": {
+                    "description": "商户编号，与应用编号共同限定数据范围",
                     "type": "string"
                 },
                 "name": {
+                    "description": "收单账号名称",
                     "type": "string"
                 },
                 "payment_method": {
+                    "description": "账号启用的支付方式与产品组合",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_payment_dto.PaymentMethod"
                     }
                 },
                 "remark": {
+                    "description": "内部备注",
                     "type": "string"
                 },
                 "status": {
+                    "description": "启停状态，1 启用，2 停用",
                     "type": "integer"
                 }
             }
@@ -4084,12 +4141,15 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "extend": {
+                    "description": "渠道扩展配置",
                     "type": "string"
                 },
                 "method": {
+                    "description": "支付方式编码",
                     "type": "string"
                 },
                 "product": {
+                    "description": "支付产品编码，如 JSAPI",
                     "type": "string"
                 }
             }
@@ -4098,18 +4158,23 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "amount": {
+                    "description": "本次申请退款金额，单位为分",
                     "type": "integer"
                 },
                 "app_no": {
+                    "description": "商户下的应用编号",
                     "type": "string"
                 },
                 "mch_no": {
+                    "description": "商户编号，与应用编号共同限定数据范围",
                     "type": "string"
                 },
                 "order_no": {
+                    "description": "商户订单号，在商户和应用范围内定位订单",
                     "type": "string"
                 },
                 "reason": {
+                    "description": "退款原因",
                     "type": "string"
                 }
             }
@@ -4118,24 +4183,31 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "app": {
+                    "description": "商户下的应用编号",
                     "type": "string"
                 },
                 "definition": {
+                    "description": "包含引擎、条件树和处理动作的风控规则 JSON",
                     "type": "object"
                 },
                 "enabled": {
+                    "description": "策略是否启用",
                     "type": "boolean"
                 },
                 "id": {
+                    "description": "记录主键",
                     "type": "integer"
                 },
                 "merchant": {
+                    "description": "策略适用的商户编号",
                     "type": "string"
                 },
                 "name": {
+                    "description": "风控策略名称，最多 120 个字符",
                     "type": "string"
                 },
                 "version": {
+                    "description": "策略版本，保存或切换状态后递增",
                     "type": "integer"
                 }
             }
@@ -4148,9 +4220,11 @@ const docTemplate = `{
             ],
             "properties": {
                 "id": {
+                    "description": "待人工复核的记录主键",
                     "type": "integer"
                 },
                 "status": {
+                    "description": "复核结论，approved 批准或 rejected 驳回",
                     "type": "string",
                     "enum": [
                         "approved",
@@ -4168,12 +4242,15 @@ const docTemplate = `{
             ],
             "properties": {
                 "enabled": {
+                    "description": "目标启停状态，显式传 false 表示停用",
                     "type": "boolean"
                 },
                 "id": {
+                    "description": "要启停的策略主键",
                     "type": "integer"
                 },
                 "version": {
+                    "description": "策略版本，写入时用于检测并发修改",
                     "type": "integer"
                 }
             }
@@ -4185,12 +4262,14 @@ const docTemplate = `{
             ],
             "properties": {
                 "accounts": {
+                    "description": "指定账号的有序列表，仅指定账号模式使用，靠前者优先",
                     "type": "array",
                     "items": {
                         "type": "string"
                     }
                 },
                 "base_weights": {
+                    "description": "按渠道编码配置的正整数基础权重",
                     "type": "object",
                     "additionalProperties": {
                         "type": "integer",
@@ -4198,12 +4277,14 @@ const docTemplate = `{
                     }
                 },
                 "channels": {
+                    "description": "允许参与调度的渠道编码，指定渠道时必填",
                     "type": "array",
                     "items": {
                         "type": "string"
                     }
                 },
                 "dispatch": {
+                    "description": "调度方式，按评分优先或按渠道加权随机",
                     "type": "string",
                     "enum": [
                         "TOP_SCORE",
@@ -4211,9 +4292,11 @@ const docTemplate = `{
                     ]
                 },
                 "enable_dynamic_score": {
+                    "description": "是否使用自定义评分公式替代默认评分",
                     "type": "boolean"
                 },
                 "mode": {
+                    "description": "选择自动分配、指定账号、方式、渠道或方式与渠道组合",
                     "type": "string",
                     "enum": [
                         "AUTO_ASSIGN",
@@ -4224,12 +4307,14 @@ const docTemplate = `{
                     ]
                 },
                 "payment_methods": {
+                    "description": "允许的支付方式编码，指定方式时必填",
                     "type": "array",
                     "items": {
                         "type": "string"
                     }
                 },
                 "score_expr": {
+                    "description": "自定义评分表达式，关闭动态评分时须留空",
                     "type": "string"
                 }
             }
@@ -4238,15 +4323,19 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "accountEmail": {
+                    "description": "收单账号关联邮箱，可为空",
                     "type": "string"
                 },
                 "accountName": {
+                    "description": "收单账号名称",
                     "type": "string"
                 },
                 "accountNo": {
+                    "description": "收单账号编号",
                     "type": "string"
                 },
                 "channel": {
+                    "description": "支付渠道编码",
                     "type": "string"
                 }
             }
@@ -4255,9 +4344,11 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "id": {
+                    "description": "条件组连接符，如 AND 或 OR",
                     "type": "string"
                 },
                 "label": {
+                    "description": "页面显示名称",
                     "type": "string"
                 }
             }
@@ -4266,27 +4357,38 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "id": {
+                    "description": "条件字段标识，对应规则输入中的键",
                     "type": "string"
                 },
                 "input": {
+                    "description": "编辑器使用的输入控件类型",
                     "type": "string"
                 },
                 "label": {
+                    "description": "页面显示名称",
                     "type": "string"
                 },
                 "operators": {
+                    "description": "当前字段支持的操作符标识",
                     "type": "array",
                     "items": {
                         "type": "string"
                     }
                 },
                 "type": {
+                    "description": "条件字段的数据类型",
                     "type": "string"
                 },
                 "validation": {
-                    "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.FieldValidation"
+                    "description": "可选的输入值校验约束",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.FieldValidation"
+                        }
+                    ]
                 },
                 "values": {
+                    "description": "可选的枚举值及对应标签",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.OptionItem"
@@ -4298,9 +4400,11 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "min": {
+                    "description": "允许的最小值，空指针表示未设置下限",
                     "type": "number"
                 },
                 "step": {
+                    "description": "输入步长，空指针表示未指定",
                     "type": "number"
                 }
             }
@@ -4309,15 +4413,18 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "accept": {
+                    "description": "操作符适用的数据类型",
                     "type": "array",
                     "items": {
                         "type": "string"
                     }
                 },
                 "id": {
+                    "description": "操作符编码",
                     "type": "string"
                 },
                 "label": {
+                    "description": "页面显示名称",
                     "type": "string"
                 }
             }
@@ -4326,9 +4433,12 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "label": {
+                    "description": "页面显示名称",
                     "type": "string"
                 },
-                "value": {}
+                "value": {
+                    "description": "选中后提交的实际值"
+                }
             }
         },
         "github_com_lihongsheng_pay-gateway_plugin_routing_dto.RoutingRuleCreateRequest": {
@@ -4338,46 +4448,54 @@ const docTemplate = `{
             ],
             "properties": {
                 "appNo": {
-                    "description": "应用编号",
+                    "description": "商户下的应用编号",
                     "type": "string"
                 },
                 "engine": {
+                    "description": "规则引擎标识，支持 builtin 和 expr",
                     "type": "string"
                 },
                 "engineVersion": {
+                    "description": "规则引擎版本，默认 v1",
                     "type": "string"
                 },
                 "id": {
-                    "description": "编辑时传入",
+                    "description": "编辑时传规则主键，新增时为 0",
                     "type": "integer"
                 },
                 "mchNo": {
-                    "description": "商户编号",
+                    "description": "商户编号，与应用编号共同限定数据范围",
                     "type": "string"
                 },
                 "priority": {
-                    "description": "优先级",
+                    "description": "匹配优先级，数值越大越先执行",
                     "type": "integer"
                 },
                 "ruleDesc": {
-                    "description": "规则描述",
+                    "description": "规则用途说明",
                     "type": "string"
                 },
                 "ruleName": {
-                    "description": "规则名称",
+                    "description": "路由规则名称",
                     "type": "string",
                     "minLength": 1
                 },
                 "rules": {
-                    "description": "QueryBuilder 规则 JSON",
+                    "description": "编辑器提交的 WHEN 条件树",
                     "type": "object",
                     "additionalProperties": {}
                 },
                 "schemaVersion": {
+                    "description": "规则定义结构版本，默认 1",
                     "type": "integer"
                 },
                 "then": {
-                    "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_domain_entity.ThenAction"
+                    "description": "条件命中后执行的账号筛选与调度动作",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_domain_entity.ThenAction"
+                        }
+                    ]
                 }
             }
         },
@@ -4385,15 +4503,22 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "rows": {
+                    "description": "当前页的路由规则",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.RoutingRuleResponse"
                     }
                 },
                 "summary": {
-                    "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.RoutingRuleSummary"
+                    "description": "商户和应用范围内的启停概览",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.RoutingRuleSummary"
+                        }
+                    ]
                 },
                 "total": {
+                    "description": "符合筛选条件的总记录数",
                     "type": "integer"
                 }
             }
@@ -4402,50 +4527,68 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "appNo": {
+                    "description": "商户下的应用编号",
                     "type": "string"
                 },
                 "createTime": {
+                    "description": "创建时间，格式为 YYYY-MM-DD HH:mm:ss",
                     "type": "string"
                 },
                 "engine": {
+                    "description": "规则引擎标识，支持 builtin 和 expr",
                     "type": "string"
                 },
                 "engineVersion": {
+                    "description": "规则引擎版本，默认 v1",
                     "type": "string"
                 },
                 "id": {
+                    "description": "记录主键",
                     "type": "integer"
                 },
                 "mchNo": {
+                    "description": "商户编号，与应用编号共同限定数据范围",
                     "type": "string"
                 },
                 "priority": {
+                    "description": "匹配优先级，数值越大越先执行",
                     "type": "integer"
                 },
                 "ruleDesc": {
+                    "description": "规则用途说明",
                     "type": "string"
                 },
                 "ruleName": {
+                    "description": "路由规则名称",
                     "type": "string"
                 },
                 "ruleNo": {
+                    "description": "网关生成的路由规则编号",
                     "type": "string"
                 },
                 "ruleStatus": {
-                    "description": "active/inactive",
+                    "description": "规则状态，active 启用或 inactive 停用",
                     "type": "string"
                 },
                 "rules": {
+                    "description": "从已保存的条件 JSON 还原的编辑器条件树",
                     "type": "object",
                     "additionalProperties": {}
                 },
                 "schemaVersion": {
+                    "description": "规则定义结构版本，默认 1",
                     "type": "integer"
                 },
                 "then": {
-                    "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_domain_entity.ThenAction"
+                    "description": "条件命中后执行的账号筛选与调度动作",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_domain_entity.ThenAction"
+                        }
+                    ]
                 },
                 "updateTime": {
+                    "description": "最近更新时间，格式为 YYYY-MM-DD HH:mm:ss",
                     "type": "string"
                 }
             }
@@ -4458,10 +4601,11 @@ const docTemplate = `{
             ],
             "properties": {
                 "id": {
+                    "description": "记录主键",
                     "type": "integer"
                 },
                 "ruleStatus": {
-                    "description": "active/inactive",
+                    "description": "规则状态，active 启用或 inactive 停用",
                     "type": "string",
                     "enum": [
                         "active",
@@ -4474,15 +4618,15 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "active": {
-                    "description": "激活中",
+                    "description": "已启用规则数",
                     "type": "integer"
                 },
                 "inactive": {
-                    "description": "未激活",
+                    "description": "未启用规则数",
                     "type": "integer"
                 },
                 "total": {
-                    "description": "规则总数",
+                    "description": "当前商户和应用范围内的未删除规则总数",
                     "type": "integer"
                 }
             }
@@ -4491,55 +4635,66 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "channels": {
+                    "description": "可选择的支付渠道",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.OptionItem"
                     }
                 },
                 "conditions": {
+                    "description": "条件组支持的逻辑连接方式",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.ConditionLogicDefinition"
                     }
                 },
                 "defaultChannelWeight": {
+                    "description": "渠道未单独配置时使用的基础权重",
                     "type": "integer"
                 },
                 "definitionSchema": {
+                    "description": "供编辑器校验规则定义的 JSON Schema",
                     "type": "object",
                     "additionalProperties": {}
                 },
                 "engineVersion": {
+                    "description": "规则引擎版本，默认 v1",
                     "type": "string"
                 },
                 "engines": {
+                    "description": "已注册的规则引擎选项",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.OptionItem"
                     }
                 },
                 "fields": {
+                    "description": "可参与条件判断的字段及输入约束",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.FieldDefinition"
                     }
                 },
                 "maxChannelWeight": {
+                    "description": "单个渠道允许的最大基础权重",
                     "type": "integer"
                 },
                 "operators": {
+                    "description": "编辑器支持的操作符及适用类型",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.OperatorDefinition"
                     }
                 },
                 "ruleStatusOptions": {
+                    "description": "列表和表单可选的规则状态",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_lihongsheng_pay-gateway_plugin_routing_dto.StatusOption"
                     }
                 },
                 "schemaVersion": {
+                    "description": "规则定义结构版本，默认 1",
                     "type": "integer"
                 }
             }
@@ -4548,12 +4703,15 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "label": {
+                    "description": "页面显示名称",
                     "type": "string"
                 },
                 "type": {
+                    "description": "状态标签的显示样式",
                     "type": "string"
                 },
                 "value": {
+                    "description": "状态编码",
                     "type": "string"
                 }
             }

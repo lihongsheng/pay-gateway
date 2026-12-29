@@ -14,16 +14,19 @@ import (
 	"github.com/lihongsheng/payment-sdk/enum/channel"
 )
 
+// PaymentAccountService 管理收单账号、渠道参数和产品配置。
 type PaymentAccountService interface {
-	// Get 后台获取，带有数据验证
+	// Get 按主键读取账号及其支付方式配置。
 	Get(ctx context.Context, id int64) (*dto.PaymentAccountDetail, error)
-	// GetByAccountNo 后台获取，带有数据验证
+	// GetByAccountNo 按账号编号查询并核对所属应用和商户。
 	GetByAccountNo(ctx context.Context, accNo string) (*entity.PaymentAccount, error)
-	// Save 校验渠道配置和应用归属后保存账号，并更新应用的账号版本。
+	// Save 校验渠道配置并在同一事务中保存账号、推进应用账号版本。
 	Save(ctx context.Context, app *dto.PaymentAccountCreateRequest) error
-	// GetAccountByAppNo 查询应用下的账号及其支付方式配置。
+	// GetAccountByAppNo 查询应用下的收单账号及各自的支付产品配置。
 	GetAccountByAppNo(ctx context.Context, appNo string) ([]*dto.PaymentAccountDetail, error)
+	// GetApplicationChannelConfig 返回 SDK 注册的渠道配置选项，当前不按 appNo 筛选。
 	GetApplicationChannelConfig(ctx context.Context, appNo string) ([]*iface.ChannelOption, error)
+	// GetPaymentProduct 按渠道编码列出支持的支付方式及其产品。
 	GetPaymentProduct(channelCode string) ([]dto.PaymentMethodConfig, error)
 }
 

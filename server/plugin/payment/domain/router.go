@@ -22,15 +22,19 @@ import (
 
 // RouteOptions 通过 DisplayOnly 区分钱包展示和实际支付，两者都可以传入订单金额。
 type RouteOptions struct {
-	Pinned      string
-	Excluded    []string
-	Amount      *public.Amount
-	DisplayOnly bool
+	Pinned      string         // 锁定的账号仍须通过可用性和限额检查
+	Excluded    []string       // 本次选路明确排除的账号编号
+	Amount      *public.Amount // 订单金额和币种，为空时按预览处理
+	DisplayOnly bool           // 仅展示候选结果，不执行随机调度
 }
 
+// Router 在商户和应用范围内筛选可用的收单账号。
 type Router interface {
+	// GetAvailablePayment 按支付产品或设备能力筛选已启用账号，尚未判断限额和路由策略。
 	GetAvailablePayment(ctx context.Context, req *public.QueryCheckoutPaymentMethod, appInfo *model.Application) ([]*entity.PaymentAccount, error)
+	// Select 在应用范围内检查账号限制并执行路由，指定账号也必须通过筛选。
 	Select(ctx context.Context, app *model.Application, query public.QueryCheckoutPaymentMethod, opts RouteOptions) (*entity.PaymentAccount, error)
+	// Rand 从传入的候选列表随机取一个账号，空列表返回错误。
 	Rand(req []*entity.PaymentAccount) (*entity.PaymentAccount, error)
 }
 type routerService struct {
