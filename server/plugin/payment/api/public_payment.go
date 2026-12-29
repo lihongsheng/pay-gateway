@@ -72,6 +72,7 @@ func PaymentCallback(c *gin.Context) {
 		return
 	}
 
+	// 某些渠道需要带签名头的原始应答，保留渠道返回的头和正文，避免套用后台响应格式。
 	for k, values := range resp.Headers {
 		c.Writer.Header()[k] = values
 	}

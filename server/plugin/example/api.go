@@ -41,6 +41,7 @@ func create(c *gin.Context) {
 // @Router /private/v1/plugin/example/note/{id} [delete]
 func del(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
+	// 先排除负数和零，再转成无符号主键交给服务层。
 	if err != nil || id <= 0 {
 		response.Fail(c, "invalid id")
 		return

@@ -24,7 +24,7 @@ import (
 	"go.uber.org/zap"
 )
 
-// CheckoutService handles signed creation and payment-side order operations.
+// CheckoutService 处理商户签名建单和收银台所需的订单查询、支付操作。
 type CheckoutService interface {
 	Create(ctx context.Context, req *public.CashierCreateOrder) (*public.CashierCreateOrderResponse, error)
 	Payment(ctx context.Context, req *public.CashierPaymentOrder) (*public.PaymentOrderResponse, error)
@@ -67,6 +67,7 @@ func (s *checkoutService) Query(ctx context.Context, req *public.CashierQueryOrd
 	return buildPaymentOrderDetail(payOrder), nil
 }
 
+// loadCashierOrder 先核对令牌绑定的订单号，再由应用确定商户，最后检查查回的订单归属。
 func loadCashierOrder(ctx context.Context, token, no string, cfg config.Config, apps repo.ApplicationRepo, orders repo.PaymentOrderRepo) (*model.Application, *entity.PaymentOrder, error) {
 	claims, err := getAggregateToken(token, cfg)
 	if err != nil || no == "" || claims.OrderNo != no {
@@ -99,11 +100,13 @@ func (s *checkoutService) Snapshot(ctx context.Context, req *public.CashierQuery
 			Status: o.Status, ExpiresAt: o.TimeExpire, ServerTime: time.Now().Unix(),
 		},
 	}
+	// 成功后才允许返回跳转地址，并排除带用户信息的地址和会跳回收银台成功页的路径。
 	if o.Status == payment.Status_Success {
 		if u, e := url.Parse(o.RedirectURL); e == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Hostname() != "" && u.User == nil && !strings.HasSuffix(u.Path, enum.PaymentSuccessPath) {
 			result.ReturnURL = o.RedirectURL
 		}
 	}
+	// 轮询、过期和不可再次支付的订单只返回摘要，省去钱包枚举和账号路由。
 	if statusOnly || !o.IsRetry() || o.TimeExpire <= result.ServerTime {
 		return result, nil
 	}
@@ -117,7 +120,7 @@ func (s *checkoutService) Snapshot(ctx context.Context, req *public.CashierQuery
 	return result, nil
 }
 
-// Hosted checkout always authorizes and confirms inside the selected wallet.
+// cashierDevice 按所选钱包确定授权和确认支付时使用的设备类型。
 func cashierDevice(method payment.Payment) sdk.Device {
 	switch method {
 	case payment.Payment_Wechat:
@@ -132,7 +135,7 @@ func cashierMethod(method payment.Payment, product payment.PaymentProduct) bool 
 	return product == payment.PaymentProduct_JSAPI && (method == payment.Payment_Wechat || method == payment.Payment_Alipay)
 }
 
-// A JSAPI driver also needs an OAuth adapter to resolve the wallet identity.
+// cashierAccount 要求账号同时具备 JSAPI 支付能力和获取钱包用户身份的 OAuth 适配器。
 func cashierAccount(ctx context.Context, router domain.Router, adapters map[channel.Channel]repo.AggregateUser, app *model.Application, q public.QueryCheckoutPaymentMethod, opts domain.RouteOptions) (*entity.PaymentAccount, error) {
 	if !cashierMethod(q.PaymentMethod, q.PaymentProduct) {
 		return nil, errors.NewError(errors.ErrPayChannelNotSupport, "不支持的支付方式")
@@ -141,6 +144,7 @@ func cashierAccount(ctx context.Context, router domain.Router, adapters map[chan
 	if err != nil {
 		return nil, err
 	}
+	// 缺少钱包授权适配器的渠道无法完成收银台流程，在路由前加入排除列表。
 	for _, account := range candidates {
 		if adapters[channel.Channel(channel.Channel_value[account.Channel])] == nil {
 			opts.Excluded = append(opts.Excluded, account.AccountNo)
@@ -193,6 +197,7 @@ func (s *checkoutService) Create(ctx context.Context, req *public.CashierCreateO
 		}
 		err = s.paymentOrderRepo.Save(ctx, payOrder)
 		if err != nil {
+			// 并发创建失败时重新读单，只有交易要素相同才能复用已有交易号和过期时间。
 			existing, readErr := s.paymentOrderRepo.GetModel(ctx, public.QueryPaymentRequest{MchNo: req.MchNo, AppNo: req.AppNo, OrderNo: req.Order.OrderNo}, nil)
 			if readErr != nil || existing.PaymentAmount != req.Order.Amount.Total || existing.Currency != req.Order.Amount.Currency || existing.Country != req.Order.Country {
 				return nil, errors.WrapError(errors.ErrCodeSysError, "创建订单失败", err)
@@ -327,6 +332,7 @@ func (s *checkoutService) Payment(ctx context.Context, req *public.CashierPaymen
 			RedirectURL: payOrder.RedirectURL,
 		}, nil
 	}
+	// 实际支付重新经过领域层风控和选路，不能把展示钱包时的可用性当作支付授权。
 	result, _, err := s.domainPayment.Payment(ctx, payOrder, s.buildPayment(appInfo, payOrder, req), appInfo, func(account *entity.PaymentAccount) (string, error) {
 		if s.adapters[channel.Channel(channel.Channel_value[account.Channel])] == nil {
 			return "", errors.NewError(errors.ErrPayChannelNotSupport, "不支持的支付渠道")

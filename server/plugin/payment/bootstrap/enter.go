@@ -29,6 +29,7 @@ type ServiceApi struct {
 
 var ServiceApiApp *ServiceApi
 
+// Init 将仓储和领域能力注入用例，聚合支付与收银台共用支付和路由逻辑。
 func Init(svc *svc.ServiceContext, domain *domain.ServiceGroup, config config.Config) {
 	ServiceApiApp = &ServiceApi{
 		MchService:              system.DefaultMch,
@@ -45,12 +46,13 @@ func Init(svc *svc.ServiceContext, domain *domain.ServiceGroup, config config.Co
 	}
 }
 
-// Checkout is bound during InitServices after every plugin has published its contracts.
+// Checkout 在注册阶段发布，待所有插件注册完契约后由 InitServices 绑定实际服务。
 type Checkout struct {
 	service.CheckoutService
 	Aggregate service.Aggregate
 }
 
+// Redirect 固定使用收银台入口，要求后续跳转校验令牌与订单的绑定关系。
 func (c *Checkout) Redirect(ctx context.Context, req *contract.CheckoutRedirect) (string, error) {
 	return c.Aggregate.GetRedirectUrl(ctx, req, enum.CashierPayment)
 }

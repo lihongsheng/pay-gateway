@@ -34,6 +34,7 @@ func (a *applicationRepoImpl) GetByAppNo(ctx context.Context, appNo string) (*mo
 	return &app, nil
 }
 
+// UpdateApplicationAccountVersion 在账号变更的事务中推进版本，供各实例判断本地账号列表是否过期。
 func (a *applicationRepoImpl) UpdateApplicationAccountVersion(ctx context.Context, appNo string, version string) error {
 	tx, ok := ctx.Value(transactionKey{}).(*gorm.DB)
 	if !ok {
@@ -58,7 +59,7 @@ func (a *applicationRepoImpl) UpdateApplicationAccountVersion(ctx context.Contex
 	if err != nil {
 		return err
 	}
-	// 延迟删除
+	// 延迟再删一次，减少并发读请求在事务提交前把旧版本写回缓存的影响。
 	go func() {
 		time.Sleep(time.Second)
 		_ = a.DelAppCache(ctx, app.AppNo, app.MchNo)

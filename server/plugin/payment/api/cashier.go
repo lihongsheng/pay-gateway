@@ -9,6 +9,7 @@ import (
 	"github.com/lihongsheng/pay-gateway/utils/response"
 )
 
+// CashierCreate 由商户验签后创建订单并取得收银台链接，钱包选择在付款人打开链接后进行。
 func CashierCreate(c *gin.Context) {
 	var req public.CashierCreateOrder
 	if err := c.ShouldBindJSON(&req); err != nil {

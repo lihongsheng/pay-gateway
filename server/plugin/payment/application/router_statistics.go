@@ -40,6 +40,7 @@ func (s *routerStatisticsService) HandleUserLimitEvent(ctx context.Context, even
 		UserLimit:     1,
 	}
 	err := s.routerRepo.Save(ctx, statics)
+	// 限制写入后立即刷新当天的路由缓存，刷新失败单独记录，避免重复写入已保存的限制。
 	if err == nil {
 		cacheErr := s.routerRepo.UpdateCache(ctx, event.AppNo, event.CreateAt)
 		if cacheErr != nil {
@@ -72,6 +73,7 @@ func (s *routerStatisticsService) buildStatistic(event *event2.PaymentOrderStatu
 		statics.SuccessRequests = 1
 		statics.SuccessAmount = event.Amount
 	case payment.Status_Failed, payment.Status_TempFailed:
+		// 进入处理中时已累计请求数。只有未经过这一状态的失败才需要补记一次请求。
 		if event.OldStatus != payment.Status_Pending {
 			statics.TotalRequests = 1
 		}

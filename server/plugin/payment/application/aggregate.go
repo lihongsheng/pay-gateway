@@ -154,6 +154,7 @@ func (a *aggregateService) GetUserOpenID(ctx context.Context, req public.Aggrega
 		l.Error("GetApplication", zap.Error(err), zap.String("accountNo", req.AccountNo))
 		return "", errors2.NewError(errors2.ErrCodeInvalidParam, "无效支付账号")
 	}
+	// 用户授权码对应具体账号，交换用户标识前必须确认账号属于令牌指定的应用。
 	if aggregateToken.AppNo != accountDetail.AppNo {
 		return "", errors2.NewError(errors2.ErrCodeInvalidParam, "无效应用")
 	}
@@ -166,6 +167,7 @@ func (a *aggregateService) GetUserOpenID(ctx context.Context, req public.Aggrega
 	if ok {
 		openid, err := agg.GetUserOpenID(ctx, req.AuthCode, accountDetail, app, req.PaymentMethod)
 		if err != nil {
+			// 将渠道返回的用户限制交给事件消费者处理，供后续账号筛选使用。
 			if errors2.IsUserLimitError(err) {
 				e := a.eventPublisher.Publish(ctx, &event.UserLoginLimitEvent{
 					AppNo:     app.AppNo,
@@ -200,6 +202,7 @@ func (a *aggregateService) GetRedirectUrl(ctx context.Context, req *public.Aggre
 	var appInfo *model.Application
 	var amount *public.Amount
 	var err error
+	// 收银台链接绑定订单，金额和国家取自已校验的订单。普通聚合码此时只有应用信息。
 	if basePath == enum.CashierPayment {
 		var order *entity.PaymentOrder
 		appInfo, order, err = loadCashierOrder(ctx, req.Token, req.OrderNo, a.config.Plugin.PaymentConfig, a.appRepo, a.orders)
@@ -236,6 +239,7 @@ func (a *aggregateService) getAccount(ctx context.Context, req *public.Aggregate
 		excluded = strings.Split(req.FilterAccountNo, ",")
 	}
 	q := public.QueryCheckoutPaymentMethod{Country: req.Country, AppNo: app.AppNo, PaymentMethod: req.PaymentMethod, PaymentProduct: req.PaymentProduct, Device: req.Device}
+	// 有订单金额时走收银台账号筛选，额外排除无法完成钱包授权的渠道。
 	if amount != nil {
 		return cashierAccount(ctx, a.domainRouter, a.aggregateAdapter, app, q, domain.RouteOptions{Pinned: req.AccountNo, Excluded: excluded, Amount: amount})
 	}
@@ -279,6 +283,7 @@ func (a *aggregateService) Payment(ctx context.Context, req *public.AggregateOrd
 		return nil, err
 	}
 	aggregateToken, err := getAggregateToken(req.Token, a.config.Plugin.PaymentConfig)
+	// 通用聚合码可创建新订单，绑定了订单号的令牌只能用于对应的收银台订单。
 	if err != nil || aggregateToken.OrderNo != "" {
 		return nil, errors2.NewError(errors2.ErrCodeInvalidParam, "token无效")
 	}

@@ -29,6 +29,7 @@ func (a Accounts) Available(ctx context.Context, mch, app string, except int64) 
 	if err != nil {
 		return nil, err
 	}
+	// 排除当前编辑的规则。其他未删除规则即使已停用，也保留其指定账号的绑定。
 	var actions []string
 	err = a.DB.WithContext(ctx).Model(&model.PayRoutingRule{}).Where("mch_no=? AND app_no=? AND deleted_at IS NULL AND id<>?", mch, app, except).Pluck("then_action", &actions).Error
 	if err != nil {

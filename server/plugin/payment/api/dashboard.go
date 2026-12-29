@@ -166,6 +166,7 @@ func SearchIndex(c *gin.Context) {
 		return
 	}
 	user := GetUserInfo(c)
+	// 商户用户只能查询自身统计，平台用户保留请求中的商户筛选条件。
 	if user.ISMch() {
 		req.MchNo = user.HaveMchNo
 	}

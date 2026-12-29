@@ -14,6 +14,7 @@ import (
 
 var ErrOrderChanged = repo.ErrOrderChanged
 
+// enqueue 使用订单写入时的事务保存事件快照，事务回滚时不会留下待发送的事件。
 func enqueue(tx *gorm.DB, mch, kind, id string, evt event.Event) error {
 	body, err := json.Marshal(evt)
 	if err != nil {
@@ -22,8 +23,7 @@ func enqueue(tx *gorm.DB, mch, kind, id string, evt event.Event) error {
 	return tx.Create(&model.OrderOutbox{MchNo: mch, Kind: kind, EventID: id, Payload: body, AvailableAt: time.Now()}).Error
 }
 
-// Dispatch confirms delivery outside the order transaction. A crashed worker's
-// lease expires; consumers must deduplicate the stable event ID on replay.
+// Dispatch 在订单事务之外投递事件。租约过期后可能再次发送，消费者需要按事件编号去重。
 func Dispatch(ctx context.Context, db *gorm.DB, publisher queue.Publisher, paymentTopic, refundTopic string) error {
 	if publisher == nil {
 		return nil
@@ -35,6 +35,7 @@ func Dispatch(ctx context.Context, db *gorm.DB, publisher queue.Publisher, payme
 		return err
 	}
 	for _, row := range batch {
+		// 扫描本身不加锁。只有成功推迟可投递时间的实例才获得这一分钟的发送权。
 		claimed := db.Model(&model.OrderOutbox{}).Where("id=? AND available_at<=?", row.ID, now).Update("available_at", time.Now().Add(time.Minute))
 		if claimed.Error != nil {
 			return claimed.Error
@@ -49,6 +50,7 @@ func Dispatch(ctx context.Context, db *gorm.DB, publisher queue.Publisher, payme
 		if err := publisher.Publish(ctx, topic, row.EventID, row.Payload, 0); err != nil {
 			return err
 		}
+		// 发布成功后才删记录。若此时异常退出，下一次投递会携带相同的事件编号。
 		if err := db.Delete(&row).Error; err != nil {
 			return err
 		}

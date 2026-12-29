@@ -11,6 +11,7 @@ import (
 
 type Accounts struct{ DB *gorm.DB }
 
+// Enabled 只向路由插件提供指定商户和应用的可选账号摘要，不传递渠道密钥。
 func (a Accounts) Enabled(ctx context.Context, merchant, app string) ([]contract.Account, error) {
 	if merchant == "" || app == "" {
 		return nil, errors.New("payment account scope required")

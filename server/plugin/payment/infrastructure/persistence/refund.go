@@ -161,6 +161,7 @@ func (r *refundRepoImpl) genRefundKey(req public.RefundQueryRequest) string {
 	return fmt.Sprintf("refund:%s:%s:%s:%s", req.MchNo, req.AppNo, req.RefundNo, req.RefundTradeNo)
 }
 
+// getRefundKey 枚举退款单号、退款交易号和两者组合，状态变更后要同时清理三种查询缓存。
 func (r *refundRepoImpl) getRefundKey(req public.RefundQueryRequest) []string {
 	return []string{
 		fmt.Sprintf("refund:%s:%s:%s:%s", req.MchNo, req.AppNo, req.RefundNo, req.RefundTradeNo),
@@ -184,6 +185,7 @@ func (r *refundRepoImpl) Save(ctx context.Context, refundOrder *model.RefundOrde
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id=? AND mch_no=? AND app_no=?", refundOrder.ID, refundOrder.MchNo, refundOrder.AppNo).First(&old).Error; err != nil {
 			return err
 		}
+		// 锁定退款记录后以数据库状态为准，相同状态直接返回，已结束的退款禁止再次变更。
 		if old.Status == refundOrder.Status {
 			return nil
 		}
@@ -205,23 +207,26 @@ func (r *refundRepoImpl) Save(ctx context.Context, refundOrder *model.RefundOrde
 		if result.RowsAffected != 1 {
 			return ErrOrderChanged
 		}
+		// 事件的前态来自加锁后读到的记录，与退款变更一起提交，避免只改状态却遗漏通知。
 		evt := event.GetRefundOrderStatusEvent(refundOrder, refund.Status(refundOrder.Status))
 		evt.OldStatus = refund.Status(previous)
 		return enqueue(tx, old.MchNo, "refund", evt.EventId, evt)
 	})
 }
 
-// Serialize reservations on the original payment, never across channel I/O.
+// Reserve 在原支付单上串行占额，事务结束并释放行锁后才由调用方请求退款渠道。
 func (r *refundRepoImpl) Reserve(ctx context.Context, m *model.RefundOrder) (bool, error) {
 	created := false
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var order model.PaymentOrder
+		// 不同退款号也可能指向同一支付单。锁住原单后再计算剩余额度，使并发退款依次检查。
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("mch_no=? AND app_no=? AND order_no=?", m.MchNo, m.AppNo, m.OrderNo).First(&order).Error; err != nil {
 			return err
 		}
 		var existing model.RefundOrder
 		err := tx.Where("mch_no=? AND app_no=? AND refund_no=?", m.MchNo, m.AppNo, m.RefundNo).First(&existing).Error
 		if err == nil {
+			// 相同退款号只有在原单、金额和币种一致时才能复用，否则属于请求冲突。
 			if existing.OrderNo != m.OrderNo || existing.RefundAmount != m.RefundAmount || existing.Currency != m.Currency {
 				return fmt.Errorf("refund key conflict")
 			}
@@ -235,6 +240,7 @@ func (r *refundRepoImpl) Reserve(ctx context.Context, m *model.RefundOrder) (boo
 			return fmt.Errorf("invalid refund reservation")
 		}
 		var reserved int64
+		// 处理中和已成功的退款都占用额度，只有失败、关闭或取消的记录释放额度。
 		if err := tx.Model(&model.RefundOrder{}).Where("mch_no=? AND app_no=? AND order_no=? AND status NOT IN ?", m.MchNo, m.AppNo, m.OrderNo, []refund.Status{refund.Status_Failed, refund.Status_Closed, refund.Status_Cancel}).Select("COALESCE(SUM(refund_amount),0)").Scan(&reserved).Error; err != nil {
 			return err
 		}

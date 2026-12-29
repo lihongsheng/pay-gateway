@@ -94,6 +94,7 @@ func AggregateGetApplication(c *gin.Context) {
 	if r.MultiChannel == enum.MultiChannel_Enable {
 		multiChannel = true
 	}
+	// 面向付款人只返回展示信息和多渠道开关，应用密钥和代理配置不随响应下发。
 	response.OK(c, public.AggregateApplication{
 		AppNo:        r.AppNo,
 		PayTitle:     r.PaymentTitle,

@@ -56,6 +56,7 @@ func SearchTradeOrder(c *gin.Context) {
 		response.Fail(c, err.Error())
 	}
 	user := GetUserInfo(c)
+	// 在查询明细和总数前统一限定商户范围，两个查询都以登录身份为准。
 	if user.ISMch() {
 		req.MchNo = user.HaveMchNo
 	}

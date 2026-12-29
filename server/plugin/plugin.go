@@ -3,17 +3,17 @@
 // 插件以 Go 包形式存在于 server/plugin/<name>/，
 // 在其 init() 内调用 plugin.Register(p) 完成自注册。
 //
-// 启动期 initialize.LoadPlugins() / SyncOnBoot() 行为：
-//   - 把每个插件的 Models() 注册到 installer，参与在线初始化与启动期增量迁移
-//   - 把每个插件的 Apis() / Menus() 在启动时按 (path,method) / (name) 做幂等 upsert
-//   - SeedTable(db) 仅在「插件目标表当前为空」时执行，避免重复写入
-//   - RegisterRoute(g) 挂到 /private/v1/plugin/<name>
+// 插件从注册到提供服务分为以下步骤。
+//   - Register 将模型和首次安装时的初始化函数注册到 installer。
+//   - SyncOnBoot 同步表结构、菜单和平台接口权限，并按首个模型对应的表判断是否需要补种数据。
+//   - InitPlugins 先收集接口实现，再为各插件装配依赖。
+//   - RegisterRoute 将后台接口挂到 /private/v1/plugin/<name>。
 //
 // 菜单设计：
 //
 //	插件 Menus() 返回的是完整菜单树（含 catalog / menu / button 节点），
 //	button 节点作为 menu 的 Children 存在，通过 type="button" 区分。
-//	upsert 时递归处理整棵树，按 name 幂等。
+//	同步时按名称和系统类型匹配节点，平台与商户可以使用同名菜单。
 package plugin
 
 import (
@@ -51,10 +51,10 @@ type Plugin interface {
 	Name() string                       // 唯一名（路由前缀 / 表前缀建议同名）
 	Version() string                    // 版本号
 	Models() []interface{}              // 参与 AutoMigrate 的 Model
-	Menus() []system.SysMenu            // 注入菜单树（含 catalog/menu/button；按 Name 幂等）；API 规则通过菜单 ApiRules 字段注入
+	Menus() []system.SysMenu            // 返回菜单树，通过各节点的 ApiRules 声明接口权限
 	InitServices(ctx InitContext) error // 初始化插件自身服务层（在 SyncOnBoot 之后、RegisterRoute 之前调用）
 	RegisterRoute(g *gin.RouterGroup)   // 仅传入已启用 JWT 和 Casbin 的插件专属路由组
-	SeedTable(db *gorm.DB) error        // 插件自身业务表的初始数据；仅在目标表为空时调用
+	SeedTable(db *gorm.DB) error        // 首次安装时执行，启动补种由 seedIfEmpty 判断
 }
 
 // PublicPlugin 仅用于收银台、签名支付和回调等独立于后台登录的接口。
@@ -77,7 +77,7 @@ func Register(p Plugin) {
 	installer.Register(p.Models()...)
 
 	// 把插件菜单/API/SeedTable 推到 installer.Seed，用于「首次在线安装」
-	// 启动期增量同步则由 initialize.SyncOnBoot 单独处理
+	// 启动期增量同步则由 SyncOnBoot 单独处理
 	pl := p
 	installer.RegisterSeed(func(d installer.SeedDeps) error {
 		if err := upsertMenusAndApis(d.DB, pl, true); err != nil {
@@ -146,7 +146,7 @@ func collectPlatformAPIRules(menus []system.SysMenu, out *[]system.ApiRule) {
 }
 
 // upsertMenuTree 递归创建 / 更新单棵菜单子树
-// parentID 为父节点 ID；创建成功后按 name 幂等，已存在则更新字段
+// 按名称和系统类型查找原节点，复用其主键作为子节点的 parentID。
 func upsertMenuTree(db *gorm.DB, m *system.SysMenu, parentID uint, attachSuper bool) error {
 	children := m.Children
 	m.Children = nil
@@ -249,6 +249,7 @@ func seedIfEmpty(db *gorm.DB, p Plugin) error {
 func InitPlugins(ctx InitContext) error {
 	ctx.contracts = &contracts{values: make(map[reflect.Type]any)}
 	plugins := All()
+	// 先收集所有插件提供的接口，再统一装配，避免消费方依赖插件的注册顺序。
 	for _, p := range plugins {
 		if provider, ok := p.(Provider); ok {
 			if err := provider.Provide(ctx); err != nil {
@@ -256,6 +257,7 @@ func InitPlugins(ctx InitContext) error {
 			}
 		}
 	}
+	// 封存后只能解析已有实现，后续初始化不能再更换其他插件持有的依赖。
 	ctx.contracts.sealed = true
 	for _, p := range plugins {
 		if err := p.InitServices(ctx); err != nil {

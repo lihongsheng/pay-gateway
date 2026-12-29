@@ -10,7 +10,7 @@ import (
 //go:embed 001_order_indexes.sql
 var orderIndexes string
 
-// Apply after AutoMigrate. Never merge or delete historical orders on conflict.
+// 在 AutoMigrate 完成后检查索引，遇到冲突时返回错误，不自动合并或删除历史订单。
 func EnsureOrderIndexes(db *gorm.DB) error {
 	for _, line := range strings.Split(strings.TrimSpace(orderIndexes), "\n") {
 		sql := strings.TrimSuffix(strings.TrimSpace(line), ";")
@@ -25,6 +25,7 @@ func EnsureOrderIndexes(db *gorm.DB) error {
 		table, name := fields[len(fields)-1], fields[len(fields)-3]
 		unique := strings.HasPrefix(sql, "CREATE UNIQUE")
 		if db.Migrator().HasIndex(table, name) {
+			// 仅索引同名不能保证幂等约束生效，还要核对唯一性、完整列和字段顺序。
 			if unique && db.Dialector.Name() == "mysql" {
 				var found int64
 				err := db.Raw("SELECT COUNT(*) FROM (SELECT index_name FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name=? AND index_name=? AND non_unique=0 AND sub_part IS NULL GROUP BY index_name HAVING GROUP_CONCAT(column_name ORDER BY seq_in_index)=?) idx", table, name, strings.TrimSuffix(cols, ")")).Scan(&found).Error
@@ -37,6 +38,7 @@ func EnsureOrderIndexes(db *gorm.DB) error {
 			}
 			continue
 		}
+		// 创建订单唯一索引前检查业务键，遇到空值时中止并交由维护者修复数据。
 		if unique && table != "event_process_record" {
 			var n int64
 			key := strings.TrimSuffix(strings.Split(cols, ",")[2], ")")

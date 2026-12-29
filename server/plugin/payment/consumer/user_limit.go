@@ -23,6 +23,7 @@ func (p *userLimitConsumer) Message(ctx context.Context, msg string) error {
 	if err != nil {
 		return err
 	}
+	// 钱包授权受限时更新账号当日限制，后续选路会过滤受限账号。
 	err = enter.ServiceApiApp.RouterStatisticsService.HandleUserLimitEvent(ctx, &eventDetail)
 	if err != nil {
 		l.Error("userLimitConsumer", zap.Error(err))

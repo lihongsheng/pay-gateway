@@ -40,6 +40,7 @@ func (p *paymentOrderRepoImpl) SavePaymentExpireRecord(ctx context.Context, req 
 	return p.db.WithContext(ctx).Create(req).Error
 }
 
+// GetPaymentExpireRecord 按到期时间和主键继续扫描，同一秒内到期的订单也能逐批取完。
 func (p *paymentOrderRepoImpl) GetPaymentExpireRecord(ctx context.Context, start, end time.Time, limit int, after time.Time, lastId int64) ([]*model.PaymentExpireRecord, error) {
 	var m []*model.PaymentExpireRecord
 	return m, p.db.WithContext(ctx).Where("expire_time >= ? and expire_time <= ? and (expire_time > ? OR (expire_time = ? AND id > ?))", start, end, after, after, lastId).Order("expire_time ASC, id ASC").Limit(limit).Find(&m).Error
@@ -67,6 +68,7 @@ func (p *paymentOrderRepoImpl) SearchModel(ctx context.Context, req *dto.SearchR
 	if req.PageSize > 0 {
 		pageSize = req.PageSize
 	}
+	// 游标与排序都使用创建时间和主键，时间相同的记录用主键确定下一页的边界。
 	if req.UseCursor {
 		if req.BeforeID > 0 {
 			query = query.Where("created_at < ? OR (created_at = ? AND id < ?)", req.BeforeTime, req.BeforeTime, req.BeforeID)
@@ -166,6 +168,7 @@ func (p *paymentOrderRepoImpl) UpdateStatus(ctx context.Context, req *entity.Pay
 		p.rdb.Del(ctx, keys...)
 	}
 	err := p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// 把读取时的旧状态作为更新条件，回调和查单并发时，已变化的订单交由调用方重新读取。
 		result := tx.Model(&model.PaymentOrder{}).Where("mch_no=? AND app_no=? AND id=? AND status=?", req.MchNo, req.AppNo, req.ID, old).Updates(updates)
 		if result.Error != nil {
 			return result.Error
@@ -173,6 +176,7 @@ func (p *paymentOrderRepoImpl) UpdateStatus(ctx context.Context, req *entity.Pay
 		if result.RowsAffected != 1 {
 			return ErrOrderChanged
 		}
+		// 只有状态真正切换才写事件，单独补齐渠道流水号不会重复触发统计和通知。
 		if status, ok := updates["status"].(payment.Status); ok && status != old {
 			copy := *req
 			copy.Status = old
@@ -182,6 +186,7 @@ func (p *paymentOrderRepoImpl) UpdateStatus(ctx context.Context, req *entity.Pay
 				evt.ErrCode = details.ErrCode
 			}
 			evt.Retry = req.Retry
+			// 同一订单可多次进入临时失败，事件编号加入重试次数，以区分不同支付尝试。
 			if status == payment.Status_TempFailed {
 				evt.EventId = fmt.Sprintf("%s_%d", evt.EventId, req.Retry)
 			}
@@ -189,6 +194,7 @@ func (p *paymentOrderRepoImpl) UpdateStatus(ctx context.Context, req *entity.Pay
 		}
 		return nil
 	})
+	// 事务结束后再次清理两种单号对应的缓存，减少并发查询回填旧值的影响。
 	p.invalidate(ctx, req)
 	return err
 }
@@ -220,6 +226,7 @@ func (p *paymentOrderRepoImpl) GetOrderWithCache(ctx context.Context, req public
 			return &order, nil
 		}
 	}
+	// 缓存中没有有效主键时回源。商户和应用始终参与过滤，两个单号同时提供时必须都匹配。
 	query := p.db.WithContext(ctx).Where("mch_no = ? and app_no = ?", req.MchNo, req.AppNo)
 	if req.OrderNo != "" {
 		query = query.Where("order_no = ?", req.OrderNo)
@@ -239,7 +246,7 @@ func (p *paymentOrderRepoImpl) GetOrderWithCache(ctx context.Context, req public
 	return r, nil
 }
 
-// Save creates a cashier order. Reserve claims the channel call before any remote I/O.
+// Save 仅创建收银台订单，实际支付前还需要通过 Reserve 取得调用渠道的处理权。
 func (p *paymentOrderRepoImpl) Save(ctx context.Context, order *entity.PaymentOrder) error {
 	if order.ID != 0 {
 		return ErrOrderChanged
@@ -255,6 +262,7 @@ func (p *paymentOrderRepoImpl) insert(ctx context.Context, order *entity.Payment
 		if err := tx.Create(m).Error; err != nil {
 			return err
 		}
+		// 在写入订单的事务中使用新主键构造首条事件，事务成功后才回填调用方的实体。
 		copy := *order
 		copy.ID = m.ID
 		copy.Status = 0
@@ -275,6 +283,7 @@ func (p *paymentOrderRepoImpl) invalidate(ctx context.Context, o *entity.Payment
 	}
 }
 
+// Reserve 通过唯一键竞争新订单的处理权。已有订单则用旧状态做条件更新，成功后才能调用渠道。
 func (p *paymentOrderRepoImpl) Reserve(ctx context.Context, o *entity.PaymentOrder) error {
 	if o.ID == 0 {
 		o.Status = payment.Status_Pending

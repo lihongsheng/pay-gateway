@@ -12,6 +12,7 @@ type riskProgram struct {
 	needsCount bool
 }
 
+// requiresCount 遍历嵌套条件，任意一层引用失败次数都需要加载该指标。
 func requiresCount(n rules.Node) bool {
 	if n.ID == "risk.failed_10m" {
 		return true
@@ -33,7 +34,7 @@ func riskInput(q rules.RiskRequest) rules.InputCtx {
 	return input
 }
 
-// riskDecision evaluates all independent policies. Any execution failure invalidates the batch.
+// riskDecision 汇总各条策略的结果，命中复核后仍需继续检查是否有拒绝规则。
 func riskDecision(ctx context.Context, programs []*riskProgram, f rules.InputCtx) (rules.Decision, error) {
 	d := rules.Decision{Status: rules.Miss, Results: []rules.Result{}}
 	unknown := false
@@ -44,6 +45,7 @@ func riskDecision(ctx context.Context, programs []*riskProgram, f rules.InputCtx
 			result.Action = &a
 		}
 		d.Results = append(d.Results, result)
+		// 执行异常使整次决策失败，保留已执行轨迹并清除先前命中的动作。
 		if err != nil {
 			d.Status = rules.Failed
 			d.ErrorCode = result.ErrorCode
@@ -56,11 +58,13 @@ func riskDecision(ctx context.Context, programs []*riskProgram, f rules.InputCtx
 				d.Status = rules.Unknown
 			}
 		}
+		// 保留首次命中的动作，后续拒绝可以覆盖复核，复核不能覆盖拒绝。
 		if result.Status == rules.Hit && (d.Action == nil || result.Action.Type == "deny") {
 			d.Action = result.Action
 			d.Status = rules.Hit
 		}
 	}
+	// 只要还有条件无法判定，就不能排除拒绝的可能。已明确拒绝时仍执行拒绝。
 	if unknown && (d.Action == nil || d.Action.Type != "deny") {
 		d.Status = rules.Unknown
 		d.Action = nil

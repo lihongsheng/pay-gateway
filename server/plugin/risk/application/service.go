@@ -22,6 +22,7 @@ type Service struct {
 
 func (s *Service) program(p entity.Policy) (*riskProgram, error) {
 	key := fmt.Sprintf("risk-%d-v%d", p.ID, p.Version)
+	// 编辑时策略版本可能尚未递增，将定义内容纳入缓存键，避免校验时复用旧规则。
 	cacheKey := key + ":" + string(p.Definition)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -37,6 +38,7 @@ func (s *Service) program(p entity.Policy) (*riskProgram, error) {
 		return nil, err
 	}
 	pr := &riskProgram{Program: compiled, action: d.Action, needsCount: requiresCount(d.Rules)}
+	// 新建前的校验没有持久化 ID，不缓存。缓存达到上限时整体重建。
 	if p.ID != 0 {
 		if len(s.cache) >= 256 || s.cache == nil {
 			s.cache = make(map[string]*riskProgram)
@@ -66,6 +68,7 @@ func (s *Service) Save(ctx context.Context, p entity.Policy) error {
 	return errors.New("商户与应用不匹配")
 }
 func (s *Service) Toggle(ctx context.Context, id, version uint, enabled bool) error {
+	// 启用前重新编译目标版本。停用不依赖编译，以便撤下已损坏的规则。
 	if enabled {
 		rows, err := s.Store.List(ctx, "", "")
 		if err != nil {
@@ -95,9 +98,11 @@ func (s *Service) Check(ctx context.Context, q rules.RiskRequest) (rules.Decisio
 	if err != nil {
 		return fail(err)
 	}
+	// 同一订单号的重试必须与复核快照一致，避免把旧结论套用到已改变的交易。
 	if existing != nil && !existing.SameOrder(q) {
 		return fail(errors.New("复核订单不一致"))
 	}
+	// 人工驳回和规则拒绝都直接生效。已批准的订单仍要检查当前规则。
 	if existing != nil && (existing.Status == "rejected" || existing.Status == "denied") {
 		return caseDecision(existing), nil
 	}
@@ -119,6 +124,7 @@ func (s *Service) Check(ctx context.Context, q rules.RiskRequest) (rules.Decisio
 		needCount = needCount || pr.needsCount
 	}
 	facts := riskInput(q)
+	// 同一次决策只查询一次失败次数，让所有依赖该指标的规则共享同一个值。
 	if needCount {
 		count, err := s.Data.FailedOrders(ctx, q)
 		if err != nil {
@@ -135,6 +141,7 @@ func (s *Service) Check(ctx context.Context, q rules.RiskRequest) (rules.Decisio
 		if d.Action.Type == "deny" {
 			status = "denied"
 		}
+		// 新命中的复核规则需要重新建单，拒绝动作优先于历史批准结果。
 		if existing == nil || status == "denied" || !existing.Covers(d) {
 			var previousID uint
 			if existing != nil {
@@ -151,6 +158,7 @@ func (s *Service) Check(ctx context.Context, q rules.RiskRequest) (rules.Decisio
 		if status == "denied" {
 			return d, nil
 		}
+		// 并发写入后返回的记录可能仍是旧批准，必须再次确认覆盖本次命中项。
 		if existing.Status == "approved" && !existing.Covers(d) {
 			return fail(errors.New("待重新复核"))
 		}

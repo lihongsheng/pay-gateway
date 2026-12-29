@@ -33,7 +33,7 @@ type ApplicationMchCacheInfo struct {
 type ApplicationCreateRequest struct {
 	ID      int64  `json:"id"`
 	AppName string `json:"app_name" binding:"required,min=2"` // 应用名字
-//	Secret           string         `json:"secret" binding:"required,len=32"`             // 应用秘密
+	//	Secret           string         `json:"secret" binding:"required,len=32"`             // 应用秘密
 	MchNo            string         `json:"mch_no"  binding:"omitempty,min=2"`       // 公司编号
 	Desc             string         `json:"desc"`                                    // 应用描述
 	PaymentTitle     string         `json:"payment_title"`                           // 支付的tiltle
@@ -49,6 +49,7 @@ type ApplicationCreateRequest struct {
 }
 
 func (a ApplicationCreateRequest) Validate() error {
+	// 启用自定义域名时同时要求提供域名和代理地址，避免只配置入口却缺少出站代理参数。
 	if a.IsCustomerDomain == 1 {
 		if a.CustomerDomain == "" {
 			return fmt.Errorf("代理模式下域名必须设置")

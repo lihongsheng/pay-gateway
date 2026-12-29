@@ -25,6 +25,7 @@ func (p *routerStatisticsConsumer) Message(ctx context.Context, msg string) erro
 	if err != nil {
 		return err
 	}
+	// 将渠道请求、成功和受限情况更新到账号日统计，供后续选路时读取。
 	err = enter.ServiceApiApp.RouterStatisticsService.HandlePaymentEvent(ctx, &eventDetail)
 	if err != nil {
 		l.Error("routerStatisticsConsumer", zap.Error(err))

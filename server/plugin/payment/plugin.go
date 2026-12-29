@@ -233,7 +233,7 @@ func (p) RegisterPublicRoutes(public *gin.RouterGroup) {
 	public.POST("notify/payment/:channel/:mchNo/:appNo/:orderNo", payApi.PaymentCallback)
 	public.POST("notify/test/payment/:channel/:mchNo/:appNo/:orderNo", payApi.PaymentTestCallback)
 	public.POST("notify/refund/:channel/:mchNo/:appNo/:tradeNo", payApi.RefundCallback)
-	// 需要验签的公共路由
+	// Gin 会把此处添加的中间件用于后续注册的路由。商户请求走应用验签，渠道回调保留各自的验证流程。
 	signPublic := public.Use(payMiddleware.SignMiddleware())
 	signPublic.POST("cashier/create", payApi.CashierCreate)
 	signPublic.POST("payment/pay", payApi.Pay)
@@ -245,10 +245,12 @@ func (p) RegisterPublicRoutes(public *gin.RouterGroup) {
 
 // InitServices 初始化支付插件服务层
 func (p) InitServices(ctx plugin.InitContext) error {
+	// 支付占单和事件去重依赖数据库唯一约束，索引检查失败时停止初始化。
 	if err := repo.EnsureOrderIndexes(ctx.DB); err != nil {
 		return err
 	}
 	svcApp := svc.NewServiceContext(ctx.DB, ctx.Redis, ctx.Publisher, ctx.Config.Plugin.PaymentConfig)
+	// 路由策略可选，账号仍需通过支付侧检查。缺少风控服务则中止初始化。
 	policy, _ := plugin.Resolve[rules.Router](ctx)
 	risk, ok := plugin.Resolve[rules.RiskGate](ctx)
 	if !ok {
@@ -256,6 +258,7 @@ func (p) InitServices(ctx plugin.InitContext) error {
 	}
 	domainService := domain.NewServiceGroup(domain.Dependencies{Risk: risk, Policy: policy, PaymentOrderRepo: svcApp.PaymentOrderRepo, PaymentAccountRepo: svcApp.PaymentAccountRepo, RefundRepo: svcApp.RefundRepo, RouterRepo: svcApp.RouterRepo, Channels: svcApp.Channels, Config: svcApp.Config, Test: ctx.Config.Env.IsTest()})
 	enter.Init(svcApp, domainService, ctx.Config)
+	// 填充注册阶段发布的同一个收银台对象，使已解析该契约的插件也能使用装配好的服务。
 	port, _ := plugin.Resolve[contract.Checkout](ctx)
 	checkout, ok := port.(*enter.Checkout)
 	if !ok {

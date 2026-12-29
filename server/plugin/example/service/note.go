@@ -1,4 +1,4 @@
-// Package example example 插件业务服务
+// Package service 处理示例插件的笔记用例，通过仓储接口读写笔记。
 package service
 
 import (
@@ -27,6 +27,7 @@ type noteService struct {
 var DefaultNote NoteService
 
 func (s *noteService) Create(req dtoExample.NoteCreateReq) (*exampleModel.Note, error) {
+	// 只从请求复制可编辑字段，创建成功后直接返回仓储回填了主键的对象。
 	n := &exampleModel.Note{Title: req.Title, Content: req.Content}
 	if err := s.repo.Create(n); err != nil {
 		return nil, err

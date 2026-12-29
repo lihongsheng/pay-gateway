@@ -101,6 +101,7 @@ func (t *tradeOrderService) EntityToParamResponse(ctx context.Context, req []*mo
 	return res, nil
 }
 
+// getLink 按本页订单去重并批量加载关联信息，列表和详情复用同一组编号映射。
 func (t *tradeOrderService) getLink(ctx context.Context, req []*model.PaymentOrder) (mch map[string]*system2.Merchant, app map[string]*model.Application, paymentAccount map[string]*model.PaymentAccount, err error) {
 	var mchNos = []string{}
 	var existMchNos = map[string]string{}
@@ -159,6 +160,7 @@ func (t *tradeOrderService) Count(ctx context.Context, req *dto.TradeSearchReque
 	if err := req.Validate(); err != nil {
 		return 0, err
 	}
+	// 总数按完整筛选范围计算，游标只决定本页从哪一条开始读取。
 	c, err := t.paymentOrderRepo.Count(ctx, &dto.SearchRequest{
 		OrderNo:   req.OrderNo,
 		TradeNo:   req.TradeNo,

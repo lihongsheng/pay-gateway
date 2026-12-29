@@ -2,8 +2,8 @@ package domain
 
 import (
 	"context"
-	errors2 "github.com/lihongsheng/pay-gateway/plugin/payment/errors"
 	"github.com/lihongsheng/pay-gateway/plugin/payment/dto"
+	errors2 "github.com/lihongsheng/pay-gateway/plugin/payment/errors"
 )
 
 type RuleEngine interface {
@@ -22,6 +22,8 @@ func NewRuleEngineService() RuleEngine {
 		ruleMap: ruleMap,
 	}
 }
+
+// Evaluate 要求账号通过所有内置限制检查。任一检查未启用或未通过都会排除该账号。
 func (r *RuleEngineService) Evaluate(ctx context.Context, conditions []*dto.RuleConditions) ([]string, error) {
 	var accountNo = make([]string, 0, len(conditions))
 	for _, item := range conditions {
@@ -85,6 +87,7 @@ func (r *RequestLimitRule) Match(condition *dto.RuleConditions) bool {
 			}
 		}
 	}
+	// 上限为零时不限制成功笔数，达到正数上限后立即停止分配。
 	if condition.MaxLimit > 0 && condition.RequestSuccess >= condition.MaxLimit {
 		return false
 	}

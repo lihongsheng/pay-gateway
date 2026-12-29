@@ -23,6 +23,7 @@ type TradeSearchRequest struct {
 }
 
 func (t *TradeSearchRequest) Validate() error {
+	// 游标首屏允许两个字段都为空，续页时必须同时传入上一页末条的时间和主键。
 	if t.UseCursor && (t.BeforeID < 0 || (t.BeforeID == 0) != t.BeforeTime.IsZero()) {
 		return errors.New("游标需同时提供 before_id 和 before_time")
 	}

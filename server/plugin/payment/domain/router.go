@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-// RouteOptions separates checkout display from account selection even when both know the amount.
+// RouteOptions 通过 DisplayOnly 区分钱包展示和实际支付，两者都可以传入订单金额。
 type RouteOptions struct {
 	Pinned      string
 	Excluded    []string
@@ -56,8 +56,7 @@ func (s *routerService) Rand(req []*entity.PaymentAccount) (*entity.PaymentAccou
 	return req[rand.Intn(len(req))], nil
 }
 
-// Select is shared by redirect previews and final order submission.
-// A policy can narrow the eligible set, never reintroduce a blocked account.
+// Select 为授权跳转和实际支付选择账号，先检查渠道能力和限额，再执行路由策略。
 func (s *routerService) Select(ctx context.Context, app *model.Application, query public.QueryCheckoutPaymentMethod, opts RouteOptions) (*entity.PaymentAccount, error) {
 	pinned, excluded, amount := opts.Pinned, opts.Excluded, opts.Amount
 	query.AppNo = app.AppNo
@@ -92,10 +91,12 @@ func (s *routerService) Select(ctx context.Context, app *model.Application, quer
 		accounts[a.AccountNo] = a
 		checks = append(checks, c)
 	}
+	// 先剔除受限、超额和调用方排除的账号，再把剩余账号交给路由插件。
 	allowed, err := s.RuleEngine.Evaluate(ctx, checks)
 	if err != nil {
 		return nil, err
 	}
+	// 没有金额时按预览处理。展示钱包或已指定账号时跳过随机分配，仍需检查可用性。
 	q := rules.RouteRequest{Merchant: app.MchNo, App: app.AppNo, At: now, Preview: amount == nil, Dispatch: !opts.DisplayOnly && pinned == ""}
 	q.Order.Country = rules.Text(query.Country)
 	q.Order.Device = rules.Text(string(query.Device))
@@ -127,11 +128,13 @@ func (s *routerService) Select(ctx context.Context, app *model.Application, quer
 		}
 		switch decision.Status {
 		case rules.Miss:
+			// 未命中规则也可能返回默认排序。没有排序结果时才保持支付侧原有顺序。
 			if len(decision.Accounts) == 0 {
 				break
 			}
 			fallthrough
 		case rules.Hit:
+			// 按决策顺序与可用账号取交集，策略不能把先前排除的账号加回来。
 			ranked := make([]string, 0, len(allowed))
 			for _, no := range decision.Accounts {
 				if slices.Contains(allowed, no) {
@@ -149,6 +152,7 @@ func (s *routerService) Select(ctx context.Context, app *model.Application, quer
 		}
 	}
 	var result []*entity.PaymentAccount
+	// 指定账号必须出现在最终候选中。评分写入副本，避免影响其他请求复用的账号对象。
 	for _, no := range allowed {
 		if a := accounts[no]; a != nil && (pinned == "" || no == pinned) {
 			copy := *a
@@ -173,6 +177,7 @@ func (s *routerService) GetAvailablePayment(ctx context.Context, req *public.Que
 		return nil, errors.WrapError(errors.ErrPayChannelNotSupport, "未找到支持的支付渠道", err)
 	}
 	var availableApps = make([]*entity.PaymentAccount, 0, len(apps))
+	// 支付方式和产品齐全时精确匹配，否则按设备查询渠道支持的产品。
 	if req.PaymentMethod > 0 && req.PaymentProduct > 0 {
 		availableApps = s.getPaymentAccount(ctx, apps, req.PaymentMethod, req.PaymentProduct)
 	} else if req.Device != "" {

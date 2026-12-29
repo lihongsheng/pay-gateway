@@ -28,6 +28,7 @@ func SignMiddleware() gin.HandlerFunc {
 			c.AbortWithStatusJSON(403, err)
 			return
 		}
+		// 验签通过后再将对应应用写入请求上下文，下游按该应用核对业务参数。
 		newCtx := contextkey.WithAppInfo(c.Request.Context(), appInfo)
 		c.Request = c.Request.WithContext(newCtx)
 		c.Next()

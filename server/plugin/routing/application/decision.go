@@ -47,6 +47,7 @@ func compileRule(row *entity.Rule) (*routeProgram, error) {
 	if err := then.Validate(); err != nil {
 		return nil, err
 	}
+	// 将指定账号转换为共享引擎动作，支付方式、渠道和调度策略留在路由插件处理。
 	if len(then.Accounts) == 1 {
 		action = rules.Action{Type: "require_account", AccountNo: then.Accounts[0]}
 	} else if len(then.Accounts) > 1 {
@@ -63,7 +64,7 @@ func compileRule(row *entity.Rule) (*routeProgram, error) {
 	return newRouteProgram(program, action, then)
 }
 
-// Router caches immutable programs by exact content, never by rule number alone.
+// Router 共享已编译的规则，每次请求单独构造输入和决策轨迹。
 type Router struct {
 	Source repo.ActiveRules
 	mu     sync.RWMutex
@@ -71,6 +72,7 @@ type Router struct {
 }
 
 func (r *Router) program(row *entity.Rule) (*routeProgram, error) {
+	// 用完整规则值作为缓存键，同一编号下条件、动作或 DSL 变化都会重新编译。
 	r.mu.RLock()
 	p := r.cache[*row]
 	r.mu.RUnlock()
@@ -92,6 +94,7 @@ func (r *Router) program(row *entity.Rule) (*routeProgram, error) {
 
 func (r *Router) Decide(ctx context.Context, q rules.RouteRequest) (rules.Decision, error) {
 	d := rules.Decision{Status: rules.Miss, Results: []rules.Result{}}
+	// 保留已评估的规则轨迹供排查，失败时清空可能被支付侧误用的账号和动作。
 	fail := func(err error) (rules.Decision, error) {
 		d.Status = rules.Failed
 		d.ErrorCode = "route_failed"
@@ -129,6 +132,7 @@ func (r *Router) Decide(ctx context.Context, q rules.RouteRequest) (rules.Decisi
 		var matches []rules.Candidate
 		var action *rules.Action
 		unknown := false
+		// 每个账号的统计值不同，需要逐个代入同一订单条件，并记录各自的求值结果。
 		for _, candidate := range q.Candidates {
 			result, err := program.Evaluate(ctx, routeInput(q.Order, candidate))
 			result.Candidate = candidate.Number
@@ -151,11 +155,13 @@ func (r *Router) Decide(ctx context.Context, q rules.RouteRequest) (rules.Decisi
 			action = result.Action
 			matches = append(matches, candidate)
 		}
+		// 首条有明确命中的规则决定候选集合，即使同一规则下有其他账号缺少数据。
 		if len(matches) > 0 {
 			d.Status = rules.Hit
 			d.Action = action
 			return rank(program, matches)
 		}
+		// 无命中且有缺失值时停止匹配。预览返回轨迹，实际支付返回错误，避免落入低优先级规则。
 		if unknown {
 			d.Status = rules.Unknown
 			if q.Preview {
@@ -165,5 +171,6 @@ func (r *Router) Decide(ctx context.Context, q rules.RouteRequest) (rules.Decisi
 			return d, errors.New("路由条件数据不完整")
 		}
 	}
+	// 所有规则均未命中时，用默认评分对支付侧提供的全部可用账号排序。
 	return rank(&routeProgram{}, q.Candidates)
 }

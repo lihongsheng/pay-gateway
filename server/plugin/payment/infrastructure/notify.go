@@ -7,6 +7,7 @@ import (
 	"time"
 )
 
+// Notify 只负责发送一次商户回调并返回 HTTP 状态码，重试轮次和结果落库由应用层决定。
 func Notify(ctx context.Context, url string, payload any) (int, error) {
 	resp, err := utils.HttpJsonPost(ctx, url, payload, 30*time.Second)
 	if resp != nil {

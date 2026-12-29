@@ -16,6 +16,8 @@ func (r RiskData) Applications(ctx context.Context) ([]rules.Application, error)
 	err := r.DB.WithContext(ctx).Model(&model.Application{}).Select("mch_no AS merchant, app_no AS app, app_name AS name").Order("mch_no, app_no").Scan(&rows).Error
 	return rows, err
 }
+
+// FailedOrders 统计检查时刻前十分钟内同商户、同应用的失败及临时失败订单，排除当前订单的重试。
 func (r RiskData) FailedOrders(ctx context.Context, q rules.RiskRequest) (int64, error) {
 	var count int64
 	err := r.DB.WithContext(ctx).Model(&model.PaymentOrder{}).

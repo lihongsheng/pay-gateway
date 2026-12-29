@@ -19,7 +19,7 @@ type Session struct {
 	Theme   *domain.Theme     `json:"theme,omitempty"`
 }
 
-// Present uses only the authenticated order scope. Status polling skips branding and wallet lookup.
+// Present 按已校验订单的商户和应用加载主题。状态轮询只返回摘要，跳过主题和钱包展示。
 func (s Service) Present(ctx context.Context, order *checkout.Snapshot, statusOnly bool) (*Session, error) {
 	if order == nil || order.MerchantNo == "" || order.AppNo == "" {
 		return nil, errors.New("收银台订单归属无效")
@@ -28,6 +28,7 @@ func (s Service) Present(ctx context.Context, order *checkout.Snapshot, statusOn
 	if statusOnly {
 		return out, nil
 	}
+	// 主题缺失或读取失败时仍可支付，零值主题会被规范化为默认配色。
 	var theme domain.Theme
 	if s.Themes != nil {
 		if selected, err := s.Themes.Lookup(ctx, order.MerchantNo, order.AppNo); err == nil {
@@ -36,6 +37,7 @@ func (s Service) Present(ctx context.Context, order *checkout.Snapshot, statusOn
 	}
 	theme = theme.Normalize()
 	out.Theme = &theme
+	// 在副本上按评分降序排列，同分沿用支付服务的顺序，不修改原始快照。
 	wallets := slices.Clone(order.Wallets)
 	slices.SortStableFunc(wallets, func(a, b checkout.Wallet) int { return cmp.Compare(b.Score, a.Score) })
 	for _, wallet := range wallets {

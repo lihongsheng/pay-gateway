@@ -25,6 +25,7 @@ func (p) Version() string { return "0.1.0" }
 func (p) Models() []interface{} { return []interface{}{&exampleModel.Note{}} }
 
 func (p) Menus() []system.SysMenu {
+	// 列表权限随菜单授予，新增和删除各自绑定按钮权限，便于单独授权。
 	return []system.SysMenu{
 		{
 			Type:      system.MenuTypeMenu,
@@ -54,6 +55,7 @@ func (p) RegisterRoute(g *gin.RouterGroup) {
 }
 
 func (p) SeedTable(db *gorm.DB) error {
+	// 启动时框架会先判断笔记表是否为空，已有笔记时跳过示例数据写入。
 	return db.Create(&exampleModel.Note{Title: "Hello", Content: "示例插件初始化笔记"}).Error
 }
 

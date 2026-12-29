@@ -19,9 +19,9 @@ type PaymentAccountService interface {
 	Get(ctx context.Context, id int64) (*dto.PaymentAccountDetail, error)
 	// GetByAccountNo 后台获取，带有数据验证
 	GetByAccountNo(ctx context.Context, accNo string) (*entity.PaymentAccount, error)
-	// Save 后台获取，带有数据验证
+	// Save 校验渠道配置和应用归属后保存账号，并更新应用的账号版本。
 	Save(ctx context.Context, app *dto.PaymentAccountCreateRequest) error
-	// GetAccountByAppNo 后台获取，带有数据验证-
+	// GetAccountByAppNo 查询应用下的账号及其支付方式配置。
 	GetAccountByAppNo(ctx context.Context, appNo string) ([]*dto.PaymentAccountDetail, error)
 	GetApplicationChannelConfig(ctx context.Context, appNo string) ([]*iface.ChannelOption, error)
 	GetPaymentProduct(channelCode string) ([]dto.PaymentMethodConfig, error)
@@ -69,6 +69,7 @@ func (s *paymentAccountService) Save(ctx context.Context, app *dto.PaymentAccoun
 		return err
 	}
 	id := channel.Channel(channel.Channel_value[app.Channel])
+	// 先用对应渠道的配置规范校验参数，避免无效配置写入后才在支付时失败。
 	if err := s.channels.ValidateConfig(id, app.ChannelConfig); err != nil {
 		return errors2.NewError(errors2.ErrCodeInvalidParam, err.Error())
 	}
@@ -87,6 +88,7 @@ func (s *paymentAccountService) Save(ctx context.Context, app *dto.PaymentAccoun
 		return err
 	}
 	version := entity.GenAppAccountVersion()
+	// 账号配置与应用账号版本一起提交，使各实例能依据版本变化重新加载账号列表。
 	err = s.unit.Within(ctx, func(ctx context.Context) error {
 		if err := s.paymentAccountRepo.Save(ctx, app); err != nil {
 			return err
@@ -96,6 +98,7 @@ func (s *paymentAccountService) Save(ctx context.Context, app *dto.PaymentAccoun
 	if err != nil {
 		return err
 	}
+	// 本地刷新发生在事务提交之后，此处报错时数据库中的配置已经保存。
 	err = s.paymentAccountRepo.RefreshAppAccountsCache(ctx, app.AppNo, version)
 	if err != nil {
 		return err
@@ -187,6 +190,7 @@ func (s *paymentAccountService) entityToParamResponse(app *entity.PaymentAccount
 	return result, nil
 }
 
+// BuildPaymentMethod 以渠道支持的方式和产品为准，再标出当前账号已经配置的组合。
 func BuildPaymentMethod(payDri []iface.PaymentMethod, have []entity.PaymentMethod) []dto.PaymentMethodConfig {
 	var result = make([]dto.PaymentMethodConfig, 0, len(have))
 	var maps = map[string][]entity.PaymentMethod{}

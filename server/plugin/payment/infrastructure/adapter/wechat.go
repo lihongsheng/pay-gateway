@@ -41,6 +41,7 @@ func init() {
 	wechatUtil.DefaultHTTPClient.Transport = DefaultTransport
 }
 func (t *Transport) RoundTrip(req *http.Request) (*http.Response, error) {
+	// 从当前请求读取应用专属代理，未配置时沿用默认传输，避免不同应用共享代理设置。
 	proxyCtx := req.Context().Value(proxyCtx{})
 	if p, ok := proxyCtx.(http.RoundTripper); ok {
 		return p.RoundTrip(req)
@@ -108,6 +109,7 @@ func GetWechatOpenID(ctx context.Context, cache *CacheWechat, conf wechatConfig.
 	}
 	r, err := wc.GetOauth().GetUserAccessTokenContext(ctx, authCode)
 	if err != nil {
+		// 区分用户登录受限和普通授权失败，前者会触发账号限制事件。
 		if strings.Contains(err.Error(), "user limited") {
 			return "", errors2.NewError(errors2.ErrUserLimit, "限制登录")
 		}

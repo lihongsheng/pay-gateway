@@ -1,4 +1,4 @@
-// Package cashier owns the hosted checkout. Payment retains the signed merchant order endpoint.
+// Package cashier 负责收银台会话和付款人操作，商户签名建单入口仍由支付插件提供。
 package cashier
 
 import (
@@ -24,6 +24,7 @@ func (*cashierPlugin) Menus() []system.SysMenu        { return nil }
 func (*cashierPlugin) SeedTable(*gorm.DB) error       { return nil }
 func (*cashierPlugin) RegisterRoute(*gin.RouterGroup) {}
 func (p *cashierPlugin) InitServices(ctx plugin.InitContext) error {
+	// 收银台通过支付契约取订单和发起支付，不直接读取支付表或渠道配置。
 	orders, ok := plugin.Resolve[contract.Checkout](ctx)
 	if !ok {
 		return errors.New("cashier requires payment checkout")

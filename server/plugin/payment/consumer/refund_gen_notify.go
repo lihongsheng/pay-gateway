@@ -24,6 +24,7 @@ func (p *refundGenNotify) Message(ctx context.Context, msg string) error {
 	if err != nil {
 		return err
 	}
+	// 按退款成功事件创建首次通知，服务层按退款号判断是否已经生成。
 	err = enter.ServiceApiApp.RefundService.GenNotifyHandler(ctx, eventDetail)
 	if err != nil {
 		l.Error("refundNotify", zap.Error(err))

@@ -23,6 +23,7 @@ func (p *mchTotalStatistics) Message(ctx context.Context, msg string) error {
 	if err != nil {
 		return err
 	}
+	// 按商户维度统计首次订单事件，使用独立消费组与平台总量分别去重。
 	err = enter.ServiceApiApp.TradeStatisticsService.MchAllOrderStatistics(ctx, &eventDetail, p.GroupName())
 	if err != nil {
 		l.Error("mchTotalStatistics", zap.Error(err))

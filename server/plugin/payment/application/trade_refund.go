@@ -60,6 +60,7 @@ func (t *tradeRefundService) AvailableRefundAmount(ctx context.Context, mchNO st
 	if !(order.Status == payment.Status_Success || order.Status == payment.Status_Refund) {
 		return 0, errors.New("此订单不可退款")
 	}
+	// 后台展示金额只扣已成功退款。提交时仓储还会计入处理中占额，最终可退金额以事务检查为准。
 	amount, err := t.refundRepo.CountAmount(ctx, mchNO, appNO, orderNo, []refund.Status{refund.Status_Success})
 	if err != nil {
 		return 0, err
@@ -78,6 +79,7 @@ func (t *tradeRefundService) Refund(ctx context.Context, req *admin.Refund) (*pu
 	if appInfo.MchNo != req.MchNo {
 		return nil, fmt.Errorf("商户号不匹配")
 	}
+	// 后台操作生成独立退款号并标记来源，随后复用商户接口的退款占额和渠道处理逻辑。
 	refundTradeNo, _ := utils.GenTradeNo(req.MchNo)
 	refundReq := public.RefundRequest{
 		OrderNo:  req.OrderNo,
@@ -205,6 +207,7 @@ func (t *tradeRefundService) getLink(ctx context.Context, req []*model.RefundOrd
 	for _, v := range paymentAccounts {
 		paymentAccount[v.AccountNo] = v
 	}
+	// 逐个核对支付账号，防止明细拼装时缺失原交易对应的收单信息。
 	for _, no := range paymentAccountNos {
 		if paymentAccount[no] == nil {
 			return nil, nil, nil, errors.New("支付账户不存在")

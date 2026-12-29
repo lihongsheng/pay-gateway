@@ -5,14 +5,14 @@ import (
 	"reflect"
 )
 
-// Provider publishes independent adapters before any plugin starts consuming them.
+// Provider 在各插件开始解析依赖之前注册可供其他插件调用的实现。
 type Provider interface{ Provide(InitContext) error }
 type contracts struct {
 	values map[reflect.Type]any
 	sealed bool
 }
 
-// Provide registers a single implementation of a public contract during startup.
+// Provide 按接口类型注册实现，同一接口只允许一个提供方。
 func Provide[T any](ctx InitContext, value T) error {
 	key := reflect.TypeFor[T]()
 	if ctx.contracts == nil || ctx.contracts.sealed {
@@ -21,6 +21,7 @@ func Provide[T any](ctx InitContext, value T) error {
 	if key.Kind() != reflect.Interface || any(value) == nil {
 		return fmt.Errorf("expected non-nil implementation for interface %v", key)
 	}
+	// 接口可能包着一个值为 nil 的指针，此时接口本身仍不等于 nil。
 	v := reflect.ValueOf(value)
 	if v.Kind() == reflect.Pointer && v.IsNil() {
 		return fmt.Errorf("nil provider for %v", key)
@@ -32,7 +33,7 @@ func Provide[T any](ctx InitContext, value T) error {
 	return nil
 }
 
-// Resolve is for plugin assembly only. Pass the resulting dependency to constructors.
+// Resolve 仅在装配阶段解析契约，业务服务通过构造函数接收解析出的依赖。
 func Resolve[T any](ctx InitContext) (T, bool) {
 	if ctx.contracts == nil || !ctx.contracts.sealed {
 		var zero T

@@ -7,6 +7,7 @@ import (
 	"github.com/lihongsheng/payment-sdk/enum/channel"
 )
 
+// Channels 通过同一套 SDK 注册信息提供渠道配置校验、能力查询和实际支付退款客户端。
 type Channels struct{}
 
 func (Channels) Payment(id channel.Channel, opts ...config.Option) (iface.Pay, error) {

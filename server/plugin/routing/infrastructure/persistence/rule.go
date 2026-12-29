@@ -67,6 +67,7 @@ func (r *routingRuleRepoImpl) Page(ctx context.Context, req *dto.RoutingRuleQuer
 
 // Summary 统计摘要
 func (r *routingRuleRepoImpl) Summary(ctx context.Context, req *dto.RoutingRuleQueryRequest) (*dto.RoutingRuleSummary, error) {
+	// 概览只按商户和应用限定范围，列表的状态、时间及分页条件不会改变总览数字。
 	baseQuery := r.db.WithContext(ctx).Model(&model.PayRoutingRule{}).Where("deleted_at IS NULL")
 
 	if req.MchNo != "" {
@@ -199,6 +200,7 @@ func toEntity(v *model.PayRoutingRule) *entity.Rule {
 		DeletedAt: v.DeletedAt}
 }
 
+// Active 按优先级降序提供规则，优先级相同则按编号升序，保证首次命中顺序稳定。
 func (r *routingRuleRepoImpl) Active(ctx context.Context, merchant, app string) ([]*entity.Rule, error) {
 	var rows []*model.PayRoutingRule
 	err := r.db.WithContext(ctx).Where("mch_no = ? AND app_no = ? AND deleted_at IS NULL AND rule_status = ?", merchant, app, enum.RuleStatusActive).Order("priority DESC,rule_no ASC").Find(&rows).Error

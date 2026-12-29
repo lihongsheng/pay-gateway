@@ -33,12 +33,13 @@ type Case struct {
 	ReviewedAt  *time.Time     `json:"reviewedAt"`
 }
 
+// SameOrder 同时核对订单归属、金额和风控维度，防止复核结果跨交易复用。
 func (c Case) SameOrder(q rules.RiskRequest) bool {
 	return c.App == q.App && c.Merchant == q.Merchant && c.OrderNo == q.OrderNo && c.AmountMinor == q.AmountMinor && c.Currency == q.Currency && c.Country == q.Country && c.Device == q.Device
 }
 
-// Covers reports whether the same rule versions already required review.
-// A new hit or a changed policy needs a new review even for the same order.
+// Covers 判断历史复核是否包含本次命中的全部规则版本。
+// 规则编号包含版本，因此新增命中或版本变化都需要重新复核。
 func (c Case) Covers(d rules.Decision) bool {
 	known := map[string]bool{}
 	for _, r := range c.Decision.Results {

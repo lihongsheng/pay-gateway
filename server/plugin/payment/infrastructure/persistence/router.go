@@ -69,6 +69,7 @@ func (r *routerRepoImpl) GetAppRouterStatisticFromCache(ctx context.Context, app
 			log.WithCtx(ctx).Error("MarshalCacheRouterStatistic", zap.Error(err), zap.String("cacheKey", key), zap.String("appNO", appNo))
 		} else {
 			ttl := enum.RouterStatisticCacheExpire
+			// 空结果只缓存一秒，避免当天首笔交易写入后长时间读不到统计值。
 			if len(app) == 0 {
 				ttl = time.Second
 			}
@@ -82,6 +83,7 @@ func (r *routerRepoImpl) getCacheKey(appNo string, t time.Time) string {
 	return fmt.Sprintf(enum.RouterStatisticCacheKeys, appNo, t.Format("2006-01-02"))
 }
 
+// SaveEvent 在一个事务中记录消费标记并累加指标，重复事件跳过累加，提交成功后清理缓存。
 func (r *routerRepoImpl) SaveEvent(ctx context.Context, stats *model.RouterAccountStatistic, id, kind string) error {
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		record := model.EventProcessRecord{EventID: id, EventType: kind, Consumer: "routerStatistics", ProcessedAt: time.Now().Unix()}
@@ -109,6 +111,7 @@ func (r *routerRepoImpl) Save(ctx context.Context, statics *model.RouterAccountS
 		"success_amount":   gorm.Expr("success_amount + ?", statics.SuccessAmount),
 		"updated_at":       time.Now(),
 	}
+	// 普通交易事件的限制标志为零，不能用它清除同一统计日已经记录的限制。
 	if statics.PaymentLimit != 0 {
 		updates["payment_limit"] = statics.PaymentLimit
 	}

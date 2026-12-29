@@ -85,6 +85,7 @@ func (p) InitServices(ctx plugin.InitContext) error {
 	// 创建 repo 层
 	ruleRepo := routingRepo.NewRoutingRuleRepo(ctx.DB)
 
+	// 支付插件提供已启用的收单账号，路由仓储再按现有规则过滤已绑定账号。
 	directory, _ := plugin.Resolve[contract.Accounts](ctx)
 	ruleService := service.NewRoutingRuleService(routingRepo.Accounts{DB: ctx.DB, Directory: directory}, ruleRepo)
 
@@ -102,6 +103,7 @@ func init() {
 	plugin.Register(p{})
 }
 
+// Provide 暴露订单决策接口，支付侧调用时无需依赖路由管理服务。
 func (p) Provide(ctx plugin.InitContext) error {
 	return plugin.Provide[rules.Router](ctx, &service.Router{Source: routingRepo.NewRoutingRuleRepo(ctx.DB)})
 }

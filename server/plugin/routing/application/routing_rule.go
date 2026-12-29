@@ -161,6 +161,7 @@ func (s *routingRuleService) ToggleStatus(ctx context.Context, req *dto.RoutingR
 		return nil
 	}
 
+	// 保存后账号可能已停用或被占用，激活前重新编译并检查当前可用性。
 	if targetStatus == enum.RuleStatusActive {
 		program, err := compileRule(existing)
 		if err != nil {
@@ -236,6 +237,7 @@ func (s *routingRuleService) checkAccounts(ctx context.Context, merchant, app st
 	if s.accounts == nil {
 		return errors.New("收单账号不可用")
 	}
+	// 查询时排除本条规则的绑定，允许编辑时保留原账号，再逐一核对提交的账号。
 	accounts, err := s.accounts.Available(ctx, merchant, app, id)
 	if err != nil {
 		return err

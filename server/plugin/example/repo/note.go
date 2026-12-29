@@ -1,4 +1,4 @@
-// Package example example 插件仓储层
+// Package repo 封装示例插件的笔记存储操作。
 package repo
 
 import (
@@ -24,6 +24,7 @@ func (r *noteRepo) Create(n *exampleModel.Note) error {
 }
 
 func (r *noteRepo) Delete(id uint) error {
+	// 按主键直接删除，不预先读取笔记。未匹配到记录时沿用 GORM 的返回结果。
 	return r.db.Delete(&exampleModel.Note{}, id).Error
 }
 

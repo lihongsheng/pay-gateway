@@ -50,6 +50,7 @@ func (s *paymentService) Callback(ctx context.Context, req *http.Request, appInf
 	if err != nil {
 		return nil, nil, nil, errors.WrapCode(errors.ErrPayOrderNotExist, err)
 	}
+	// 按原订单绑定的账号解析回调，不能用当前路由重新选择验签配置。
 	account, err = s.svc.PaymentAccountRepo.GetByAccountNoFormCache(ctx, payOrder.PaymentAccountNo)
 	if err != nil {
 		return nil, nil, nil, errors.WrapCode(errors.ErrPayChannelNotSupport, err)
@@ -62,11 +63,13 @@ func (s *paymentService) Callback(ctx context.Context, req *http.Request, appInf
 	if err != nil {
 		return nil, nil, nil, errors.WrapError(errors.ErrPayChannelNotSupport, "回调处理失败", err)
 	}
+	// 中信和诚信付回传的订单号对应网关交易号，支付成功时还需核对金额和币种。
 	if account.Channel == channel.Channel_Citic.String() || account.Channel == channel.Channel_Chengxinfu.String() {
 		if detail.OrderNo != payOrder.TradeNo || (detail.Status == payment.Status_Success && (detail.PayAmount.Total != payOrder.PaymentAmount || detail.PayAmount.Currency != payOrder.Currency)) {
 			return nil, nil, nil, errors.NewError(errors.ErrPayAmountErr, "渠道回调订单号、金额或币种不匹配")
 		}
 	}
+	// 只推进仍在处理中的订单，重复回调到达后不再改写终态和渠道流水号。
 	if payOrder.IsPending() {
 		updates := make(map[string]interface{})
 		updates["out_mch_trade_no"] = detail.TradeNo
@@ -106,6 +109,7 @@ func (s *paymentService) Close(ctx context.Context, req public.QueryPaymentReque
 		TradeNo: "",
 	})
 	if err != nil {
+		// 渠道明确不支持关单时允许本地关闭，其他错误需保留原状态。
 		if !errors3.IsNoSupport(err) {
 			return errors.WrapError(errors.ErrPayChannelNotSupport, "关闭订单失败", err)
 		}
@@ -127,6 +131,7 @@ func (s *paymentService) Query(ctx context.Context, req *public.QueryPaymentRequ
 	if err != nil {
 		return nil, errors.WrapCode(errors.ErrPayOrderNotExist, err)
 	}
+	// 只有尚在处理的交易才向渠道查单，避免查询结果覆盖已确认的状态。
 	if !payOrder.IsPending() {
 		return payOrder, nil
 	}
@@ -151,6 +156,7 @@ func (s *paymentService) Query(ctx context.Context, req *public.QueryPaymentRequ
 	}
 	oldStatus := payOrder.Status
 	payOrder.SetStatus(resp.Status)
+	// 查单只补齐缺失的渠道流水号，保留首次记录的对账依据。
 	if payOrder.OutMchTradeNo == "" && resp.TradeNo != "" {
 		payOrder.OutMchTradeNo = resp.TradeNo
 		updates["out_mch_trade_no"] = payOrder.OutMchTradeNo
@@ -171,7 +177,7 @@ func (s *paymentService) Payment(ctx context.Context, payOrder *entity.PaymentOr
 		return nil, nil, errors.NewError(errors.ErrCodeInvalidParam, "商户与应用不匹配")
 	}
 	if payOrder == nil {
-		// 已有支付成功订单
+		// 直连支付没有传入收银台订单，先按商户、应用和商户订单号查找历史请求。
 		payOrder, err = s.svc.PaymentOrderRepo.GetOrderWithCache(ctx, public.QueryPaymentRequest{
 			OrderNo: req.Order.OrderNo,
 			TradeNo: "",
@@ -183,6 +189,7 @@ func (s *paymentService) Payment(ctx context.Context, payOrder *entity.PaymentOr
 		}
 	}
 	var m *entity.PaymentOrder
+	// 重试必须指向同一笔交易，先核对归属、金额和账单国家，再判断是否允许重新支付。
 	if payOrder != nil {
 		if payOrder.PaymentAmount != req.Order.Amount.Total || payOrder.Currency != req.Order.Amount.Currency || payOrder.OrderNo != req.Order.OrderNo || payOrder.AppNo != req.AppNo || payOrder.MchNo != req.MchNo {
 			return nil, nil, errors.NewError(errors.ErrPayAmountErr, "订单归属、金额或币种不匹配")
@@ -194,6 +201,7 @@ func (s *paymentService) Payment(ctx context.Context, payOrder *entity.PaymentOr
 			return existingPayment(payOrder), payOrder, nil
 		}
 	}
+	// 只有确实需要发起渠道请求的订单才进入风控，并且必须在选账号和占单前通过。
 	if err := s.checkRisk(ctx, req); err != nil {
 		return nil, nil, err
 	}
@@ -220,6 +228,7 @@ func (s *paymentService) Payment(ctx context.Context, payOrder *entity.PaymentOr
 		return nil, nil, err
 	}
 	l := log.WithCtx(ctx)
+	// 先在数据库占单，再调用渠道。并发请求未抢到时只读回匹配的订单，避免重复扣款。
 	if err := s.svc.PaymentOrderRepo.Reserve(ctx, m); err != nil {
 		if !errors2.Is(err, repo.ErrOrderChanged) {
 			return nil, nil, errors.WrapError(errors.ErrCodeSysError, "支付占单失败", err)
@@ -236,7 +245,7 @@ func (s *paymentService) Payment(ctx context.Context, payOrder *entity.PaymentOr
 		err = fmt.Errorf("empty channel response")
 	}
 	if err != nil {
-		// Only a confirmed channel refusal permits another attempt. A timeout is ambiguous.
+		// 只有渠道明确限付才允许重试。超时或空响应无法证明扣款失败，需保留处理中状态并查单。
 		if !errors3.IsPaymentLimited(err) {
 			return nil, m, errors.WrapError(errors.ErrPayPending, "支付结果未确认，请查单", err)
 		}
@@ -253,6 +262,7 @@ func (s *paymentService) Payment(ctx context.Context, payOrder *entity.PaymentOr
 			m.OutMchTradeNo = payRes.TradeNo
 		}
 	}
+	// 渠道已受理时客户端可能已断开，给落库单独的超时时间，同时用原状态防止覆盖先到的回调。
 	c, cancel := context.WithTimeout(context.WithoutCancel(ctx), enum.SaveOrderTimeout)
 	defer cancel()
 	if m.Status != payment.Status_Pending || m.OutMchTradeNo != "" {
@@ -280,7 +290,7 @@ func (s *paymentService) Payment(ctx context.Context, payOrder *entity.PaymentOr
 	}, m, nil
 }
 func (s *paymentService) invokeChannelPayment(ctx context.Context, req *public.PaymentOrder, appInfo *model.Application, account *entity.PaymentAccount, tradeNo string, selfCallback string) (*dto.PayResponse, error) {
-	// 测试后删除
+	// 仅在测试环境用指定账号模拟渠道限付，验证支付重试流程。
 	if s.svc.Test && account.AccountNo == "P6b5e44d8e7c00" {
 		return nil, errors3.ErrorPaymentLimited("此商家的收款功能已被限制")
 	}
@@ -367,7 +377,7 @@ func buildModel(req *public.PaymentOrder, appInfo *model.Application, account *e
 	return result
 }
 
-// buildChannelPayOrder 只映射已校验的订单字段，渠道订单号使用网关交易号。
+// buildChannelPayOrder 将网关交易号和回调地址交给渠道，商户通知地址留给网关异步使用。
 func buildChannelPayOrder(req *public.PaymentOrder, tradeNo string, selfCallback string) *dto.PayOrder {
 	request := &dto.PayOrder{
 		Order: dto.Order{
@@ -452,6 +462,7 @@ func existingPayment(o *entity.PaymentOrder) *public.PaymentOrderResponse {
 	return &public.PaymentOrderResponse{OrderNo: o.OrderNo, TradeNo: o.TradeNo, OutTradeNo: o.OutMchTradeNo, Amount: public.Amount{Total: o.PaymentAmount, Currency: o.Currency}, Status: o.Status, RedirectURL: o.RedirectURL}
 }
 
+// checkRisk 只对未命中且无动作、或已明确批准的订单放行。数据缺失和未知动作都中止支付。
 func (s *paymentService) checkRisk(ctx context.Context, req *public.PaymentOrder) error {
 	if s.svc.Risk == nil {
 		return errors.NewError(errors.ErrCodeSysError, "风控服务不可用")

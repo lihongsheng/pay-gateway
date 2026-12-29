@@ -2,6 +2,7 @@ package model
 
 import "time"
 
+// OrderOutbox 保存随订单事务提交的待投递事件，AvailableAt 同时表示下一次可领取时间。
 type OrderOutbox struct {
 	ID          int64     `gorm:"primaryKey"`
 	MchNo       string    `gorm:"size:100;not null"`

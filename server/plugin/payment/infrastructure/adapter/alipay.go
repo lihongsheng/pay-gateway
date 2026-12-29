@@ -35,6 +35,7 @@ func (a *AlipayUser) GetUserOpenID(ctx context.Context, authCode string, account
 
 func GetAliUserOpenID(ctx context.Context, conf alipayConfig.Config, authCode string, app *model.Application) (string, error) {
 	var p *proxy.Proxy
+	// 授权请求使用所属应用的代理配置，换取的 OpenID 对应当前收单账号的支付宝应用。
 	if app.ProxyHost != "" {
 		p = &proxy.Proxy{
 			Host:     app.ProxyHost,

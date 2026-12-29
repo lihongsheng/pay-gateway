@@ -37,6 +37,7 @@ func (p *riskPlugin) Provide(ctx plugin.InitContext) error {
 	return plugin.Provide[rules.RiskGate](ctx, &application.Service{Store: persistence.Store{DB: ctx.DB}})
 }
 func (p *riskPlugin) InitServices(ctx plugin.InitContext) error {
+	// 复用支付侧拿到的同一个风控服务实例，在契约注册完成后补齐支付数据源。
 	gate, _ := plugin.Resolve[rules.RiskGate](ctx)
 	svc, ok := gate.(*application.Service)
 	if !ok {

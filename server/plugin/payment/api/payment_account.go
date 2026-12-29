@@ -58,6 +58,7 @@ func SavePaymentAccount(c *gin.Context) {
 		return
 	}
 	user := GetUserInfo(c)
+	// 商户不能通过请求体改变账号归属，服务层还会核对目标应用所属商户。
 	if user.ISMch() {
 		req.MchNo = user.HaveMchNo
 	}

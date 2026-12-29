@@ -90,7 +90,7 @@ func (s *applicationService) ChangeStatus(ctx context.Context, appId int64, stat
 	if err != nil {
 		return err
 	}
-	// 如果是商户用户，限制只能统计自己的应用
+	// 商户操作需从登录身份查回商户并核对应用归属，防止仅凭应用主键修改其他商户的状态。
 	if user.ISMch() {
 		// 验证商户是否存在
 		mch, err := s.mchRepo.GetByMchNo(ctx, user.HaveMchNo)

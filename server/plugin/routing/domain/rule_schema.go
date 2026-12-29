@@ -29,6 +29,7 @@ func mustDecodeDefinition(raw json.RawMessage) map[string]any {
 // GetSchema 返回完整的规则 schema 定义
 func (s *RuleSchemaService) GetSchema() *dto.RuleSchema {
 	definition := mustDecodeDefinition(rules.Schema())
+	// 枚举选项直接取自共享规则定义，让编辑器提交的值与引擎校验使用同一份字典。
 	choice := func(id, label string) dto.FieldDefinition {
 		options := rules.Choices(id)
 		values := make([]dto.OptionItem, 0, len(options))

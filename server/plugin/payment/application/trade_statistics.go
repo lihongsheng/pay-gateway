@@ -90,6 +90,7 @@ func (t *tradeStatisticsService) AllOrderStatistics(ctx context.Context, event *
 	if exits != nil {
 		return nil
 	}
+	// 预查只能过滤已处理的事件，事务内再以唯一键保护计数，防止并发投递重复累加。
 	err := t.unit.Within(ctx, func(ctx context.Context) error {
 		er := &model.EventProcessRecord{
 			EventID:     event.EventId,
@@ -118,6 +119,7 @@ func (t *tradeStatisticsService) buildAllOrderStatistic(event *event2.PaymentOrd
 	handler := false
 	switch event.NewStatus {
 	case payment.Status_Created, payment.Status_Pending, payment.Status_TempFailed, payment.Status_Failed:
+		// 总单量只统计没有前态的首次事件，同一订单后续进入其他状态不再增加总单量。
 		if event.OldStatus == 0 {
 			statics.Statistic = 1
 			handler = true
@@ -267,6 +269,7 @@ func (t *tradeStatisticsService) buildTradeStatistic(ctx context.Context, models
 	var mchNosExists = map[string]struct{}{}
 	var appNos = []string{}
 	var accountNos = []string{}
+	// 先收集并去重三类编号，再批量查名称，避免为每一行报表分别访问仓储。
 	for _, v := range models {
 		if v.MchNo != "" {
 			if _, ok := mchNosExists[v.MchNo]; !ok {
@@ -387,6 +390,7 @@ func (t *tradeStatisticsService) buildPaymentTradeStatistic(event *event2.Paymen
 		MchNo:         event.MchNo,
 	}
 	handler := false
+	// 处理中累计请求笔数与金额，成功单独记成交指标，直接失败时根据前态补记请求。
 	switch event.NewStatus {
 	case payment.Status_Pending:
 		statics.TotalOrder = 1
@@ -439,6 +443,7 @@ func (t *tradeStatisticsService) HandleRefundEvent(ctx context.Context, event *e
 }
 
 func (t *tradeStatisticsService) buildRefundTradeStatistic(ctx context.Context, event *event2.RefundOrderStatusEvent) (*model.TradeStatistic, error) {
+	// 退款统计按原支付单的创建日归集，跨日退款也要先读回原单日期。
 	payOrder, err := t.paymentOrderRepo.GetOrderWithCache(ctx, public.QueryPaymentRequest{
 		OrderNo: event.OrderNo,
 		AppNo:   event.AppNo,

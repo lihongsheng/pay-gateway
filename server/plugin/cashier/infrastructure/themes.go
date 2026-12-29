@@ -19,6 +19,8 @@ func NewThemes(cfg config.Config) Themes {
 	}
 	return Themes{values}
 }
+
+// Lookup 优先使用应用专属主题，未命中时只回退到同一商户的默认配置。
 func (t Themes) Lookup(_ context.Context, m, a string) (domain.Theme, error) {
 	if v, ok := t.values[scope{m, a}]; ok {
 		return v, nil

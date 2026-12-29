@@ -35,6 +35,7 @@ type EventRecordRepo interface {
 }
 
 type NotifyRepo interface {
+	// Claim 领取指定轮次的到期通知。返回 false 且无错误时，本次消费无需再发送。
 	Claim(ctx context.Context, id int64, kind enum.NotifyType, count int, mch, app, out string) (bool, error)
 	Get(ctx context.Context, mchNO, appNo string, notifyType enum.NotifyType, outNo string) (*model.NotifyRecord, error)
 	Save(ctx context.Context, record *model.NotifyRecord) error
@@ -61,6 +62,7 @@ type PaymentAccountRepo interface {
 type PaymentOrderRepo interface {
 	GetOrderWithCache(ctx context.Context, req public.QueryPaymentRequest) (*entity.PaymentOrder, error)
 	Save(ctx context.Context, order *entity.PaymentOrder) error
+	// Reserve 成功后才允许请求支付渠道。遇到 ErrOrderChanged 应查回最新状态。
 	Reserve(ctx context.Context, order *entity.PaymentOrder) error
 	UpdateStatus(ctx context.Context, req *entity.PaymentOrder, old payment.Status, updates map[string]interface{}) error
 	Search(ctx context.Context, req *dto.SearchRequest) ([]*entity.PaymentOrder, error)
@@ -77,6 +79,7 @@ type PaymentOrderRepo interface {
 }
 
 type RefundRepo interface {
+	// Reserve 返回是否首次占额。重放相同请求时回填原退款记录并返回 false。
 	Reserve(context.Context, *model.RefundOrder) (bool, error)
 	GetRefunds(ctx context.Context, mchNO, appNo, orderNo string, status []refund.Status) ([]*model.RefundOrder, error)
 	GetFromCache(ctx context.Context, request public.RefundQueryRequest) (*model.RefundOrder, error)
@@ -89,6 +92,7 @@ type RefundRepo interface {
 }
 
 type RouterRepo interface {
+	// SaveEvent 将路由统计增量和事件处理标记放入同一事务，重复消息不再累计。
 	SaveEvent(context.Context, *model.RouterAccountStatistic, string, string) error
 	GetAppRouterStatisticFromCache(ctx context.Context, appNo string, t time.Time) ([]*model.RouterAccountStatistic, error)
 	Save(ctx context.Context, statics *model.RouterAccountStatistic) error
@@ -118,8 +122,10 @@ var ErrOrderChanged = errors.New("order state changed; reload before retrying")
 var ErrRefundLimit = errors.New("insufficient refundable amount")
 
 type UnitOfWork interface {
+	// Within 将事务放入回调上下文，参与同一事务的仓储操作必须使用该上下文。
 	Within(context.Context, func(context.Context) error) error
 }
 type Locker interface {
+	// Acquire 区分锁被占用与底层故障，只有成功获得锁才可调用 release。
 	Acquire(context.Context, string, time.Duration) (release func(), ok bool, err error)
 }

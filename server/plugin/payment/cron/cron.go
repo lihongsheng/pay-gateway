@@ -77,6 +77,7 @@ func (c *Handler) CronPaymentPushNotifyHandler(ctx context.Context) error {
 	}
 	defer release()
 	l := log.WithCtx(ctx)
+	// 补偿最近一天内到期的支付通知，留出两分钟让正常的延迟消息先处理。
 	now := time.Now()
 	start := now.Add(-24 * time.Hour)
 	end := now.Add(-2 * time.Minute)
@@ -104,6 +105,7 @@ func (c *Handler) CronPaymentPushNotifyHandler(ctx context.Context) error {
 				l.Error("发送支付回调失败", zap.Error(err), zap.String("order_no", record.OutNo))
 			}
 		}
+		// 同一时刻可能有多条记录，时间和主键一起推进才能从本批末尾准确续扫。
 		after = records[len(records)-1].LastNotifyTime
 		lastId = records[len(records)-1].ID
 		if len(records) < 100 {
@@ -136,6 +138,7 @@ func (c *Handler) CronRefundPushNotifyHandler(ctx context.Context) error {
 			break
 		}
 		for _, record := range records {
+			// 沿用记录中的重试轮次补发退款事件，由消费者和正常延迟消息竞争同一轮发送权。
 			err := c.svc.Event.Publish(ctx, &event.RefundNotifyRetryEvent{
 				NotifyID:      record.ID,
 				AppNo:         record.AppNo,
@@ -201,6 +204,7 @@ func (c *Handler) PaymentExpireRecordJob(ctx context.Context) error {
 			if err != nil {
 				continue
 			}
+			// 到期记录只是扫描线索，是否超时仍以当前订单为准。未到期或更新失败的记录留待下轮。
 			if !payOrder.IsConfirmed() && !payOrder.IsTimeout() {
 				continue
 			}
@@ -214,6 +218,7 @@ func (c *Handler) PaymentExpireRecordJob(ctx context.Context) error {
 					continue
 				}
 			}
+			// 只有已确认或已成功标为超时的订单才清理过期记录。
 			deleteIds = append(deleteIds, record.ID)
 		}
 		if len(deleteIds) > 0 {

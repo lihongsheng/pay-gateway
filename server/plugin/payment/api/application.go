@@ -71,6 +71,7 @@ func SearchApplication(c *gin.Context) {
 		req.Page = 1
 	}
 	user := GetUserInfo(c)
+	// 商户登录时用当前身份覆盖查询参数，列表与总数共用这一商户范围。
 	if user.ISMch() {
 		req.MchNo = user.HaveMchNo
 	}

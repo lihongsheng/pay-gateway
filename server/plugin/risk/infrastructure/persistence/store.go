@@ -15,7 +15,7 @@ import (
 
 type Store struct{ DB *gorm.DB }
 
-// Convert only the stored engine selector, preserving the original conditions and action.
+// policyDefinition 读取旧版规则时只转换引擎标识，保留条件和动作，不改写数据库。
 func policyDefinition(raw json.RawMessage) (json.RawMessage, error) {
 	var header struct {
 		Engine  string `json:"engine"`
@@ -37,6 +37,7 @@ func policyDefinition(raw json.RawMessage) (json.RawMessage, error) {
 
 func (s Store) List(ctx context.Context, m, a string) ([]entity.Policy, error) {
 	query := s.DB.WithContext(ctx)
+	// 管理端留空可列出全部策略。订单检查必须同时匹配商户、应用和启用状态。
 	if m != "" || a != "" {
 		query = query.Where("merchant=? AND app=? AND enabled=?", m, a, true)
 	}
@@ -58,6 +59,7 @@ func changed(tx *gorm.DB) error {
 	if tx.Error != nil {
 		return tx.Error
 	}
+	// 条件更新未命中通常表示版本或状态已变化，不能把零行更新当作成功。
 	if tx.RowsAffected != 1 {
 		return errors.New("记录状态已变化，请刷新后重试")
 	}
@@ -67,6 +69,7 @@ func (s Store) Save(ctx context.Context, p entity.Policy) error {
 	if p.ID == 0 {
 		return s.DB.WithContext(ctx).Create(&model.Policy{Merchant: p.Merchant, App: p.App, Name: p.Name, Version: 1, Definition: string(p.Definition)}).Error
 	}
+	// 只有归属和版本仍一致的停用策略可以编辑，更新内容时同步推进版本。
 	return changed(s.DB.WithContext(ctx).Model(&model.Policy{}).Where("id=? AND version=? AND merchant=? AND app=? AND enabled=?", p.ID, p.Version, p.Merchant, p.App, false).Updates(map[string]any{"name": p.Name, "definition": string(p.Definition), "version": p.Version + 1}))
 }
 func (s Store) Toggle(ctx context.Context, id, version uint, on bool) error {
@@ -94,6 +97,7 @@ func (s Store) Record(ctx context.Context, c entity.Case) (*entity.Case, error) 
 	}
 	row := model.Case{PreviousID: c.PreviousID, Merchant: c.Merchant, App: c.App, OrderNo: c.OrderNo, AmountMinor: c.AmountMinor, Currency: c.Currency, Country: c.Country, Device: c.Device, Status: c.Status, Reason: c.Reason, Decision: string(data)}
 	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// 锁住前一条记录再决定能否替换，避免并发复核已驳回的订单被重新挂起。
 		if c.PreviousID != 0 {
 			var prior model.Case
 			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id=? AND merchant=? AND app=? AND order_no=?", c.PreviousID, c.Merchant, c.App, c.OrderNo).First(&prior).Error; err != nil {
@@ -113,6 +117,7 @@ func (s Store) Record(ctx context.Context, c entity.Case) (*entity.Case, error) 
 	if err != nil {
 		return nil, err
 	}
+	// 插入可能因唯一键冲突被忽略，事务结束后重新查询最新的有效结论。
 	return s.Lookup(ctx, rules.RiskRequest{Merchant: c.Merchant, App: c.App, OrderNo: c.OrderNo})
 }
 func (s Store) Cases(ctx context.Context, keyword string, page int) ([]entity.Case, int64, error) {
@@ -142,5 +147,6 @@ func (s Store) Review(ctx context.Context, id, user uint, status string) error {
 	if user == 0 || status != "approved" && status != "rejected" {
 		return errors.New("复核参数无效")
 	}
+	// 将待复核状态写入更新条件，只有首个成功提交的复核人能改变结论。
 	return changed(s.DB.WithContext(ctx).Model(&model.Case{}).Where("id=? AND status=?", id, "pending").Updates(map[string]any{"status": status, "reviewer": user, "reviewed_at": time.Now()}))
 }

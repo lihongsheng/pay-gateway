@@ -24,6 +24,7 @@ func (p *paymentGenExpire) Message(ctx context.Context, msg string) error {
 	if err != nil {
 		return err
 	}
+	// 状态事件只提供订单线索，由应用层回查订单并决定立即超时还是登记后续检查。
 	err = enter.ServiceApiApp.PaymentService.GenPaymentExpireRecord(ctx, eventDetail)
 	if err != nil {
 		l.Error("paymentGenExpire", zap.Error(err))

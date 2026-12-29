@@ -38,6 +38,7 @@ var ServiceContextApp *ServiceContext
 
 func NewServiceContext(db *gorm.DB, redis *redis.Client, producer queue.Publisher, config config.Config) *ServiceContext {
 	ServiceContextApp = &ServiceContext{
+		// 定时任务通过此函数发送已提交的订单事件，主题由调用方按支付、退款分别传入。
 		Dispatch: func(ctx context.Context, paymentTopic, refundTopic string) error {
 			return persistence.Dispatch(ctx, db, producer, paymentTopic, refundTopic)
 		},
@@ -53,6 +54,7 @@ func NewServiceContext(db *gorm.DB, redis *redis.Client, producer queue.Publishe
 		EventRecordRepo:     persistence.NewEventRecordRepo(db),
 		NotifyRepo:          persistence.NewNotifyRepo(db),
 		StatisticsRepo:      persistence.NewStatistics(db),
+		// 只在这里登记支持钱包授权的渠道。能发起支付的渠道不一定具备网页授权能力。
 		AggregateAdapter: map[channel.Channel]repo.AggregateUser{
 			channel.Channel_Alipay: adapter2.NewAlipayUser(),
 			channel.Channel_Wechat: adapter2.NewWechatUser(redis),

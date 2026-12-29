@@ -140,6 +140,7 @@ func (h *Handler) Review(c *gin.Context) {
 		response.Fail(c, "请求参数无效")
 		return
 	}
+	// 复核人取自当前登录身份，客户端只提交记录编号和复核结论。
 	user, _ := jwt.GetUser(c.Request.Context())
 	if err := h.Service.Store.Review(c.Request.Context(), req.ID, user.ID, req.Status); err != nil {
 		response.Fail(c, "复核失败，请刷新记录")

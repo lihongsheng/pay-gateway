@@ -71,6 +71,7 @@ func (e RefundOrderStatusEvent) GetEventKey() string {
 	return fmt.Sprintf("%s%s%s", e.MchNo, e.AppNo, e.RefundNo)
 }
 
+// GetRefundOrderStatusEvent 用退款交易号和目标状态确定事件编号，便于消费者识别重复投递。
 func GetRefundOrderStatusEvent(refundInfo *model.RefundOrder, newStatus refund.Status) *RefundOrderStatusEvent {
 	return &RefundOrderStatusEvent{
 		Base: Base{
@@ -102,6 +103,7 @@ type PaymentCallbackEvent struct {
 	IsTest  bool        `json:"is_test"`
 }
 
+// NewPaymentCallbackEvent 保留请求头、原始正文、方法和地址，供异步消费者还原渠道请求。
 func NewPaymentCallbackEvent(req *http.Request, mchNo, appNo, Channel, orderNo string, isTest bool) *PaymentCallbackEvent {
 	body, _ := utils.GetRequestBody(req)
 	return &PaymentCallbackEvent{

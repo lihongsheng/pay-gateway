@@ -21,7 +21,7 @@ var (
 	schemaService *domain.RuleSchemaService
 )
 
-// merchantScope 只有平台身份可以不指定商户。
+// merchantScope 只有在确认是平台用户时才允许空商户范围，查询身份失败必须终止请求。
 func merchantScope(c *gin.Context) (string, bool) {
 	ctx := c.Request.Context()
 	user, err := jwt.GetUser(ctx)
@@ -151,7 +151,7 @@ func SaveRoutingRule(c *gin.Context) {
 	}
 	if mchNo != "" {
 		req.MchNo = mchNo
-		// Only platform operators can change the engine of an existing policy.
+		// 商户新建规则固定使用内置引擎，编辑时沿用原引擎，避免表单默认值触发切换。
 		expected := "builtin"
 		if req.ID > 0 {
 			current, err := ruleService.GetByID(c.Request.Context(), req.ID, mchNo)

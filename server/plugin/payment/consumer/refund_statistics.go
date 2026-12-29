@@ -23,6 +23,7 @@ func (p *refundStatistics) Message(ctx context.Context, msg string) error {
 	if err != nil {
 		return err
 	}
+	// 退款统计使用独立消费标记，成功金额按原支付订单的创建日归集。
 	err = enter.ServiceApiApp.TradeStatisticsService.HandleRefundEvent(ctx, &eventDetail, p.GroupName())
 	if err != nil {
 		l.Error("refundStatistics", zap.Error(err))

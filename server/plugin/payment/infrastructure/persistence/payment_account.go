@@ -37,6 +37,7 @@ func NewPaymentAccountRepo(db *gorm.DB, rdb *redis.Client) repo.PaymentAccountRe
 }
 
 func (p *paymentAccountRepoImpl) GetByAppNoFormCache(ctx context.Context, appNo string, appAccountVersion string) ([]*entity.PaymentAccount, error) {
+	// 只有非空版本一致时才复用本地账号列表。版本缺失或刷新失败时直接查询数据库。
 	oldAppAccountVersion := p.localMapCache.GetAppAccountsVersion(ctx, appNo)
 	if appAccountVersion != "" && oldAppAccountVersion == appAccountVersion {
 		return p.localMapCache.GetAppAccounts(ctx, appNo), nil
@@ -53,6 +54,7 @@ func (p *paymentAccountRepoImpl) GetByAppNoFormCache(ctx context.Context, appNo 
 }
 
 func (p *paymentAccountRepoImpl) RefreshAppAccountsCache(ctx context.Context, appNo string, appAccountVersion string) error {
+	// 合并同一应用的并发刷新，在实际读库前再次检查版本，避免重复加载。
 	_, err, _ := p.singleflight.Do(appNo, func() (interface{}, error) {
 		oldAppAccountVersion := p.localMapCache.GetAppAccountsVersion(ctx, appNo)
 		if oldAppAccountVersion == appAccountVersion {
@@ -135,6 +137,7 @@ func (p *paymentAccountRepoImpl) Save(ctx context.Context, appReq *dto.PaymentAc
 	create := true
 	if appReq.ID > 0 {
 		create = false
+		// 更新主表时暂时移除关联对象，新增的支付方式在下方按账号主键单独写入。
 		account.PaymentMethod = []*model.PaymentMethod{}
 		err = saveTx.Where("id = ?", appReq.ID).Save(account).Error
 	} else {
@@ -180,6 +183,7 @@ func (p *paymentAccountRepoImpl) buildUpdate(account *model.PaymentAccount, appR
 	}
 	var deleteMethods = make([]int64, 0, len(appReq.PaymentMethod))
 	paymentMethods := make([]*model.PaymentMethod, 0, len(appReq.PaymentMethod))
+	// 以支付方式和产品的组合作为匹配条件，只收集本次新增的组合。
 	for _, item1 := range appReq.PaymentMethod {
 		exists := false
 		for _, item2 := range account.PaymentMethod {
@@ -195,6 +199,7 @@ func (p *paymentAccountRepoImpl) buildUpdate(account *model.PaymentAccount, appR
 			})
 		}
 	}
+	// 再从原有记录中找出已取消的组合，保留未变化记录的主键。
 	for _, item1 := range account.PaymentMethod {
 		exists := false
 		for _, item2 := range appReq.PaymentMethod {

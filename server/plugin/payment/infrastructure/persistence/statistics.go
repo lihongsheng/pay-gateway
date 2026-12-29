@@ -28,7 +28,7 @@ func (s *statistics) Save(ctx context.Context, statics *model.Statistic) error {
 	if statics == nil {
 		return errors.New("参数 statics 不能为空")
 	}
-	// 使用 GORM 的 OnConflict 子句实现插入或更新，并累加 total_order
+	// 按应用、商户、日期和指标定位统计行，已存在时在数据库中原子累加本次增量。
 	result := tx.WithContext(ctx).Clauses(
 		clause.OnConflict{
 			Columns: []clause.Column{

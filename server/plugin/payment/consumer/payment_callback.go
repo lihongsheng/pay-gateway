@@ -32,6 +32,7 @@ func (p *paymentCallback) Message(ctx context.Context, msg string) error {
 	if err != nil {
 		return err
 	}
+	// 还原请求头和原始正文供渠道驱动验签，复用同步回调的订单校验与状态更新逻辑。
 	var req = &http.Request{
 		Header: eventDetail.Header,
 		Body:   ioutil.NopCloser(bytes.NewBuffer(eventDetail.Body)),

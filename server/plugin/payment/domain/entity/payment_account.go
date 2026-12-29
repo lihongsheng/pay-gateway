@@ -16,7 +16,7 @@ type PaymentAccount struct {
 	Channel        string          `json:"channel"`         // 支付渠道：Wechat 微信 | Alipay 支付宝 | Lakala 拉卡拉 | Fuiou 富有
 	Status         enum.MchStatus  `json:"status"`          // 1 上线 2 下线
 	Extend         string          `json:"extend"`          // 各个渠道的私有配置
-	MaxLimit       int64           `json:"max_limit"`       // 权重
+	MaxLimit       int64           `json:"max_limit"`       // 当日成功笔数上限，非正数表示不限制
 	ValidateStatus int64           `json:"validate_status"` // 是否验证 0 没有 1 验证通过
 	AccountNo      string          `json:"account_no"`      // 账户编号
 	CreatedAt      time.Time       `json:"created_at"`
@@ -40,16 +40,7 @@ func (p PaymentAccount) Support(method, product string) bool {
 	return false
 }
 
+// GenAppAccountVersion 用毫秒时间戳标记账号配置变更，供应用账号列表缓存比较版本。
 func GenAppAccountVersion() string {
 	return fmt.Sprintf("%d", time.Now().UnixMilli())
-	//version := ""
-	//versiongList := make([]string, 0, len(accounts))
-	//sort.Slice(accounts, func(i, j int) bool {
-	//	return accounts[i].ID < accounts[j].ID
-	//})
-	//for _, account := range accounts {
-	//	versiongList = append(versiongList, fmt.Sprintf("%d", account.ID))
-	//}
-	//version = strings.Join(versiongList, ",")
-	//version = fmt.Sprintf("%x", version)
 }

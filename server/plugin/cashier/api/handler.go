@@ -71,6 +71,7 @@ func (h *Handler) Session(c *gin.Context) {
 	}
 	ctx := c.Request.Context()
 	statusOnly := c.Query("status_only") == "true"
+	// 令牌和订单归属由支付服务校验，展示层只使用校验通过的快照。
 	snapshot, err := h.Orders.Snapshot(ctx, &req, statusOnly)
 	if err != nil {
 		reply(c, nil, err)

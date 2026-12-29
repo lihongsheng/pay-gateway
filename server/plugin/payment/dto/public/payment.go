@@ -76,6 +76,7 @@ func (p *PaymentOrder) Device() enum.Device {
 	return p.SceneInfo.Device
 }
 
+// validateContext 允许调用方省略国家和设备，一旦提供就按路由与风控共用的枚举检查。
 func validateContext(country string, device enum.Device) error {
 	if country != "" && !rules.ValidChoice("country", country) {
 		return errors2.NewError(errors2.ErrCodeInvalidParam, "账单国家需使用两位大写国家代码")

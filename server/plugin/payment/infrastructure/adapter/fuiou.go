@@ -31,6 +31,7 @@ func (a *FuiouUser) GetUserOpenID(ctx context.Context, authCode string, accountD
 		return "", errors2.NewError(errors2.ErrCodeInvalidParam, "无效配置")
 	}
 
+	// 富友账号可以承载不同钱包，按付款人选择的支付方式匹配授权配置和换码流程。
 	switch paymentMethod {
 	case payment.Payment_Wechat:
 		return a.GetWechatOpenID(ctx, &fuiouConf, authCode, accountDetail, app)

@@ -93,6 +93,7 @@ func (s *paymentService) GenPaymentExpireRecord(ctx context.Context, req event.P
 	if err != nil {
 		return err
 	}
+	// 事件可能延迟到达。已超时则直接尝试更新，否则写入过期记录供定时任务扫描。
 	if payOrder.IsTimeout() {
 		err := s.paymentOrderRepo.UpdateStatus(ctx, payOrder, payOrder.Status, map[string]interface{}{
 			"status":      payment.Status_TimeOut,
@@ -120,6 +121,7 @@ func (s *paymentService) GenPaymentExpireRecord(ctx context.Context, req event.P
 
 func (s *paymentService) NotifyHandler(ctx context.Context, req event.PaymentNotifyRetryEvent) error {
 	l := log.WithCtx(ctx)
+	// 以通知编号、订单归属和重试轮次领取任务，旧消息或重复投递未领取成功时直接结束。
 	claimed, err := s.notifyRepo.Claim(ctx, req.NotifyID, enum2.NotifyType_Payment, req.NotifyCount, req.MchNo, req.AppNo, req.OrderNo)
 	if err != nil || !claimed {
 		return err
@@ -165,6 +167,7 @@ func (s *paymentService) GenNotifyHandler(ctx context.Context, req event.Payment
 		l.Warn("回调地址不存在", zap.String("order_no", req.OrderNo))
 		return nil
 	}
+	// 在锁内检查已有记录，重复的支付成功事件不能重新启动首轮通知。
 	notify, err := s.notifyRepo.Get(ctx, req.MchNo, req.AppNo, enum2.NotifyType_Payment, req.OrderNo)
 	if err != nil && !errors2.Is(err, repo.ErrNotFound) {
 		return err
@@ -187,6 +190,7 @@ func (s *paymentService) notify(ctx context.Context, l *zap.Logger, payOrder *en
 		l.Error("支付回调处理失败", zap.Error(err), zap.String("OrderNo", payOrder.OrderNo), zap.String("app_no", payOrder.AppNo), zap.String("mch_no", payOrder.MchNo))
 	}
 
+	// 仅 HTTP 200 视为商户确认。失败时先写下次执行时间，再按轮次递增延迟投递。
 	if err != nil || statusCode != http.StatusOK {
 		if notifyCount < enum2.NotifyRetryMax {
 			next := notifyCount + 1
@@ -246,6 +250,7 @@ func (s *paymentService) PublishCallback(ctx context.Context, req *http.Request,
 	if channel == channel2.Channel_Citic.String() || channel == channel2.Channel_Chengxinfu.String() {
 		return s.Callback(ctx, req, appNo, orderNo, isTest)
 	}
+	// 异步渠道先保存请求快照并发布事件，发布成功后才向渠道返回约定应答。
 	eventInfo := event.NewPaymentCallbackEvent(req, mchNo, appNo, channel, orderNo, isTest)
 	payDri, err := s.channels.GetPaymentDriver(channel2.Channel(channel2.Channel_value[channel]))
 	if err != nil {
@@ -279,7 +284,7 @@ func (s *paymentService) Callback(ctx context.Context, req *http.Request, appNo 
 		}
 	}
 	response = CallbackReply{Body: detail.Response, Headers: detail.ResponseHeaders}
-	// 支付宝使用的支付时候的回调地址
+	// 支付和退款共用回调地址时，按渠道解析出的事件类型分派给退款服务。
 	if detail.EventAction == enum.Event_REFUND && detail.EventRefund != nil {
 		_, _, err := s.domain.RefundService.Callback(ctx, req, detail.EventRefund.RefundNo, appInfo, payOrder, account)
 		if err != nil {
@@ -385,10 +390,10 @@ func (s *paymentService) Payment(ctx context.Context, req *public.PaymentOrder, 
 	return result, nil
 }
 
-// getAppInfoFromCtx
+// getAppInfoFromCtx 优先复用验签时加载的应用，未注入时才按应用编号查询。
 func getAppInfoFromCtx(ctx context.Context, appNo string, appRepo repo.ApplicationRepo) (*model.Application, error) {
-	// 1. 优先从标准 Context 提取（已注入则直接复用）
 	appInfo := contextkey.GetAppInfo(ctx)
+	// 已验签的应用必须与业务请求一致，不能改用请求里的其他应用编号重新查询。
 	if appInfo != nil {
 		if appNo != appInfo.AppNo {
 			return nil, errors.NewError(errors.ErrAppNotExist, "应用不存在")

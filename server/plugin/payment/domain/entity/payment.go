@@ -59,15 +59,8 @@ type Product struct {
 	TradeNo     string `json:"trade_no"`     // 支付单号
 }
 
-//func (p *PaymentOrder) Reset() {
-//	p.Status = payment.Status_Created
-//	if p.TimeExpire < time.Now().Unix() {
-//		p.TimeExpire = time.Now().Add(enum.DefaultExpireTime).Unix()
-//	}
-//}
-
+// IsTimeout 只判断未确认订单，终态订单即使超过付款期限也不能转为超时。
 func (p *PaymentOrder) IsTimeout() bool {
-	// 核心规则：待支付状态 + 当前时间超过超时时间
 	if p.IsConfirmed() {
 		return false
 	}
@@ -112,6 +105,7 @@ func (p *PaymentOrder) IsCreated() bool {
 	return p.Status == payment.Status_Created
 }
 
+// IsPending 还包含等待确认、等待付款和临时失败，用于判断能否继续查单或处理回调。
 func (p *PaymentOrder) IsPending() bool {
 	return p.Status == payment.Status_Pending || p.Status == payment.Status_WaitConfirm || p.Status == payment.Status_WaitPay || p.Status == payment.Status_TempFailed
 }
@@ -120,6 +114,7 @@ func (p *PaymentOrder) IsConfirmed() bool {
 	return !(p.Status == payment.Status_Created || p.Status == payment.Status_Pending || p.Status == payment.Status_WaitConfirm || p.Status == payment.Status_WaitPay || p.Status == payment.Status_TempFailed)
 }
 
+// IsRetry 只允许初次创建和临时失败的订单发起支付，渠道正在处理时不能重发。
 func (p *PaymentOrder) IsRetry() bool {
 	return p.Status == payment.Status_Created || p.Status == payment.Status_TempFailed
 }
@@ -127,7 +122,7 @@ func (p *PaymentOrder) IsRetry() bool {
 func (p *PaymentOrder) SetStatus(status payment.Status) {
 	old := p.Status
 	p.Status = status
-	//if !p.IsCreated() && !p.IsPending() {
+	// 同时记录前后状态，统计消费者据此判断本次变更是否应增加订单总数。
 	p.event = &event.PaymentOrderStatusEvent{
 		Base: event.Base{
 			EventType: event.EventTypePaymentOrderStatus,
@@ -144,13 +139,12 @@ func (p *PaymentOrder) SetStatus(status payment.Status) {
 		CreateAt:  p.CreatedAt,
 		ID:        p.ID,
 	}
-	//}
 }
 
 func (p *PaymentOrder) SetErrStatus(status payment.Status, errCode int) {
 	old := p.Status
 	p.Status = status
-	//if !p.IsCreated() && !p.IsPending() {
+	// 错误码用于区分渠道限付与普通失败，重试次数用于区分同一订单的多次失败。
 	p.event = &event.PaymentOrderStatusEvent{
 		Base: event.Base{
 			EventType: event.EventTypePaymentOrderStatus,
@@ -169,13 +163,13 @@ func (p *PaymentOrder) SetErrStatus(status payment.Status, errCode int) {
 		Retry:     p.Retry,
 		ID:        p.ID,
 	}
-	//}
 }
 
 func (p *PaymentOrder) GetEvents() *event.PaymentOrderStatusEvent {
 	if p.event != nil {
 		return p.event
 	}
+	// 新建订单尚未发生状态切换时，补出创建事件。已落库的订单不重复生成。
 	if p.ID == 0 && p.Status == payment.Status_Created {
 		return &event.PaymentOrderStatusEvent{
 			Base: event.Base{

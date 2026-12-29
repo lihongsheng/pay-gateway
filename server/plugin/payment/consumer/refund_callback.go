@@ -33,6 +33,7 @@ func (r *refundCallback) Message(ctx context.Context, msg string) error {
 	if err != nil {
 		return err
 	}
+	// 按原始报文恢复渠道请求，使用退款交易号定位记录，区分同一支付单下的多次退款。
 	var req = &http.Request{
 		Header: eventDetail.Header,
 		Body:   ioutil.NopCloser(bytes.NewBuffer(eventDetail.Body)),

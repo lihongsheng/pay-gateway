@@ -22,6 +22,7 @@ func GenMd5Meta(key string, appNo string) map[string]string {
 	return meta
 }
 
+// SignValidate 按 GenMd5Meta 相同的字段顺序和换行格式重建签名串，当前签名范围只包含请求头元数据。
 func SignValidate(key string, req *http.Request) error {
 	var meta = map[string]string{}
 	meta[enum.MetaTimestamp] = req.Header.Get(enum.MetaTimestamp)

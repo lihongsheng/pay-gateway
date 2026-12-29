@@ -52,6 +52,7 @@ func (s *refundService) Callback(ctx context.Context, req *http.Request, refundT
 		}
 		return nil, nil, errors.NewError(errors.ErrPayOrderNotExist, "订单不存在")
 	}
+	// 独立退款回调需补查原支付单和账号。由支付回调转入时可复用已有上下文。
 	if payOrder == nil {
 		payOrder, err = s.svc.PaymentOrderRepo.GetOrderWithCache(ctx, public.QueryPaymentRequest{
 			OrderNo: m.OrderNo,
@@ -81,6 +82,7 @@ func (s *refundService) Callback(ctx context.Context, req *http.Request, refundT
 		return nil, nil, errors.WrapError(errors.ErrPayChannelNotSupport, "回调处理失败", err)
 	}
 	l := log.WithCtx(ctx)
+	// 诚信付回调必须匹配网关退款号，若同时返回原渠道流水号也要核对。
 	if account.Channel == channel.Channel_Chengxinfu.String() && (resp.RefundNo != m.RefundTradeNo || (resp.TradeNo != "" && resp.TradeNo != payOrder.OutMchTradeNo)) {
 		return nil, nil, errors.NewError(errors.ErrCodeInvalidParam, "渠道退款单号或原支付流水号不匹配")
 	}
@@ -90,6 +92,7 @@ func (s *refundService) Callback(ctx context.Context, req *http.Request, refundT
 		if resp.TradeRefundNo != "" {
 			m.OutMchTradeNo = resp.TradeRefundNo
 		}
+		// 优先记录渠道给出的成功时间，仅在退款成功且渠道未提供时间时使用本地时间。
 		if !resp.SuccessTime.IsZero() {
 			m.SuccessTime = resp.SuccessTime
 		} else if resp.Status == refund.Status_Success {
@@ -104,6 +107,7 @@ func (s *refundService) Callback(ctx context.Context, req *http.Request, refundT
 		}
 
 	}
+	// 先保存退款结果，再尝试推进原支付单。后者失败只记日志，不撤销已确认的退款。
 	if m.Status == int64(refund.Status_Success) && payOrder.Status == payment.Status_Success {
 		updatePaymentErr := s.svc.PaymentOrderRepo.UpdateStatus(ctx, payOrder, payOrder.Status, map[string]interface{}{
 			"status":      payment.Status_Refund,
@@ -145,6 +149,7 @@ func (s *refundService) Refund(ctx context.Context, req *public.RefundRequest, a
 		req.Amount.Currency = payOrder.Currency
 	}
 	m = s.buildRefundModel(req, payOrder)
+	// 先按原支付单占用可退额度，避免多笔并发退款各自校验通过后合计超额。
 	created, err := s.svc.RefundRepo.Reserve(ctx, m)
 	if errors2.Is(err, repo.ErrRefundLimit) {
 		return nil, errors.NewError(errors.ErrRefundAmountErr, "退款总金额大于支付金额")
@@ -152,10 +157,12 @@ func (s *refundService) Refund(ctx context.Context, req *public.RefundRequest, a
 	if err != nil {
 		return nil, errors.WrapError(errors.ErrCodeSysError, "退款占额失败", err)
 	}
+	// 同一退款请求已占额时直接复用原记录，不能再次向渠道发起退款。
 	if !created {
 		return m, nil
 	}
 	refundResult, err := s.invokeChannelPayment(ctx, m, payOrder, appInfo, account)
+	// 请求失败或缺少响应时无法确认渠道是否受理，保留占额并提示查单。
 	if err != nil || refundResult == nil {
 		return nil, errors.NewError(errors.ErrRefundPending, "退款结果未确认，请查单")
 	}
@@ -264,6 +271,7 @@ func (s *refundService) Query(ctx context.Context, req *public.RefundQueryReques
 		}
 		return nil, errors.NewError(errors.ErrPayOrderNotExist, "订单不存在")
 	}
+	// 只向渠道查询已创建或处理中的退款，其余状态直接返回本地记录。
 	if !(m.Status == int64(refund.Status_Created) || m.Status == int64(refund.Status_Pending)) {
 		return m, nil
 	}

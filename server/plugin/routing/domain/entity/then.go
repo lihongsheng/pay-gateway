@@ -19,7 +19,7 @@ const (
 	MaxChannelWeight     int64 = 10000
 )
 
-// ThenAction uses a single mode. Specified accounts are an ordered allowlist.
+// ThenAction 只使用一种执行模式。指定账号时，列表顺序就是账号优先级。
 type ThenAction struct {
 	Mode               string           `json:"mode" enums:"AUTO_ASSIGN,SPECIFY_ACCOUNT,SPECIFY_METHOD,SPECIFY_CHANNEL,SPECIFY_METHOD_CHANNEL" binding:"required"`
 	Accounts           []string         `json:"accounts,omitempty"`
@@ -31,9 +31,11 @@ type ThenAction struct {
 	ScoreExpr          string           `json:"score_expr,omitempty"`
 }
 
+// Validate 根据模式检查字段组合，避免切换模式后残留的配置影响调度。
 func (a ThenAction) Validate() error {
 	switch a.Mode {
 	case ModeAccount:
+		// 指定账号按列表顺序选取，因此不再接受其他筛选维度或评分配置。
 		if len(a.Accounts) == 0 {
 			return errors.New("请选择收单账号")
 		}
@@ -55,6 +57,7 @@ func (a ThenAction) Validate() error {
 	if len(a.Accounts) != 0 {
 		return errors.New("当前模式不能指定收单账号")
 	}
+	// 组合模式要求两个维度都提供选项，单一模式只允许提交对应的那一组。
 	methods := a.Mode == ModeMethod || a.Mode == ModeMethodChannel
 	channels := a.Mode == ModeChannel || a.Mode == ModeMethodChannel
 	if methods && len(a.PaymentMethods) == 0 {
@@ -83,6 +86,7 @@ func (a ThenAction) Validate() error {
 	return nil
 }
 
+// ChannelWeight 为未设置权重的渠道分配相同的正权重，使其仍有机会被选中。
 func (a ThenAction) ChannelWeight(code string) int64 {
 	if v := a.BaseWeights[code]; v > 0 {
 		return v

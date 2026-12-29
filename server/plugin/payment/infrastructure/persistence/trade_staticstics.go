@@ -40,6 +40,7 @@ func (t *tradeStaticsRepoImpl) SearchDashboard(ctx context.Context, req *dto.Mch
 	return models, nil
 }
 
+// BuildQuery 按自然日包含起止两端，商户、应用和收单账号条件可以逐层缩小查询范围。
 func (t *tradeStaticsRepoImpl) BuildQuery(ctx context.Context, req *dto.MchTradeStatisticRequest) *gorm.DB {
 	query := t.db.WithContext(ctx).Model(&model.TradeStatistic{})
 	if req.AppNo != "" {

@@ -71,6 +71,7 @@ func RefundCallback(c *gin.Context) {
 		return
 	}
 
+	// 路径中的 tradeNo 对应网关退款交易号，按此编号关联退款记录并返回渠道约定的应答。
 	resp, err := enter.ServiceApiApp.RefundService.PublishCallback(c.Request.Context(), c.Request, channel, mchNo, appNo, tradeNo)
 	if err != nil {
 		l.Error("PublicRefundApiCallback", zap.Error(err), zap.String("mchNo", mchNo), zap.String("appNo", appNo), zap.String("tradeNo", tradeNo))

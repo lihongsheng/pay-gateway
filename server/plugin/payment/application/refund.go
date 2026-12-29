@@ -73,6 +73,7 @@ func NewRefundService(notify repo.Notify, locks repo.Locker, channels repo.Chann
 
 func (s *refundService) NotifyHandler(ctx context.Context, req event.RefundNotifyRetryEvent) error {
 	l := log.WithCtx(ctx)
+	// 按退款号和轮次领取通知，同一支付单下的多笔退款分别重试。
 	claimed, err := s.notifyRepo.Claim(ctx, req.NotifyID, enum2.NotifyType_Refund, req.NotifyCount, req.MchNo, req.AppNo, req.RefundNo)
 	if err != nil || !claimed {
 		return err
@@ -119,6 +120,7 @@ func (s *refundService) GenNotifyHandler(ctx context.Context, req event.RefundOr
 	if err != nil && !errors2.Is(err, repo.ErrNotFound) {
 		return err
 	}
+	// 已有记录的发送进度由重试流程负责，重复成功事件不再触发首次通知。
 	if notify != nil {
 		return nil
 	}
@@ -136,6 +138,7 @@ func (s *refundService) notify(ctx context.Context, l *zap.Logger, refund *model
 	if err != nil {
 		l.Error("退款回调处理失败", zap.Error(err), zap.String("refundTradeNo", refund.RefundTradeNo), zap.String("app_no", refund.AppNo), zap.String("mch_no", refund.MchNo))
 	}
+	// 商户未返回 HTTP 200 时先持久化重试时间，再发布延迟事件。耗尽次数只标记通知失败。
 	if err != nil || statusCode != http.StatusOK {
 		if notifyCount < enum2.NotifyRetryMax {
 			next := notifyCount + 1
@@ -192,6 +195,7 @@ func (s *refundService) buildNotifyRecord(req event.RefundOrderStatusEvent, refu
 
 func (s *refundService) PublishCallback(ctx context.Context, req *http.Request, channel string, mchNo string, appNo string, refundTradeNo string) (response string, err error) {
 	l := log.WithCtx(ctx)
+	// 诚信付同步处理退款回调，中信通过查单确认，其余渠道走异步消费。
 	if channel == channel2.Channel_Chengxinfu.String() {
 		return s.Callback(ctx, req, appNo, refundTradeNo)
 	}
