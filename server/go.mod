@@ -15,7 +15,7 @@ require (
 	github.com/go-sql-driver/mysql v1.9.3
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/google/uuid v1.6.0
-	github.com/lihongsheng/payment-sdk v0.0.0-20261222021425-3f78898ef861
+	github.com/lihongsheng/payment-sdk v0.1.0
 	github.com/mojocn/base64Captcha v1.3.8
 	github.com/pkg/errors v0.9.1
 	github.com/prometheus/client_golang v1.23.2
