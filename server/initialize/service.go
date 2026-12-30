@@ -18,10 +18,11 @@ func InitInstallService() {
 	if serviceInstall.Default != nil {
 		return
 	}
-	svc := serviceInstall.NewService()
+	svc := serviceInstall.NewServiceWithClients(openRedis, openQueue)
 	if setter, ok := svc.(interface{ SetLogger(log.Logger) }); ok {
 		setter.SetLogger(log.Global())
 	}
+	svc.OnReady(InitCaptcha)
 	svc.OnReady(InitDBServices)
 	serviceInstall.Default = svc
 }

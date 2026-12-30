@@ -17,8 +17,10 @@ import (
 	"github.com/lihongsheng/pay-gateway/log"
 	"github.com/lihongsheng/pay-gateway/model/system"
 	"github.com/lihongsheng/pay-gateway/plugin"
+	"github.com/lihongsheng/pay-gateway/queue"
 	casbinUtil "github.com/lihongsheng/pay-gateway/utils/casbin"
 
+	"github.com/redis/go-redis/v9"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
@@ -36,7 +38,14 @@ type Service interface {
 // NewService 构造 install.Service
 func NewService() Service { return &service{} }
 
+// NewServiceWithClients 共用启动时的连接工厂，安装校验通过后直接复用连接。
+func NewServiceWithClients(redisFn func(context.Context, config.Redis) (*redis.Client, error), queueFn func(config.Config) (queue.Broker, error)) Service {
+	return &service{openRedis: redisFn, openQueue: queueFn}
+}
+
 type service struct {
+	openRedis  func(context.Context, config.Redis) (*redis.Client, error)
+	openQueue  func(config.Config) (queue.Broker, error)
 	readyHooks []func()
 }
 
@@ -86,8 +95,38 @@ func (s *service) Install(ctx context.Context, req dtoInstall.InitReq, progress 
 	if global.Installed.Load() {
 		return false, ErrAlreadyInstalled
 	}
-	var createdDB bool
+	cfg := *global.Cfg
+	cfg.DB = req.DB
+	if err := req.Services.Apply(&cfg); err != nil {
+		return false, err
+	}
+	// 连接失败时不写入初始化数据。后续步骤失败时释放候选连接，避免重复安装泄漏资源。
+	var rdb *redis.Client
+	var broker queue.Broker
 	var err error
+	if s.openRedis != nil {
+		rdb, err = s.openRedis(ctx, cfg.Redis)
+		if err != nil {
+			return false, errors.New("Redis 连接失败，请检查地址、密码和数据库编号")
+		}
+		defer func() {
+			if rdb != nil && rdb != global.Redis {
+				rdb.Close()
+			}
+		}()
+	}
+	if s.openQueue != nil {
+		broker, err = s.openQueue(cfg)
+		if err != nil {
+			return false, errors.New("消息队列连接失败，请检查地址、凭据、虚拟主机和权限")
+		}
+		defer func() {
+			if broker != nil && broker != global.Broker {
+				broker.Close()
+			}
+		}()
+	}
+	var createdDB bool
 	if !req.UseExisting {
 		createdDB, err = installer.EnsureDatabase(req.DB)
 		if err != nil {
@@ -108,8 +147,6 @@ func (s *service) Install(ctx context.Context, req dtoInstall.InitReq, progress 
 	subCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 
-	cfg := *global.Cfg
-	cfg.DB = req.DB
 	if req.UseExisting {
 		if err := verifyExisting(db.WithContext(subCtx), req.Admin); err != nil {
 			return false, err
@@ -124,7 +161,7 @@ func (s *service) Install(ctx context.Context, req dtoInstall.InitReq, progress 
 	} else if err := installer.Install(subCtx, db, req.Admin, progress); err != nil {
 		return createdDB, err
 	}
-	if err := plugin.InitPlugins(plugin.InitContext{DB: db, Redis: global.Redis, Config: cfg, Logger: log.Global(), Publisher: global.Broker}); err != nil {
+	if err := plugin.InitPlugins(plugin.InitContext{DB: db, Redis: rdb, Config: cfg, Logger: log.Global(), Publisher: broker}); err != nil {
 		return createdDB, err
 	}
 	if err := config.Save(&cfg); err != nil {
@@ -133,6 +170,9 @@ func (s *service) Install(ctx context.Context, req dtoInstall.InitReq, progress 
 	// 复用刚验证的连接，避免再次打开时连接目标发生变化。
 	closeGormDB(global.DB)
 	global.Cfg.DB = cfg.DB
+	global.Cfg.Plugin.PaymentConfig.ApiHost = cfg.Plugin.PaymentConfig.ApiHost
+	global.Cfg.Redis, global.Cfg.Queue, global.Cfg.RabbitMQ = cfg.Redis, cfg.Queue, cfg.RabbitMQ
+	global.Redis, global.Broker = rdb, broker
 	global.SetDB(db)
 	for _, fn := range s.readyHooks {
 		fn()

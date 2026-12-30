@@ -8,6 +8,7 @@
       <el-steps :active="step" align-center finish-status="success">
         <el-step title="环境检测" />
         <el-step title="数据库配置" />
+        <el-step title="服务配置" />
         <el-step :title="useExisting ? '接入已有系统' : '设置管理员'" />
       </el-steps>
 
@@ -54,7 +55,53 @@
                   :title="connectionMessage" />
       </div>
 
-      <!-- 3. 管理员 + 执行 -->
+      <!-- 3. 服务配置 -->
+      <div v-else-if="step === 2" class="pane">
+        <el-form label-position="top" @submit.prevent="nextToAdmin">
+          <el-form-item class="wide" label="后端域名">
+            <el-input v-model.trim="services.api_host" placeholder="https://api.example.com" />
+            <small>用于支付和退款回调。请填写渠道可访问的完整地址，含协议和必要的代理路径。</small>
+          </el-form-item>
+          <h3 class="wide">Redis</h3>
+          <el-form-item label="服务地址">
+            <el-input v-model.trim="services.redis.addr" placeholder="redis:6379" />
+          </el-form-item>
+          <el-form-item label="数据库编号">
+            <el-input-number v-model="services.redis.db" :min="0" :precision="0" />
+          </el-form-item>
+          <el-form-item class="wide" label="Redis 密码">
+            <el-input v-model="services.redis.password" type="password" show-password autocomplete="new-password" placeholder="未设置密码时留空" />
+          </el-form-item>
+          <h3 class="wide">RabbitMQ</h3>
+          <el-form-item class="wide">
+            <el-radio-group v-model="customMQ" aria-label="消息队列配置">
+              <el-radio-button :value="false">沿用部署配置</el-radio-button>
+              <el-radio-button :value="true">手动配置</el-radio-button>
+            </el-radio-group>
+            <small v-if="!customMQ">沿用服务端配置或环境变量。未配置消息队列时，请选择手动配置。</small>
+          </el-form-item>
+          <template v-if="customMQ">
+            <el-form-item label="服务地址">
+              <el-input v-model.trim="rabbit.addr" placeholder="rabbitmq:5672" />
+            </el-form-item>
+            <el-form-item label="虚拟主机（VHost）">
+              <el-input v-model="rabbit.vhost" placeholder="/" />
+            </el-form-item>
+            <el-form-item label="用户名"><el-input v-model.trim="rabbit.username" autocomplete="off" /></el-form-item>
+            <el-form-item label="RabbitMQ 密码">
+              <el-input v-model="rabbit.password" type="password" show-password autocomplete="new-password" />
+            </el-form-item>
+            <el-form-item class="wide">
+              <el-checkbox v-model="rabbit.tls">启用 TLS（AMQPS，通常使用 5671 端口）</el-checkbox>
+              <small>手动配置将优先于部署环境中的队列设置。</small>
+            </el-form-item>
+          </template>
+        </el-form>
+        <el-button @click="step = 1">上一步</el-button>
+        <el-button type="primary" @click="nextToAdmin">下一步</el-button>
+      </div>
+
+      <!-- 4. 管理员 + 执行 -->
       <div v-else class="pane">
         <template v-if="!done">
           <el-alert v-if="useExisting" type="warning" show-icon :closable="false" style="margin-bottom:16px"
@@ -76,7 +123,7 @@
               <el-form-item label="邮箱"><el-input v-model="admin.email" /></el-form-item>
             </template>
           </el-form>
-          <el-button :disabled="loading" @click="backToDatabase">上一步</el-button>
+          <el-button :disabled="loading" @click="backToServices">上一步</el-button>
           <el-button type="primary" :loading="loading" @click="onInstall">
             {{ useExisting ? '接入已有系统' : '创建账号并安装' }}
           </el-button>
@@ -126,6 +173,33 @@ const db = reactive({
 })
 const isComposeUser = computed(() => composeInstall && db.driver === 'mysql' &&
   db.host === 'mysql' && db.username === 'gateway')
+const services = reactive({
+  api_host: window.location.origin,
+  redis: { addr: composeInstall ? 'redis:6379' : '127.0.0.1:6379', db: 0, password: '' }
+})
+const customMQ = ref(!composeInstall)
+const rabbit = reactive({
+  addr: composeInstall ? 'rabbitmq:5672' : '127.0.0.1:5672', username: '', password: '', vhost: '/', tls: false
+})
+
+function nextToAdmin() {
+  try {
+    const u = new URL(services.api_host)
+    if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password || u.search || u.hash) throw new Error()
+  } catch {
+    return ElMessage.error('请填写有效的 HTTP 或 HTTPS 后端地址')
+  }
+  const validAddr = addr => /^(?:\[[^\]]+\]|[^\s:/?#@]+):\d+$/.test(addr) &&
+    Number(addr.split(':').pop()) > 0 && Number(addr.split(':').pop()) <= 65535
+  if (!validAddr(services.redis.addr) || !Number.isInteger(services.redis.db)) {
+    return ElMessage.error('请检查 Redis 地址、端口和数据库编号')
+  }
+  if (customMQ.value && (!validAddr(rabbit.addr) || !rabbit.username || !rabbit.password)) {
+    return ElMessage.error('请填写 RabbitMQ 地址、端口、用户名和密码')
+  }
+  step.value = 3
+}
+
 const adminForm = ref()
 const admin = reactive({ username: '', password: '', nickname: '', email: '' })
 const steps = ref([])
@@ -191,12 +265,12 @@ async function onCheck(createIfMissing) {
   } finally { loading.value = false }
 }
 
-function backToDatabase() {
+function backToServices() {
   adminForm.value.resetFields()
   admin.nickname = ''
   admin.email = ''
   steps.value = []
-  step.value = 1
+  step.value = 2
 }
 
 async function onInstall() {
@@ -206,7 +280,10 @@ async function onInstall() {
     if (!await adminForm.value.validate().catch(() => false)) return
     steps.value = []
     const credentials = useExisting.value ? { username: admin.username, password: admin.password } : { ...admin }
-    const r = await doInstall({ db: { ...db }, admin: credentials, use_existing: useExisting.value })
+    const r = await doInstall({
+      db: { ...db }, admin: credentials, use_existing: useExisting.value,
+      services: { ...services, rabbitmq: customMQ.value ? { ...rabbit } : undefined }
+    })
     steps.value = r.data.steps || []
     if (r.data.ok) {
       if (r.data.created_db) ElMessage.success('数据库不存在，已自动创建')
@@ -224,6 +301,11 @@ getInstallStatus().then(r => status.value = r.data).catch(() => {})
 </script>
 
 <style scoped>
+.wide { grid-column: 1 / -1; }
+h3 { margin: 2px 0 14px; font-size: 15px; border-top: 1px solid var(--el-border-color-light); padding-top: 16px; }
+small { width: 100%; margin-top: 6px; color: var(--el-text-color-secondary); line-height: 1.6; }
+.el-input-number { width: 100%; }
+@media(max-width: 540px) { :deep(.el-step__title) { font-size: 12px; line-height: 1.5; } }
 .box { width: min(720px, 100%); min-width: 0; }
 .admin-help { margin: 0 0 16px; line-height: 1.6; }
 h2 { display: flex; gap: 12px; align-items: center; }

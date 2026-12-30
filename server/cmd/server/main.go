@@ -80,11 +80,6 @@ func main() {
 			logger.Error("shutdown metrics: " + err.Error())
 		}
 	}()
-	// 初始化 Redis（如启用）
-	initialize.InitRedis()
-	if err := initialize.InitQueue(); err != nil {
-		stdlog.Fatal("queue initialization failed; check queue driver, broker and credentials")
-	}
 	defer global.Close()
 	// install service 早于 DB 装配——安装向导本身无需 DB 就绪
 	initialize.InitInstallService()
@@ -100,8 +95,14 @@ func main() {
 		logger.Warn("db not configured, entering install mode")
 	}
 
-	// 初始化验证码存储（根据配置选择 memory / redis）
-	initialize.InitCaptcha()
+	// 未安装时由向导验证并接入服务，避免旧连接配置阻断安装页面。
+	if global.Installed.Load() {
+		initialize.InitRedis()
+		if err := initialize.InitQueue(); err != nil {
+			stdlog.Fatal("queue initialization failed; check queue driver, broker and credentials")
+		}
+		initialize.InitCaptcha()
+	}
 	// 加载插件（注册 Model 到 installer 注册中心 / 注册路由）
 	initialize.LoadPlugins()
 	// 已安装且 DB 就绪：启动期增量同步（新插件 Model/菜单/API 自动迁入）

@@ -4,13 +4,20 @@
 
 Windows x64 上准备 Docker Desktop（Linux 容器），在项目根目录运行 `./deploy-local.ps1`。前端入口为 [本机支付后台](http://127.0.0.1:8081/install)，[Swagger](http://127.0.0.1:8081/swagger/index.html) 提供后台接口文档。
 
-首次安装选择 MySQL，主机填写 `mysql`，端口 `3306`，数据库 `go_payment_admin`，用户名 `gateway`。密码读取本机 `docker-compose.yml` 中的 `MYSQL_PASSWORD`。测试连接成功后手动创建管理员。仅 Web 映射到本机回环端口。此配置用于本机调试，未配置实际支付渠道。
+首次安装选择 MySQL，主机填写 `mysql`，端口 `3306`，数据库 `go_payment_admin`，用户名 `gateway`。密码读取本机 `docker-compose.yml` 中的 `MYSQL_PASSWORD`。测试连接成功后进入「服务配置」，再手动创建管理员。仅 Web 映射到本机回环端口。此配置用于本机调试，未配置实际支付渠道。
+
+在「服务配置」中填写以下信息。
+
+- 后端域名用于生成支付和退款回调地址。仅在本机调试时可保留当前站点地址。接入真实渠道时请填写外网可访问的 HTTPS 地址，按需包含反向代理前缀。
+- 本机 Compose 使用 `redis:6379`、数据库编号 `0`，默认密码留空。使用外部 Redis 时填写从后端容器可访问的地址。
+- RabbitMQ 默认沿用 Compose 的连接信息。选择手动配置时填写主机和端口、虚拟主机、用户名和原始密码，按需开启 TLS。提交安装时会先连接 Redis 和已配置的消息队列，连接失败可返回修改。
+- 手填凭据会保存在服务端配置文件中，请限制该文件访问权限。现有安装不会自动重新进入向导。
 
 再次运行脚本会更新前后端。首次运行从 `docker-compose.example.yml` 生成本机 `docker-compose.yml`，优先迁移旧版 MySQL 凭据。请保留该文件与 `.deploy-local/config/`，不要提交真实密码。已有数据卷的密码不会随 YAML 修改而自动更新。MySQL 和上传文件存放在独立的 Docker 卷中。可使用 `docker compose stop` 停止服务。
 
 ### 选择消息队列
 
-支付插件通过 `queue.Publisher` 发布即时或延迟事件。服务启动时由 `queue.Open` 创建一个驱动，数据库和插件就绪后才启动消费者。配置优先级为环境变量 `QUEUE_DRIVER`、服务端 `queue.driver`、已有 RabbitMQ 连接配置。可选值为 `rabbitmq` 和 `rocketmq`。默认 Compose 使用 RabbitMQ。
+支付插件通过 `queue.Publisher` 发布即时或延迟事件。服务启动时由 `queue.Open` 创建一个驱动，数据库和插件就绪后才启动消费者。安装向导手动指定 RabbitMQ 后，服务重启也优先使用该连接。如需恢复环境变量控制，请将配置中的 `rabbitmq.explicit` 设为 `false` 并重启。其余情况下配置优先级为环境变量 `QUEUE_DRIVER`、服务端 `queue.driver`、已有 RabbitMQ 连接配置。可选值为 `rabbitmq` 和 `rocketmq`。默认 Compose 使用 RabbitMQ。
 
 切换前暂停新请求，将旧队列中的待消费、未确认、延迟和失败消息处理完毕。两个驱动不会自动迁移消息，切换时不要删除旧数据卷。重建后端后需刷新 Web 反向代理。
 

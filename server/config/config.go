@@ -34,7 +34,9 @@ type RocketMQ struct {
 	SecretKey   string   `mapstructure:"secret_key" yaml:"secret_key"`
 }
 type RabbitMQ struct {
-	URL string `mapstructure:"url" json:"-" yaml:"url"`
+	// Explicit 表示安装向导明确选择自定义地址，优先于 Compose 注入的默认连接。
+	Explicit bool   `mapstructure:"explicit" json:"-" yaml:"explicit"`
+	URL      string `mapstructure:"url" json:"-" yaml:"url"`
 }
 
 type Upload struct {
@@ -229,6 +231,10 @@ func Save(c *Config) error {
 	V.Set("log", c.Log)
 	V.Set("db", c.DB)
 	V.Set("redis", c.Redis)
+	V.Set("plugin.payment_config.api_host", c.Plugin.PaymentConfig.ApiHost)
+	V.Set("queue.driver", c.Queue.Driver)
+	V.Set("rabbitmq.url", c.RabbitMQ.URL)
+	V.Set("rabbitmq.explicit", c.RabbitMQ.Explicit)
 	V.Set("captcha", c.Captcha)
 	V.Set("install", c.Install)
 	V.Set("upload", c.Upload)

@@ -29,7 +29,8 @@ type CheckDBResp struct {
 
 // InitReq 安装请求（同步 / SSE 公用）
 type InitReq struct {
-	UseExisting bool                `json:"use_existing"` // 仅接入已安装的库，Admin 用于验证原平台超级管理员
+	Services    *Services           `json:"services,omitempty"` // 旧客户端省略时保留部署配置
+	UseExisting bool                `json:"use_existing"`       // 仅接入已安装的库，Admin 用于验证原平台超级管理员
 	DB          config.DB           `json:"db"    binding:"required"`
 	Admin       installer.AdminSeed `json:"admin"`
 }
